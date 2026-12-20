@@ -58,7 +58,8 @@ struct QuickStartOnboardingView: View {
             .padding(.top, 8)
         }
         .padding()
-        .background(Color.pasaBackground)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.pasaBackground.ignoresSafeArea())
     }
 
     private var stepOnePrivacy: some View {

@@ -1,0 +1,61 @@
+# Pasa Brand Guide
+
+Pasa means "to pass", as in passing a dish at the table. The brand comes from the Tally Bowl app icon: a bowl with steam strokes that double as tally marks.
+
+The app should feel simple, beautiful, personal and private. It is built on iOS defaults and only adds Pasa's palette and one custom visual, the steam tally week.
+
+## Palette
+
+Colors live in `simply-track/Assets.xcassets` as color sets with light and dark values. Use the generated `Color.pasa…` names in code and never hard-code hex values.
+
+| Role | Asset | Light | Dark | Use |
+|---|---|---|---|---|
+| Forest (accent) | `AccentColor`, `PasaDaily` | `#2D6A4F` | `#6FBF95` | Tint, on-track status, daily progress, switches |
+| Sea-teal | `PasaWeekly` | `#2F7566` | `#69B6A6` | Secondary actions, sync, iCloud |
+| Terracotta | `PasaAbove` | `#C4462A` | `#F07254` | Above target, errors, the tally strike |
+| Ochre | `PasaBelow` | `#966B1A` | `#D9A441` | Below target, notes, warnings |
+| Cream | `PasaBackground` | `#F6EEE0` | — | Light list background |
+| Card | `PasaCard` | `#FFFDF8` | `#2A2723` | List rows and cards |
+| Charcoal | `PasaBackground` | — | `#1C1B18` | Dark list background |
+| Bowl | `PasaBowl`, `PasaBowlRim`, `PasaBowlLabel` | forest bowl, cream labels | cream bowl, charcoal labels | Steam tally week only |
+
+### Icon colors and app colors
+
+The app icon uses terracotta `#E85D3D` and ochre `#B7832A`. Those are fills, not text, so they can be bright. In the app, terracotta, ochre and sea-teal also show up as text (for example "Above weekly target"). Their light values are deepened so text meets WCAG AA (4.5:1) on cream cards. Dark-mode values already pass.
+
+| Light value | Contrast on `#FFFDF8` |
+|---|---|
+| Forest `#2D6A4F` | 6.3:1 |
+| Sea-teal `#2F7566` | 5.4:1 |
+| Terracotta `#C4462A` | 4.9:1 |
+| Ochre `#966B1A` | 4.7:1 |
+
+### Rules
+
+- Status colors are fixed: on track is forest, above target is terracotta, below target is ochre. A color always means the same thing on every screen.
+- Don't use stock `.green`, `.orange`, `.red` or `.blue`. Use `.secondary` and `.tertiary` for supporting text.
+- The app root sets `.tint(.accentColor)`, so system switches, pickers and buttons use forest instead of the system green or blue. Sheets presented from `ContentView` set it too.
+- Dark mode uses warm charcoal, not pure black.
+
+## Type
+
+- Use the system font and default Dynamic Type styles (`.body`, `.caption`, `.headline`, and so on). Don't use fixed point sizes.
+- Calorie numbers use `.fontDesign(.rounded)` to match the round-capped strokes in the icon. Use `.monospacedDigit()` where numbers line up in a column.
+- Totals read as `consumed / target cal`, with the target in `.secondary`.
+
+## Shapes and visuals
+
+- Strokes are solid with round caps. No gradients, blur or drop shadows.
+- The steam tally week (`SteamTallyWeekView`) is the only custom visual. Each day is a steam stroke over the bowl: forest when within the daily target and terracotta when over. The dashed line marks the daily target.
+- Everything else is a system `List` or `Form` with `.pasaListBackground()` and `.pasaRowBackground()`, system controls and Liquid Glass.
+
+## Icons
+
+- Use SF Symbols in `Label`s, tinted with a palette color that matches the row's meaning: Health is terracotta, iCloud and sync are sea-teal, reminders and estimates are ochre, food is forest.
+- App icon source files are in `IconAssets/TallyBowl` (see `IconAssets/README.md`).
+
+## Voice
+
+- Plain and calm. Say what happened and what to do next.
+- Don't shame, and don't celebrate too much. "Above weekly target", not "You went over!"
+- Use title case for navigation titles, section headers and buttons ("Open Quick Start"), following Apple's guidelines. Use sentence case for toggle labels, captions and messages ("Enable Health sync").

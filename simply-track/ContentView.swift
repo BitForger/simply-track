@@ -81,13 +81,16 @@ struct ContentView: View {
                 PersistenceStatusBannerView(error: error, status: persistenceStatus)
             }
         }
+        .tint(.accentColor)
         .sheet(isPresented: $showingAddEntrySheet) {
             AddFoodEntrySheet(foodCatalog: foodCatalog, initialSaveToCatalog: profile.autoSaveToCatalog) { payload in
                 addEntry(payload)
             }
+            .tint(.accentColor)
         }
         .sheet(isPresented: $showingQuickStartSheet) {
             quickStartSheet
+                .tint(.accentColor)
         }
         .task {
             migrateLegacyPreferencesIntoProfileIfNeeded()

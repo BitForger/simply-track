@@ -111,9 +111,13 @@ Important behavior:
 
 ## Design System (`simply-track/DesignSystem/`)
 
+See `BRAND.md` for the full palette, contrast values, type and voice.
+
+
 - Build on iOS defaults: system `List`/`Form`, default Dynamic Type styles, system controls, Liquid Glass. Custom UI is limited to the palette and `SteamTallyWeekView`.
 - Colors live in `Assets.xcassets` as color sets with light/dark values; Xcode generates `Color.pasaDaily`, `.pasaWeekly`, `.pasaAbove`, `.pasaBelow`, `.pasaBackground`, `.pasaCard`, `.pasaBowl`, `.pasaBowlRim`, `.pasaBowlLabel`. `AccentColor` is forest green.
 - Status colors: on track `.pasaDaily`, above target `.pasaAbove`, below target `.pasaBelow`. Don't use stock `.green`/`.orange`/`.red`/`.blue`.
+- `ContentView` applies `.tint(.accentColor)` at the root and on its sheets, so system switches and pickers use forest.
 - `PasaListStyle.swift`: `.pasaListBackground()` on lists/forms, `.pasaRowBackground()` on rows.
 - `SteamTallyWeekView`: the Week section visual (one steam stroke per day over a bowl). `SteamTallyWeekView.dailyTotals(from:now:)` builds its data from entries using the Sunday-start week.
 

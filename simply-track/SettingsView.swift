@@ -331,9 +331,12 @@ struct SettingsView: View {
                     }
                 }
 
-                Text("Estimated BMR: \(Int(profile.estimatedBMR())) cal/day")
-                Text("Estimated TDEE: \(Int(profile.estimatedTDEE())) cal/day")
-                    .foregroundStyle(.secondary)
+                LabeledContent("Estimated BMR") {
+                    Text("\(Int(profile.estimatedBMR()).formatted()) cal/day")
+                }
+                LabeledContent("Estimated TDEE") {
+                    Text("\(Int(profile.estimatedTDEE()).formatted()) cal/day")
+                }
             }
             .pasaRowBackground()
             Section("Targets") {

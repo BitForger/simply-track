@@ -141,15 +141,21 @@ struct HomeDashboardView: View {
         return VStack(alignment: .leading, spacing: 8) {
             totalsText(total: todayCalories, target: dailyTarget)
             ProgressView(value: progress)
-                .tint(Color.pasaDaily)
+                .tint(todayCalories > dailyTarget ? Color.pasaAbove : Color.pasaDaily)
             if includeActiveCaloriesInMax {
                 Text("Base \(Int(baseDailyTarget)) + bonus \(Int(adjustedDailyBonus.rounded())) (\(Int((burnAdjustmentMultiplier * 100).rounded()))% of \(Int(dailyActiveCaloriesBurned.rounded())) burned)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Text(remaining > 0 ? "Daily progress · \(Int(remaining).formatted()) left" : "Daily progress")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if remaining >= 0 {
+                Text("Daily progress · \(Int(remaining).formatted()) left")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Daily progress · \(Int(-remaining).formatted()) over")
+                    .font(.caption)
+                    .foregroundStyle(Color.pasaAbove)
+            }
         }
     }
 
