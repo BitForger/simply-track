@@ -17,6 +17,8 @@ struct HomeDashboardView: View {
     let includeActiveCaloriesInMax: Bool
     let dailyActiveCaloriesBurned: Double
     let weeklyActiveCaloriesBurned: Double
+    /// Active calories for each day of this week, Sunday first. Each day is judged against its own bonus.
+    let weeklyActiveCaloriesByDay: [Double]
     let activeCaloriesFallbackMessage: String
     let syncPhase: HealthSyncPhase
     let lastSyncedAt: Date?
@@ -72,6 +74,30 @@ struct HomeDashboardView: View {
         baseWeeklyTarget + adjustedWeeklyBonus
     }
 
+    /// This week's totals and logged days, with each finished day judged against its own limit.
+    private var weekData: (totals: [Double?], todayIndex: Int, loggedDays: Set<Int>) {
+        SteamTallyWeekView.dailyTotals(from: entries, now: .now)
+    }
+
+    /// The burn bonus earned on each day, Sunday first. Zero when Adjusted max is off.
+    private var dayBonuses: [Double] {
+        (0..<7).map { index in
+            guard includeActiveCaloriesInMax, weeklyActiveCaloriesByDay.indices.contains(index) else { return 0 }
+            return weeklyActiveCaloriesByDay[index] * burnAdjustmentMultiplier
+        }
+    }
+
+    private func consistency(for week: (totals: [Double?], todayIndex: Int, loggedDays: Set<Int>)) -> WeekConsistency {
+        WeekConsistencyCalculator.summarize(
+            dayTotals: week.totals.map { $0 ?? 0 },
+            loggedDays: week.loggedDays,
+            todayIndex: week.todayIndex,
+            dailyTarget: baseDailyTarget,
+            weeklyTarget: baseWeeklyTarget,
+            dayBonuses: dayBonuses
+        )
+    }
+
     private var weekLoggedDays: Int {
         StreakCalculator.weekLoggedDays(entries: entries, around: .now)
     }
@@ -95,22 +121,24 @@ struct HomeDashboardView: View {
                 }
             }
 
+            let week = weekData
+            let summary = consistency(for: week)
+
             Section("Today") {
-                dailyCard
+                dailyCard(week: week, summary: summary)
                     .pasaRowBackground()
             }
 
             Section("Week") {
-                weeklyCard
-                    .pasaRowBackground()
+                weekRows(summary: summary, todayIndex: week.todayIndex)
             }
 
             Section {
-                consistencyRows
+                consistencyRows(summary: summary)
             } header: {
                 Text("Consistency")
             } footer: {
-                Text("Weekly adherence matters as much as daily precision.")
+                Text("Steady days add up. Pasa only flags the week if it's heading over.")
             }
 
             Section {
@@ -185,17 +213,22 @@ struct HomeDashboardView: View {
         displayedDay = Calendar.current.startOfDay(for: now)
     }
 
-    private func totalsText(total: Double, target: Double) -> some View {
+    private func totalsText(total: Double, target: Double, font: Font = .title3) -> some View {
         (Text(Int(total).formatted())
             + Text(" / \(Int(target).formatted()) cal").foregroundStyle(.secondary))
-            .font(.title3.weight(.semibold))
+            .font(font.weight(.semibold))
             .fontDesign(.rounded)
             .contentTransition(.numericText(value: total))
             .animation(reduceMotion ? nil : .default, value: total)
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var dailyCard: some View {
+    /// Today's number is the headline. The bowl and the on-target count sit under it so the day and the
+    /// days of the week read as one thing.
+    private func dailyCard(
+        week: (totals: [Double?], todayIndex: Int, loggedDays: Set<Int>),
+        summary: WeekConsistency
+    ) -> some View {
         let progress = max(0, min(1, todayCalories / max(dailyTarget, 1)))
         let remaining = dailyTarget - todayCalories
         return VStack(alignment: .leading, spacing: 8) {
@@ -208,55 +241,115 @@ struct HomeDashboardView: View {
                     .foregroundStyle(.secondary)
             }
             if remaining >= 0 {
-                Text("Daily progress · \(Int(remaining).formatted()) left")
+                Text("\(Int(remaining).formatted()) left today")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                Text("Daily progress · \(Int(-remaining).formatted()) over")
+                Text("\(Int(-remaining).formatted()) over today")
                     .font(.caption)
                     .foregroundStyle(Color.pasaAbove)
+            }
+            bowl(week: week)
+            onTargetCaption(summary: summary, todayIndex: week.todayIndex)
+            if !summary.notLoggedDays.isEmpty {
+                Text("Not logged: \(notLoggedNames(summary.notLoggedDays))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
     }
 
-    private var weeklyCard: some View {
-        let status = CalorieSummaryCalculator.weeklyStatus(total: weeklyCalories, target: weeklyTarget)
-        let weekRange = CalorieSummaryCalculator.weekRange(for: .now)
-        let remaining = CalorieSummaryCalculator.remainingWeeklyCalories(total: weeklyCalories, target: weeklyTarget)
-        let week = SteamTallyWeekView.dailyTotals(from: entries, now: .now)
-
-        return VStack(alignment: .leading, spacing: 8) {
-            // At accessibility sizes the status moves to its own line instead of squeezing the totals.
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-            layout {
-                totalsText(total: weeklyCalories, target: weeklyTarget)
-                if !dynamicTypeSize.isAccessibilitySize { Spacer() }
-                Text(weeklyStatusText(status))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(weeklyStatusColor(status))
-                    .fixedSize(horizontal: false, vertical: true)
+    /// "2 of 3 days on target this week". A zero count reads in gray, since forest means on track.
+    @ViewBuilder
+    private func onTargetCaption(summary: WeekConsistency, todayIndex: Int) -> some View {
+        if summary.hasTargets {
+            if todayIndex == 0 {
+                Text("First day of the week")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if summary.loggedCompletedDays > 0 {
+                Text("\(onTargetCountText(summary)) on target this week")
+                    .font(.caption)
+                    .foregroundStyle(summary.onTargetDays > 0 ? Color.pasaDaily : Color.secondary)
+            } else {
+                Text("No full days logged yet")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            bowl(week: week)
+        }
+    }
+
+    private func onTargetCountText(_ summary: WeekConsistency) -> String {
+        "\(summary.onTargetDays) of \(summary.loggedCompletedDays) day\(summary.loggedCompletedDays == 1 ? "" : "s")"
+    }
+
+    private func notLoggedNames(_ days: [Int]) -> String {
+        let names = Calendar.gregorianSundayStartWeekdayNames
+        return days.map { names[$0] }.joined(separator: ", ")
+    }
+
+    /// The week stays quiet: a total, what's left, and a concern row only when the week is heading over
+    /// or already above its target. Being under the weekly total mid-week is never flagged.
+    @ViewBuilder
+    private func weekRows(summary: WeekConsistency, todayIndex: Int) -> some View {
+        let weekRange = CalorieSummaryCalculator.weekRange(for: .now)
+        let dateRange = "\(weekRange.start.formatted(.dateTime.month(.abbreviated).day())) – \(weekRange.end.addingTimeInterval(-1).formatted(.dateTime.month(.abbreviated).day()))"
+        let remaining = CalorieSummaryCalculator.remainingWeeklyCalories(total: weeklyCalories, target: weeklyTarget)
+        let isAbove = summary.hasTargets && summary.weekState == .above
+
+        VStack(alignment: .leading, spacing: 6) {
+            LabeledContent {
+                totalsText(total: weeklyCalories, target: weeklyTarget, font: .body)
+            } label: {
+                Text("This week")
+            }
             if includeActiveCaloriesInMax {
                 Text("Base \(Int(baseWeeklyTarget)) + bonus \(Int(adjustedWeeklyBonus.rounded())) (\(Int((burnAdjustmentMultiplier * 100).rounded()))% of \(Int(weeklyActiveCaloriesBurned.rounded())) burned this week)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Text("\(weekRange.start, format: .dateTime.month(.abbreviated).day()) – \(weekRange.end.addingTimeInterval(-1), format: .dateTime.month(.abbreviated).day()) · Remaining this week: \(Int(remaining).formatted()) cal")
+            Text(isAbove ? dateRange : "\(Int(remaining).formatted()) left · \(dateRange)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+        }
+        .pasaRowBackground()
+
+        if summary.hasTargets, summary.weekState != .fine {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(
+                    summary.weekState == .above ? "Above weekly target" : "Heading over weekly target",
+                    systemImage: "exclamationmark.circle"
+                )
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.pasaAbove)
+                Text(weekConcernDetail(summary: summary, todayIndex: todayIndex))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .pasaRowBackground()
+        }
+    }
+
+    private func weekConcernDetail(summary: WeekConsistency, todayIndex: Int) -> String {
+        switch summary.weekState {
+        case .above:
+            return "\(Int((weeklyCalories - weeklyTarget).rounded()).formatted()) over this week."
+        case .headingOver:
+            let fits = summary.fitPerDayRounded.formatted()
+            return todayIndex == 6 ? "About \(fits) fits today." : "About \(fits) a day fits the rest of the week."
+        case .fine:
+            return ""
         }
     }
 
     @ViewBuilder
-    private func bowl(week: (totals: [Double?], todayIndex: Int)) -> some View {
+    private func bowl(week: (totals: [Double?], todayIndex: Int, loggedDays: Set<Int>)) -> some View {
         let shown = displayedTodayTotal ?? todayCalories
         let view = SteamTallyWeekView(
             dailyTotals: week.totals,
             todayTotal: shown,
-            dailyTarget: dailyTarget,
+            dailyLimits: dayBonuses.map { baseDailyTarget + $0 },
+            loggedDays: week.loggedDays,
             todayIndex: week.todayIndex
         )
         if reduceMotion {
@@ -274,7 +367,21 @@ struct HomeDashboardView: View {
     }
 
     @ViewBuilder
-    private var consistencyRows: some View {
+    private func consistencyRows(summary: WeekConsistency) -> some View {
+        if summary.hasTargets, summary.loggedCompletedDays > 0 {
+            LabeledContent {
+                Text(onTargetCountText(summary))
+            } label: {
+                Label {
+                    Text("On target this week")
+                } icon: {
+                    Image(systemName: "checkmark.circle")
+                        .foregroundStyle(summary.onTargetDays > 0 ? Color.pasaDaily : Color.secondary)
+                }
+            }
+            .pasaRowBackground()
+        }
+
         LabeledContent {
             Text("\(currentStreakDays) day\(currentStreakDays == 1 ? "" : "s")")
         } label: {
@@ -341,28 +448,6 @@ struct HomeDashboardView: View {
             } else {
                 Text("Adjusted max is off. Daily/weekly max uses your base targets only.")
             }
-        }
-    }
-
-    private func weeklyStatusText(_ status: WeeklyAggregateStatus) -> String {
-        switch status {
-        case .onTrack:
-            return "On track this week"
-        case .aboveTarget:
-            return "Above weekly target"
-        case .belowTarget:
-            return "Below weekly target"
-        }
-    }
-
-    private func weeklyStatusColor(_ status: WeeklyAggregateStatus) -> Color {
-        switch status {
-        case .onTrack:
-            return Color.pasaDaily
-        case .aboveTarget:
-            return Color.pasaAbove
-        case .belowTarget:
-            return Color.pasaBelow
         }
     }
 }

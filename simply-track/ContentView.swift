@@ -20,12 +20,21 @@ struct ContentView: View {
     @State private var showingQuickStartSheet = false
     /// Counts saved entries (Add, one-tap, Log Again and Edit) so each save plays one success haptic.
     @State private var savedEntryCount = 0
-    @State private var dailyActiveCaloriesBurned: Double = 0
-    @State private var weeklyActiveCaloriesBurned: Double = 0
+    /// Active calories for each day of this week, Sunday first. Empty when Health isn't supplying them.
+    @State private var weeklyActiveCaloriesByDay: [Double] = []
     @State private var activeCaloriesFallbackMessage: String = ""
     @State private var healthWrites = FoodEntryHealthQueue()
     @StateObject private var syncCoordinator = HealthKitSyncCoordinator()
     private let reminderManager = ReminderManager()
+
+    private var dailyActiveCaloriesBurned: Double {
+        let todayIndex = Calendar.gregorianSundayStart.component(.weekday, from: .now) - 1
+        return weeklyActiveCaloriesByDay.indices.contains(todayIndex) ? weeklyActiveCaloriesByDay[todayIndex] : 0
+    }
+
+    private var weeklyActiveCaloriesBurned: Double {
+        weeklyActiveCaloriesByDay.reduce(0, +)
+    }
 
     private var profile: UserProfile {
         if let existing = profiles.first {
@@ -44,6 +53,7 @@ struct ContentView: View {
                     includeActiveCaloriesInMax: profile.includeActiveCaloriesInMax,
                     dailyActiveCaloriesBurned: dailyActiveCaloriesBurned,
                     weeklyActiveCaloriesBurned: weeklyActiveCaloriesBurned,
+                    weeklyActiveCaloriesByDay: weeklyActiveCaloriesByDay,
                     activeCaloriesFallbackMessage: activeCaloriesFallbackMessage,
                     syncPhase: syncCoordinator.phase(useHealthSync: profile.useHealthSync),
                     lastSyncedAt: syncCoordinator.lastSuccessfulSyncAt,
@@ -340,21 +350,11 @@ struct ContentView: View {
         }
 
         let now = Date.now
-        let dailyStart = Calendar.current.startOfDay(for: now)
         let weekRange = CalorieSummaryCalculator.weekRange(for: now)
 
-        async let dailyBurn = syncCoordinator.pullActiveCaloriesBurned(from: dailyStart, to: now)
-        async let weeklyBurn = syncCoordinator.pullActiveCaloriesBurned(from: weekRange.start, to: now)
-
-        let dailyResult = await dailyBurn
-        let weeklyResult = await weeklyBurn
-
-        dailyActiveCaloriesBurned = dailyResult.calories
-        weeklyActiveCaloriesBurned = weeklyResult.calories
-
-        let fallbackNotes = [dailyResult.fallbackNote, weeklyResult.fallbackNote]
-            .compactMap { $0 }
-        activeCaloriesFallbackMessage = fallbackNotes.first ?? ""
+        let result = await syncCoordinator.pullActiveCaloriesByDay(from: weekRange.start, to: now)
+        weeklyActiveCaloriesByDay = result.calories
+        activeCaloriesFallbackMessage = result.fallbackNote ?? ""
     }
 
     /// Reads the store directly. Sync runs after an `await`, where `entries` can be a stale copy
@@ -394,8 +394,7 @@ struct ContentView: View {
     }
 
     private func clearActiveCaloriesState() {
-        dailyActiveCaloriesBurned = 0
-        weeklyActiveCaloriesBurned = 0
+        weeklyActiveCaloriesByDay = []
         activeCaloriesFallbackMessage = ""
     }
 

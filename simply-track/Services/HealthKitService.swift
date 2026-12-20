@@ -76,26 +76,37 @@ final class HealthKitService {
 #endif
     }
 
-    func fetchActiveCaloriesBurned(from startDate: Date, to endDate: Date) async throws -> Double {
+    /// Active energy for each day of the week starting at `weekStart`, Sunday first. Days with no
+    /// samples, and days after `endDate`, are 0.
+    func fetchActiveCaloriesByDay(from weekStart: Date, to endDate: Date) async throws -> [Double] {
 #if canImport(HealthKit)
         guard let activeEnergyType else {
             throw ServiceError.unsupported
         }
 
-        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Double, Error>) in
-            let predicate = HKQuery.predicateForSamples(withStart: startDate, end: endDate, options: .strictStartDate)
-            let query = HKStatisticsQuery(
+        let calendar = Calendar.gregorianSundayStart
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[Double], Error>) in
+            let predicate = HKQuery.predicateForSamples(withStart: weekStart, end: endDate, options: .strictStartDate)
+            let query = HKStatisticsCollectionQuery(
                 quantityType: activeEnergyType,
                 quantitySamplePredicate: predicate,
-                options: .cumulativeSum
-            ) { _, result, error in
+                options: .cumulativeSum,
+                anchorDate: weekStart,
+                intervalComponents: DateComponents(day: 1)
+            )
+            query.initialResultsHandler = { _, collection, error in
                 if let error {
                     continuation.resume(throwing: error)
                     return
                 }
 
-                let calories = result?.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
-                continuation.resume(returning: calories)
+                var days = [Double](repeating: 0, count: 7)
+                collection?.enumerateStatistics(from: weekStart, to: endDate) { statistics, _ in
+                    let offset = calendar.dateComponents([.day], from: weekStart, to: statistics.startDate).day ?? -1
+                    guard days.indices.contains(offset) else { return }
+                    days[offset] = statistics.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
+                }
+                continuation.resume(returning: days)
             }
             store.execute(query)
         }

@@ -14,6 +14,13 @@ extension Calendar {
         return calendar
     }
 
+    /// Full weekday names, Sunday first, in the user's language.
+    static var gregorianSundayStartWeekdayNames: [String] {
+        var calendar = gregorianSundayStart
+        calendar.locale = .current
+        return calendar.weekdaySymbols
+    }
+
     func startOfWeekSunday(for date: Date) -> Date {
         let dayStart = startOfDay(for: date)
         let weekday = component(.weekday, from: dayStart)

@@ -61,7 +61,8 @@ struct CalorieEntryPayload: Hashable {
     }
 }
 
-struct ActiveCaloriesReadResult {
-    let calories: Double
+struct ActiveCaloriesByDayResult {
+    /// Seven values, Sunday first.
+    let calories: [Double]
     let fallbackNote: String?
 }

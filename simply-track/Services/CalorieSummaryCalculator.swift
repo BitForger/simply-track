@@ -31,19 +31,6 @@ struct CalorieSummaryCalculator {
             .reduce(0) { $0 + $1.calories }
     }
 
-    static func weeklyStatus(total: Double, target: Double, tolerance: Double = 0.05) -> WeeklyAggregateStatus {
-        if target <= 0 { return .onTrack }
-        let ratio = total / target
-        if ratio > (1 + tolerance) { return .aboveTarget }
-        if ratio < (1 - tolerance) { return .belowTarget }
-        return .onTrack
-    }
-
-    static func weeklyProgress(total: Double, target: Double) -> Double {
-        guard target > 0 else { return 0 }
-        return total / target
-    }
-
     static func remainingWeeklyCalories(total: Double, target: Double) -> Double {
         max(0, target - total)
     }

@@ -14,16 +14,34 @@ struct SteamTallyWeekView: View, Animatable {
     /// The total drawn for today. This is the animatable value: `Canvas` redraws on every frame from
     /// the interpolated number, so the stroke grows and turns terracotta as it crosses the dashed line.
     var todayTotal: Double
-    let dailyTarget: Double
+    /// Each day's limit: the daily target plus that day's burn bonus. A stroke is forest within its day's
+    /// limit and terracotta over it.
+    let dailyLimits: [Double]
+    /// Days with at least one entry. A finished day that isn't in here draws as a dot, like a future day.
+    let loggedDays: Set<Int>
     let todayIndex: Int
 
-    init(dailyTotals: [Double?], todayTotal: Double? = nil, dailyTarget: Double, todayIndex: Int) {
+    init(
+        dailyTotals: [Double?],
+        todayTotal: Double? = nil,
+        dailyLimits: [Double],
+        loggedDays: Set<Int>,
+        todayIndex: Int
+    ) {
         self.dailyTotals = dailyTotals
         let fallback = dailyTotals.indices.contains(todayIndex) ? (dailyTotals[todayIndex] ?? 0) : 0
         self.todayTotal = todayTotal ?? fallback
-        self.dailyTarget = dailyTarget
+        self.dailyLimits = dailyLimits
+        self.loggedDays = loggedDays
         self.todayIndex = todayIndex
     }
+
+    private func limit(for index: Int) -> Double {
+        dailyLimits.indices.contains(index) ? dailyLimits[index] : 0
+    }
+
+    /// The dashed line marks today's limit, the number on the Today card, and every stroke is scaled to it.
+    private var scaleTarget: Double { limit(for: todayIndex) }
 
     var animatableData: Double {
         get { todayTotal }
@@ -187,7 +205,7 @@ struct SteamTallyWeekView: View, Animatable {
         let total: Double
         if index == todayIndex {
             total = todayTotal
-        } else if index < dailyTotals.count, let past = dailyTotals[index] {
+        } else if index < dailyTotals.count, let past = dailyTotals[index], loggedDays.contains(index) {
             total = past
         } else {
             let dot = CGRect(x: positionX - 3, y: geometry.baseY - 3, width: 6, height: 6)
@@ -199,8 +217,8 @@ struct SteamTallyWeekView: View, Animatable {
             context.stroke(strokePath(x: positionX, baseY: geometry.baseY, topY: targetY), with: .color(faint), style: style)
         }
 
-        let height = Self.strokeHeight(total: total, target: dailyTarget, maxHeight: geometry.maxHeight)
-        let color: Color = total <= dailyTarget ? .pasaDaily : .pasaAbove
+        let height = Self.strokeHeight(total: total, target: scaleTarget, maxHeight: geometry.maxHeight)
+        let color: Color = total <= limit(for: index) ? .pasaDaily : .pasaAbove
         context.stroke(
             strokePath(x: positionX, baseY: geometry.baseY, topY: geometry.baseY - height),
             with: .color(color),
@@ -224,13 +242,32 @@ struct SteamTallyWeekView: View, Animatable {
     // MARK: - Accessibility
 
     private var accessibilityDescription: String {
-        let weekdayNames = Calendar.gregorianSundayStart.weekdaySymbols
-        let descriptions: [String] = (0..<Self.dayCount).compactMap { index in
+        Self.accessibilityDescription(
+            dailyTotals: dailyTotals,
+            dailyLimits: dailyLimits,
+            loggedDays: loggedDays,
+            todayIndex: todayIndex
+        )
+    }
+
+    /// One phrase per day that has happened: "Tuesday not logged" for a finished day with no entries.
+    static func accessibilityDescription(
+        dailyTotals: [Double?],
+        dailyLimits: [Double],
+        loggedDays: Set<Int>,
+        todayIndex: Int,
+        weekdayNames: [String] = Calendar.gregorianSundayStartWeekdayNames
+    ) -> String {
+        let descriptions: [String] = (0..<dayCount).compactMap { index in
             guard index < dailyTotals.count, let total = dailyTotals[index] else { return nil }
+            if index < todayIndex, !loggedDays.contains(index) {
+                return "\(weekdayNames[index]) not logged"
+            }
             let formattedTotal = total.formatted(.number.precision(.fractionLength(0)))
             var description = "\(weekdayNames[index]) \(formattedTotal) calories"
-            let difference = total - dailyTarget
-            if dailyTarget > 0, difference > 0 {
+            let limit = dailyLimits.indices.contains(index) ? dailyLimits[index] : 0
+            let difference = total - limit
+            if limit > 0, difference > 0 {
                 description += ", \(difference.formatted(.number.precision(.fractionLength(0)))) over target"
             }
             return description
@@ -242,12 +279,17 @@ struct SteamTallyWeekView: View, Animatable {
 // MARK: - Weekly Data
 
 extension SteamTallyWeekView {
-    static func dailyTotals(from entries: [FoodEntry], now: Date = .now) -> (totals: [Double?], todayIndex: Int) {
+    /// `totals` is nil for days after today. `loggedDays` holds the indexes (Sunday = 0) of days with an entry.
+    static func dailyTotals(
+        from entries: [FoodEntry],
+        now: Date = .now
+    ) -> (totals: [Double?], todayIndex: Int, loggedDays: Set<Int>) {
         let calendar = Calendar.gregorianSundayStart
         let weekStart = CalorieSummaryCalculator.weekRange(for: now, calendar: calendar).start
         let today = calendar.startOfDay(for: now)
         var todayIndex = 0
         var totals: [Double?] = []
+        var loggedDays: Set<Int> = []
 
         for offset in 0..<dayCount {
             guard let day = calendar.date(byAdding: .day, value: offset, to: weekStart) else {
@@ -258,17 +300,21 @@ extension SteamTallyWeekView {
                 totals.append(nil)
             } else {
                 totals.append(CalorieSummaryCalculator.dailyTotal(from: entries, on: day, calendar: calendar))
+                if entries.contains(where: { calendar.isDate($0.consumedAt, inSameDayAs: day) }) {
+                    loggedDays.insert(offset)
+                }
                 todayIndex = offset
             }
         }
-        return (totals, todayIndex)
+        return (totals, todayIndex, loggedDays)
     }
 }
 
 #Preview {
     SteamTallyWeekView(
         dailyTotals: [1980, 2240, 1850, 1710, 1240, nil, nil],
-        dailyTarget: 1900,
+        dailyLimits: Array(repeating: 1900, count: 7),
+        loggedDays: [0, 1, 2, 3, 4],
         todayIndex: 4
     )
     .padding()

@@ -170,12 +170,7 @@ final class simply_trackTests: XCTestCase {
         XCTAssertEqual(CalorieSummaryCalculator.weeklyTotal(from: entries, around: wednesday), 750)
     }
 
-    func testWeeklyStatusAndRemainingCaloriesAreConsistent() {
-        XCTAssertEqual(CalorieSummaryCalculator.weeklyStatus(total: 2100, target: 2000), .onTrack)
-        XCTAssertEqual(CalorieSummaryCalculator.weeklyStatus(total: 2201, target: 2000), .aboveTarget)
-        XCTAssertEqual(CalorieSummaryCalculator.weeklyStatus(total: 1800, target: 2000), .belowTarget)
-        XCTAssertEqual(CalorieSummaryCalculator.weeklyProgress(total: 1500, target: 2000), 0.75, accuracy: 0.001)
-        XCTAssertEqual(CalorieSummaryCalculator.weeklyProgress(total: 1500, target: 0), 0)
+    func testRemainingWeeklyCaloriesNeverGoesNegative() {
         XCTAssertEqual(CalorieSummaryCalculator.remainingWeeklyCalories(total: 2201, target: 2000), 0)
         XCTAssertEqual(CalorieSummaryCalculator.remainingWeeklyCalories(total: 1500, target: 2000), 500)
     }

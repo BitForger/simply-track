@@ -6,7 +6,7 @@ This document describes the current architecture and major data flows for Pasa.
 
 Pasa is a SwiftUI + SwiftData app with three primary user surfaces:
 
-- `HomeDashboardView` for daily/weekly status.
+- `HomeDashboardView` for the day's progress, the week's consistency and weekly guardrail.
 - `LogEntriesView` for entry CRUD.
 - `SettingsView` for profile, targets, sync, reminders, and catalog tools.
 
@@ -45,7 +45,8 @@ pasa/
 │   ├── StreakCalculator.swift
 │   ├── SyncStatusFormatter.swift
 │   ├── TargetInput.swift
-│   └── TodayStrokeAnimation.swift
+│   ├── TodayStrokeAnimation.swift
+│   └── WeekConsistencyCalculator.swift
 ├── Models/
 │   ├── BiologicalSex.swift
 │   ├── EntryPayloads.swift
@@ -53,7 +54,6 @@ pasa/
 │   ├── FoodEntryFormValidation.swift
 │   ├── NutritionGoal.swift
 │   ├── TDEEEquation.swift
-│   ├── WeeklyAggregateStatus.swift
 │   ├── WeightLossPace.swift
 │   └── Schemas/
 │       ├── SimplyTrackSchemaV1.swift
@@ -94,14 +94,23 @@ pasa/
 - `dailyTotal(from:on:)`
 - `weekRange(for:calendar:)`
 - `weeklyTotal(from:around:calendar:)`
-- `weeklyStatus(total:target:tolerance:)`
-- `weeklyProgress(total:target:)`
 - `remainingWeeklyCalories(total:target:)`
 
 Important behavior:
 
 - Weekly boundaries use a fixed Sunday-start Gregorian calendar.
-- Weekly dashboard progress uses `weeklyProgress(...)` directly to keep calculations centralized.
+- Home's week judgments (on-target days, heading over, above) come from `WeekConsistencyCalculator`, not from this type.
+
+### WeekConsistencyCalculator (`Services/WeekConsistencyCalculator.swift`)
+
+`WeekConsistencyCalculator.summarize(dayTotals:loggedDays:todayIndex:dailyTarget:weeklyTarget:dayBonuses:)` is a pure function that returns a `WeekConsistency`. Home's Today card, Week section and Consistency section all read it.
+
+- Each finished day (`i < today`) is `.notLogged`, `.onTarget` (total ≤ `dailyTarget + dayBonuses[i]`, strict) or `.over`. Today and later days are `nil`: today is never judged until it's over.
+- Week state: `.above` when the week's total is over the bonus-adjusted weekly target (`weeklyTarget + Σ bonuses up to today`), a fact with no band. Otherwise `.headingOver` when the projection is more than 5% over that target, else `.fine`. There is no "below" state, so being under the weekly total is never a warning.
+- Projection = past totals + `max(today's total, today's limit)` + days left × plan. The plan per later day is `min(dailyTarget, weeklyTarget / 7)`, so a weekly target below 7 × daily is followed at its weekly share. Unlogged days count as 0, so a forgotten day never causes a warning.
+- `fitPerDay` = (adjusted weekly target − past totals) ÷ (days left + 1); `fitPerDayRounded` rounds to the nearest 10 for copy.
+- With a zero or negative daily or weekly target, `hasTargets` is false, nothing is judged, and Home hides the count and the concern row.
+- Burn bonuses are per day (`B_i` = multiplier × that day's active energy). Home builds them from `weeklyActiveCaloriesByDay` and passes each day's `limit` to the bowl.
 
 ### StreakCalculator (`Services/StreakCalculator.swift`)
 
@@ -125,7 +134,7 @@ Important behavior:
 
 - Handles HealthKit authorization checks/requests.
 - Reads dietary energy samples into `CalorieEntryPayload` through the pure `HealthKitService.payload(sampleUUID:start:end:kilocalories:metadata:)`. A valid `localEntryID` in the metadata marks Pasa's own sample (`source` manual, same ID); anything else is another app's entry (`source` healthKit, ID = sample UUID).
-- Reads active energy for burn adjustments.
+- Reads active energy for burn adjustments, one bucket per day (`fetchActiveCaloriesByDay(from:to:)`, an `HKStatisticsCollectionQuery` anchored at the Sunday week start). `ContentView` keeps `weeklyActiveCaloriesByDay`; the day's and week's burn are its entry for today and its sum.
 - Saves/deletes diet entries in HealthKit.
 - Performs read-first sync merge logic using `updatedAt` precedence.
 
@@ -161,7 +170,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - `ContentView` applies `.tint(.accentColor)` at the root and on its sheets, so system switches and pickers use forest.
 - `PasaListStyle.swift`: `.pasaListBackground()` on lists/forms, `.pasaRowBackground()` on rows.
 - `SteamTallyGlyph`: the bowl and three steam strokes drawn with `Canvas`, for empty states. Square, sized by the caller (use `@ScaledMetric`).
-- `SteamTallyWeekView`: the Week section visual (one steam stroke per day over a bowl). `SteamTallyWeekView.dailyTotals(from:now:)` builds its data from entries using the Sunday-start week.
+- `SteamTallyWeekView`: the Week section visual (one steam stroke per day over a bowl). `SteamTallyWeekView.dailyTotals(from:now:)` builds its data from entries using the Sunday-start week and also returns `loggedDays`. The view takes `dailyLimits` (each day's target plus its burn bonus) and `loggedDays`: a stroke is forest within its own day's limit, a finished day with no entries draws as a dot, and the dashed line and stroke scale follow today's limit.
 
 ## UI Layer Responsibilities
 
@@ -176,10 +185,13 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 ### HomeDashboardView
 
 - The Sync section is one row, "Apple Health", with a phase icon and short value (`SyncPhaseIcon`, `SyncStatusFormatter.homeValue`). It opens `SyncDetailsView` (status, last synced, error text, Health entries today, active calories, Sync Now / Allow Health Access, iCloud state). `ContentView.syncNow()` is the Sync Now action.
-- Shows daily/weekly cards, status labels, and consistency metrics.
-- Applies burn-adjusted bonus when enabled.
-- At accessibility Dynamic Type sizes the Week totals row stacks (totals, then status) and `SteamTallyWeekView` switches geometry: a wide, shallow bowl (0.90 of the card width) with the day letters in a row under the rim, capped at `accessibility3`. Default sizes are unchanged. `SteamTallyWeekView.Geometry(size:isAccessibilitySize:)` holds the layout math and is unit tested.
-- Uses `CalorieSummaryCalculator.weeklyStatus(...)` and `weeklyProgress(...)`.
+- The daily target is the headline. Order: Today, Week, Consistency, Targets, Sync.
+  - **Today** card: totals, progress, "N left today" or "N over today", then the steam tally bowl, then "2 of 3 days on target this week" (forest; secondary gray when the count is 0, "First day of the week" on Sunday, "No full days logged yet" with no finished logged day) and "Not logged: Tuesday".
+  - **Week** section: a "This week" total row with "N left · Dec 20 – Dec 26". It stays quiet unless the week is `.headingOver` ("Heading over weekly target" + "About 1,880 a day fits the rest of the week.", or "About 1,200 fits today." on Saturday) or `.above` ("Above weekly target" + "1,300 over this week."), both terracotta.
+  - **Consistency** section: "On target this week" (hidden with no finished logged day), Current streak, Logged this week.
+- Applies burn-adjusted bonus when enabled, per day: each finished day is judged against its own bonus.
+- At accessibility Dynamic Type sizes the Week totals row stacks and `SteamTallyWeekView` (now inside the Today card) switches geometry: a wide, shallow bowl (0.90 of the card width) with the day letters in a row under the rim, capped at `accessibility3`. Default sizes are unchanged. `SteamTallyWeekView.Geometry(size:isAccessibilitySize:)` holds the layout math and is unit tested.
+- Judgments come from `WeekConsistencyCalculator.summarize(...)`.
 - The bowl's today stroke moves when the total changes: `TodayStrokeAnimation.plan(...)` picks none, grow (0.5 s ease-out after a 0.15 s delay) or, with Reduce Motion, a 0.2 s cross-fade. Home remembers the last drawn total (`displayedTodayTotal`) and only updates it while on screen, so a meal logged from Log grows the stroke when Home next appears. `SteamTallyWeekView` is `Animatable` on `todayTotal`; its color is chosen per frame, so the stroke turns terracotta as it crosses the dashed line. Totals use `.contentTransition(.numericText)`. The bowl's VoiceOver value uses the real totals.
 
 ### LogEntriesView
@@ -249,8 +261,7 @@ Tests live in `simply-trackTests/`. `simply_trackTests.swift` covers:
 
 - V6 duplicate-resolution heuristics for entries, catalog items, and profiles.
 - Week-range boundary semantics.
-- Daily/weekly aggregation behavior.
-- Weekly status/progress consistency.
+- Daily/weekly aggregation behavior and remaining weekly calories.
 - TDEE equation calculations and weight-loss floor behavior.
 
 Other files:
@@ -260,11 +271,12 @@ Other files:
 - `FoodEntryFormValidationTests.swift`: Save messages, calorie limits, import block reasons.
 - `SyncStatusTests.swift`: phase precedence, persisted last sync/error, Home and Sync details text.
 - `SteamTallyGeometryTests.swift`: default vs accessibility bowl geometry, stroke spacing and containment, stroke height.
+- `WeekConsistencyTests.swift`: the worked examples (Sunday, normal midweek, forgotten day, heavy start, Saturday party, burn bonus, weekly target ≠ 7 × daily), band and boundary cases, zero/negative target guards, and the bowl's VoiceOver text ("Tuesday not logged").
 - `SettingsSummaryTests.swift`: root values, target clamping, debounced/immediate/flush saves.
 - `TodayStrokeAnimationTests.swift`: none / grow / cross-fade planning.
 - `HealthSourceTests.swift`: sample-to-payload source mapping, merge keeping `manual`, launch repair, import candidate filtering.
 
-Most recent run in this workspace context: 69 passed, 0 failed.
+Most recent run in this workspace context: 90 passed, 0 failed.
 
 ## Operational Notes
 

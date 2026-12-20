@@ -158,13 +158,13 @@ final class HealthKitSyncCoordinator: ObservableObject {
     }
 
     /// A failed read doesn't touch the sync status; Home and Sync details show it as "Unavailable".
-    func pullActiveCaloriesBurned(from startDate: Date, to endDate: Date) async -> ActiveCaloriesReadResult {
+    func pullActiveCaloriesByDay(from weekStart: Date, to endDate: Date) async -> ActiveCaloriesByDayResult {
         do {
-            let calories = try await healthKitService.fetchActiveCaloriesBurned(from: startDate, to: endDate)
-            return ActiveCaloriesReadResult(calories: calories, fallbackNote: nil)
+            let calories = try await healthKitService.fetchActiveCaloriesByDay(from: weekStart, to: endDate)
+            return ActiveCaloriesByDayResult(calories: calories, fallbackNote: nil)
         } catch {
             let note = "Active calories unavailable right now. Using base targets only until Health data is available."
-            return ActiveCaloriesReadResult(calories: 0, fallbackNote: note)
+            return ActiveCaloriesByDayResult(calories: Array(repeating: 0, count: 7), fallbackNote: note)
         }
     }
 }
