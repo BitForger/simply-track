@@ -43,6 +43,7 @@ struct TDEEEquationSettingsView: View {
             } header: {
                 Text("Choose Equation")
             }
+            .pasaRowBackground()
 
             Section {
                 ForEach(TDEEEquation.allCases) { equation in
@@ -58,6 +59,7 @@ struct TDEEEquationSettingsView: View {
             } header: {
                 Text("About These Equations")
             }
+            .pasaRowBackground()
 
             if profile.tdeeEquation == .katchMcArdle {
                 Section {
@@ -85,15 +87,17 @@ struct TDEEEquationSettingsView: View {
                     if let healthFetchMessage {
                         Text(healthFetchMessage)
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Color.pasaBelow)
                     }
                 } header: {
                     Text("Lean Body Mass")
                 } footer: {
                     Text("Required for the Katch-McArdle equation. If Health has a stored Lean Body Mass value, tap \"Fetch from Health\" to use it automatically. Until a value is set, Mifflin-St Jeor is used instead.")
                 }
+                .pasaRowBackground()
             }
         }
+        .pasaListBackground()
         .navigationTitle("TDEE Equation")
         .onAppear {
             leanBodyMassText = profile.leanBodyMassKg.map(formattedWeight) ?? ""

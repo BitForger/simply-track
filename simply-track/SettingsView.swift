@@ -136,23 +136,44 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Privacy & Sync") {
-                Toggle("Sync with iCloud", isOn: $useCloudKitPersistence)
+                Toggle(isOn: $useCloudKitPersistence) {
+                    Label {
+                        Text("Sync with iCloud")
+                    } icon: {
+                        Image(systemName: "icloud")
+                            .foregroundStyle(Color.pasaWeekly)
+                    }
+                }
                 Text("Data stays on disk either way. Turn this on to sync through iCloud after you relaunch the app.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                Toggle("Enable Health sync", isOn: Binding(
+                Toggle(isOn: Binding(
                     get: { profile.useHealthSync },
                     set: { profile.useHealthSync = $0 }
-                ))
-                Toggle("Enable reminders", isOn: Binding(
+                )) {
+                    Label {
+                        Text("Enable Health sync")
+                    } icon: {
+                        Image(systemName: "heart.fill")
+                            .foregroundStyle(Color.pasaAbove)
+                    }
+                }
+                Toggle(isOn: Binding(
                     get: { profile.enableReminders },
                     set: { newValue in
                         Task {
                             await updateReminderPreference(enabled: newValue)
                         }
                     }
-                ))
+                )) {
+                    Label {
+                        Text("Enable reminders")
+                    } icon: {
+                        Image(systemName: "bell")
+                            .foregroundStyle(Color.pasaBelow)
+                    }
+                }
                 if let reminderPermissionMessage {
                     Text(reminderPermissionMessage)
                         .font(.caption)
@@ -180,6 +201,7 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            .pasaRowBackground()
 
             if !profile.hasCompletedQuickStart {
                 Section("Quick Start") {
@@ -191,6 +213,7 @@ struct SettingsView: View {
                         onOpenQuickStart()
                     }
                 }
+                .pasaRowBackground()
             }
 
             Section("Profile") {
@@ -297,6 +320,7 @@ struct SettingsView: View {
                     }
                 }
             }
+            .pasaRowBackground()
             Section("Metabolism") {
                 NavigationLink {
                     TDEEEquationSettingsView(profile: profile)
@@ -311,6 +335,7 @@ struct SettingsView: View {
                 Text("Estimated TDEE: \(Int(profile.estimatedTDEE())) cal/day")
                     .foregroundStyle(.secondary)
             }
+            .pasaRowBackground()
             Section("Targets") {
                 Toggle("Adjust max with active calories burned", isOn: Binding(
                     get: { profile.includeActiveCaloriesInMax },
@@ -389,12 +414,20 @@ struct SettingsView: View {
                     }
                 }
             }
+            .pasaRowBackground()
 
             Section("Personal Foods") {
-                Toggle("Auto-save manual entries", isOn: Binding(
+                Toggle(isOn: Binding(
                     get: { profile.autoSaveToCatalog },
                     set: { profile.autoSaveToCatalog = $0 }
-                ))
+                )) {
+                    Label {
+                        Text("Auto-save manual entries")
+                    } icon: {
+                        Image(systemName: "fork.knife")
+                            .foregroundStyle(Color.pasaDaily)
+                    }
+                }
                 Text("New foods you log manually are saved to your Quick Pick list for fast re-entry.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -440,13 +473,23 @@ struct SettingsView: View {
                     .onDelete(perform: deletePersonalCatalogItems)
                 }
             }
+            .pasaRowBackground()
 
-            Button("Support the developer", systemImage: "heart") {
+            Button {
                 if let url = URL(string: "https://ko-fi.com/bitforger") {
                     openURL(url)
                 }
+            } label: {
+                Label {
+                    Text("Support the developer")
+                } icon: {
+                    Image(systemName: "heart")
+                        .foregroundStyle(Color.pasaAbove)
+                }
             }
+            .pasaRowBackground()
         }
+        .pasaListBackground()
         .sheet(isPresented: $showingHealthImportSheet) {
             HealthKitCatalogImportSheet(candidates: healthImportCandidates) { selected in
                 importCatalogItems(selected)
@@ -843,11 +886,13 @@ private struct HealthKitCatalogImportSheet: View {
                         Text("\(Int(candidate.calories)) cal")
                             .foregroundStyle(.secondary)
                         Image(systemName: selectedIDs.contains(candidate.id) ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(selectedIDs.contains(candidate.id) ? .blue : .secondary)
+                            .foregroundStyle(selectedIDs.contains(candidate.id) ? Color.pasaWeekly : Color.secondary)
                     }
                 }
                 .buttonStyle(.plain)
+                .pasaRowBackground()
             }
+            .pasaListBackground()
             .overlay {
                 if candidates.isEmpty {
                     Text("No new foods found from Health history.")

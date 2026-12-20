@@ -75,49 +75,79 @@ struct HomeDashboardView: View {
                     Text("Finish the 3-step privacy setup when you are ready.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .pasaRowBackground()
                     Button("Open Quick Start") {
                         onOpenQuickStart()
                     }
+                    .pasaRowBackground()
                 }
             }
 
             Section("Today") {
                 dailyCard
+                    .pasaRowBackground()
             }
 
             Section("Week") {
                 weeklyCard
+                    .pasaRowBackground()
             }
 
-            Section("Consistency") {
-                consistencyCard
+            Section {
+                consistencyRows
+            } header: {
+                Text("Consistency")
+            } footer: {
+                Text("Weekly adherence matters as much as daily precision.")
             }
 
-            Section("Targets") {
-                metabolismCard
+            Section {
+                metabolismRows
+            } header: {
+                Text("Targets")
+            } footer: {
+                adjustedMaxFooter
             }
 
             Section("Sync") {
-                Text(syncMessage.isEmpty ? "Health sync has not run yet." : syncMessage)
-                    .font(.footnote)
+                Label {
+                    Text(syncMessageText)
+                        .font(.footnote)
+                } icon: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .foregroundStyle(Color.pasaWeekly)
+                }
+                .pasaRowBackground()
             }
         }
+        .pasaListBackground()
         .navigationTitle("Pasa")
+    }
+
+    private var syncMessageText: String {
+        syncMessage.isEmpty ? "Health sync has not run yet." : syncMessage
+    }
+
+    private func totalsText(total: Double, target: Double) -> some View {
+        (Text(Int(total).formatted())
+            + Text(" / \(Int(target).formatted()) cal").foregroundStyle(.secondary))
+            .font(.title3.weight(.semibold))
+            .fontDesign(.rounded)
     }
 
     private var dailyCard: some View {
         let progress = max(0, min(1, todayCalories / max(dailyTarget, 1)))
+        let remaining = dailyTarget - todayCalories
         return VStack(alignment: .leading, spacing: 8) {
-            Text("\(Int(todayCalories)) / \(Int(dailyTarget)) cal")
-                .font(.title3.weight(.semibold))
+            totalsText(total: todayCalories, target: dailyTarget)
             ProgressView(value: progress)
-                .tint(.green)
+                .tint(Color.pasaDaily)
             if includeActiveCaloriesInMax {
                 Text("Base \(Int(baseDailyTarget)) + bonus \(Int(adjustedDailyBonus.rounded())) (\(Int((burnAdjustmentMultiplier * 100).rounded()))% of \(Int(dailyActiveCaloriesBurned.rounded())) burned)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Text("Daily progress")
+            Text(remaining > 0 ? "Daily progress · \(Int(remaining).formatted()) left" : "Daily progress")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -125,60 +155,97 @@ struct HomeDashboardView: View {
 
     private var weeklyCard: some View {
         let status = CalorieSummaryCalculator.weeklyStatus(total: weeklyCalories, target: weeklyTarget)
-        let progress = min(1, max(0, CalorieSummaryCalculator.weeklyProgress(total: weeklyCalories, target: weeklyTarget)))
         let weekRange = CalorieSummaryCalculator.weekRange(for: .now)
         let remaining = CalorieSummaryCalculator.remainingWeeklyCalories(total: weeklyCalories, target: weeklyTarget)
+        let week = SteamTallyWeekView.dailyTotals(from: entries, now: .now)
 
         return VStack(alignment: .leading, spacing: 8) {
-            Text("\(Int(weeklyCalories)) / \(Int(weeklyTarget)) cal")
-                .font(.title3.weight(.semibold))
-            ProgressView(value: progress)
-                .tint(.blue)
+            HStack(alignment: .firstTextBaseline) {
+                totalsText(total: weeklyCalories, target: weeklyTarget)
+                Spacer()
+                Text(weeklyStatusText(status))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(weeklyStatusColor(status))
+            }
+            SteamTallyWeekView(dailyTotals: week.totals, dailyTarget: dailyTarget, todayIndex: week.todayIndex)
             if includeActiveCaloriesInMax {
                 Text("Base \(Int(baseWeeklyTarget)) + bonus \(Int(adjustedWeeklyBonus.rounded())) (\(Int((burnAdjustmentMultiplier * 100).rounded()))% of \(Int(weeklyActiveCaloriesBurned.rounded())) burned this week)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Text("Week \(weekRange.start, format: .dateTime.month().day()) - \(weekRange.end.addingTimeInterval(-1), format: .dateTime.month().day())")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(weeklyStatusText(status))
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(weeklyStatusColor(status))
-            Text("Remaining this week: \(Int(remaining)) cal")
+            Text("\(weekRange.start, format: .dateTime.month(.abbreviated).day()) – \(weekRange.end.addingTimeInterval(-1), format: .dateTime.month(.abbreviated).day()) · Remaining this week: \(Int(remaining).formatted()) cal")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
 
-    private var consistencyCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Current streak: \(currentStreakDays) day\(currentStreakDays == 1 ? "" : "s")")
-            Text("Logged this week: \(weekLoggedDays) of 7 days")
-            Text("Weekly adherence matters as much as daily precision.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private var metabolismCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Estimated BMR: \(Int(profile.estimatedBMR())) cal/day")
-            Text("Estimated TDEE: \(Int(profile.estimatedTDEE())) cal/day")
-            Group {
-                if includeActiveCaloriesInMax {
-                    Text("Adjusted max uses base + \(Int((burnAdjustmentMultiplier * 100).rounded()))% of active calories burned so far.")
-                } else {
-                    Text("Adjusted max is off. Daily/weekly max uses your base targets only.")
-                }
+    @ViewBuilder
+    private var consistencyRows: some View {
+        LabeledContent {
+            Text("\(currentStreakDays) day\(currentStreakDays == 1 ? "" : "s")")
+        } label: {
+            Label {
+                Text("Current streak")
+            } icon: {
+                Image(systemName: "flame.fill")
+                    .foregroundStyle(Color.pasaAbove)
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+        }
+        .pasaRowBackground()
 
-            if includeActiveCaloriesInMax && !activeCaloriesFallbackMessage.isEmpty {
-                Text(activeCaloriesFallbackMessage)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+        LabeledContent {
+            Text("\(weekLoggedDays) of 7 days")
+        } label: {
+            Label {
+                Text("Logged this week")
+            } icon: {
+                Image(systemName: "calendar")
+                    .foregroundStyle(Color.pasaDaily)
+            }
+        }
+        .pasaRowBackground()
+    }
+
+    @ViewBuilder
+    private var metabolismRows: some View {
+        LabeledContent {
+            Text("\(Int(profile.estimatedBMR()).formatted()) cal/day")
+        } label: {
+            Label {
+                Text("Estimated BMR")
+            } icon: {
+                Image(systemName: "bolt.fill")
+                    .foregroundStyle(Color.pasaBelow)
+            }
+        }
+        .pasaRowBackground()
+
+        LabeledContent {
+            Text("\(Int(profile.estimatedTDEE()).formatted()) cal/day")
+        } label: {
+            Label {
+                Text("Estimated TDEE")
+            } icon: {
+                Image(systemName: "flame")
+                    .foregroundStyle(Color.pasaBelow)
+            }
+        }
+        .pasaRowBackground()
+
+        if includeActiveCaloriesInMax && !activeCaloriesFallbackMessage.isEmpty {
+            Text(activeCaloriesFallbackMessage)
+                .font(.caption)
+                .foregroundStyle(Color.pasaBelow)
+                .pasaRowBackground()
+        }
+    }
+
+    private var adjustedMaxFooter: some View {
+        Group {
+            if includeActiveCaloriesInMax {
+                Text("Adjusted max uses base + \(Int((burnAdjustmentMultiplier * 100).rounded()))% of active calories burned so far.")
+            } else {
+                Text("Adjusted max is off. Daily/weekly max uses your base targets only.")
             }
         }
     }
@@ -197,11 +264,11 @@ struct HomeDashboardView: View {
     private func weeklyStatusColor(_ status: WeeklyAggregateStatus) -> Color {
         switch status {
         case .onTrack:
-            return .green
+            return Color.pasaDaily
         case .aboveTarget:
-            return .orange
+            return Color.pasaAbove
         case .belowTarget:
-            return .red
+            return Color.pasaBelow
         }
     }
 }

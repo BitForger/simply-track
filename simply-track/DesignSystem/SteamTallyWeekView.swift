@@ -1,0 +1,209 @@
+//
+//  SteamTallyWeekView.swift
+//  simply-track
+//
+//  Created by Noah on 12/19/26.
+//
+
+import SwiftUI
+
+struct SteamTallyWeekView: View {
+    let dailyTotals: [Double?]
+    let dailyTarget: Double
+    let todayIndex: Int
+
+    private static let dayLetters = ["S", "M", "T", "W", "T", "F", "S"]
+    private static let dayCount = 7
+    private static let viewHeight: CGFloat = 132
+    private static let rimHeight: CGFloat = 9
+    private static let strokeWidth: CGFloat = 8
+    private static let targetFraction = 0.78
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Canvas { context, size in
+                drawBowl(in: &context, size: size)
+                drawSteam(in: &context, size: size)
+            }
+            dayLetterRow
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: Self.viewHeight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("This week")
+        .accessibilityValue(accessibilityDescription)
+    }
+
+    // MARK: - Layout
+
+    private struct Geometry {
+        let bowlWidth: CGFloat
+        let bowlRadius: CGFloat
+        let bowlLeft: CGFloat
+        let rimY: CGFloat
+        let strokeSpan: CGFloat
+        let strokeLeft: CGFloat
+        let baseY: CGFloat
+        let maxHeight: CGFloat
+
+        init(size: CGSize) {
+            bowlWidth = size.width * 0.52
+            bowlRadius = bowlWidth / 2
+            bowlLeft = (size.width - bowlWidth) / 2
+            rimY = size.height - SteamTallyWeekView.rimHeight - bowlRadius * 0.55
+            strokeSpan = bowlWidth * 0.76
+            strokeLeft = (size.width - strokeSpan) / 2
+            baseY = rimY - 5
+            maxHeight = max(0, baseY - SteamTallyWeekView.strokeWidth / 2)
+        }
+
+        func strokeX(for index: Int) -> CGFloat {
+            let step = strokeSpan / CGFloat(SteamTallyWeekView.dayCount - 1)
+            return strokeLeft + step * CGFloat(index)
+        }
+    }
+
+    private var dayLetterRow: some View {
+        GeometryReader { proxy in
+            let geometry = Geometry(size: proxy.size)
+            ForEach(0..<Self.dayCount, id: \.self) { index in
+                Text(Self.dayLetters[index])
+                    .font(.caption2)
+                    .fontWeight(index == todayIndex ? .semibold : .regular)
+                    .foregroundStyle(Color.pasaBowlLabel.opacity(index == todayIndex ? 1 : 0.75))
+                    .position(
+                        x: geometry.strokeX(for: index),
+                        y: geometry.rimY + Self.rimHeight + (proxy.size.height - geometry.rimY - Self.rimHeight) * 0.4
+                    )
+            }
+        }
+    }
+
+    // MARK: - Drawing
+
+    private func drawBowl(in context: inout GraphicsContext, size: CGSize) {
+        let geometry = Geometry(size: size)
+        let bowlHeight = size.height - geometry.rimY
+        let bowlRect = CGRect(x: geometry.bowlLeft, y: geometry.rimY - bowlHeight, width: geometry.bowlWidth, height: bowlHeight * 2)
+        let lowerHalf = CGRect(x: 0, y: geometry.rimY, width: size.width, height: bowlHeight)
+        context.drawLayer { layer in
+            layer.clip(to: Path(lowerHalf))
+            layer.fill(Path(ellipseIn: bowlRect), with: .color(.pasaBowl))
+        }
+    }
+
+    private func drawSteam(in context: inout GraphicsContext, size: CGSize) {
+        let geometry = Geometry(size: size)
+        let rimWidth = geometry.bowlWidth + 12
+        let rimRect = CGRect(
+            x: (size.width - rimWidth) / 2,
+            y: geometry.rimY - Self.rimHeight / 2,
+            width: rimWidth,
+            height: Self.rimHeight
+        )
+        context.fill(Path(roundedRect: rimRect, cornerRadius: Self.rimHeight / 2), with: .color(.pasaBowlRim))
+
+        let targetY = geometry.baseY - geometry.maxHeight * Self.targetFraction
+        var targetLine = Path()
+        targetLine.move(to: CGPoint(x: geometry.strokeLeft - 8, y: targetY))
+        targetLine.addLine(to: CGPoint(x: geometry.strokeLeft + geometry.strokeSpan + 8, y: targetY))
+        context.stroke(
+            targetLine,
+            with: .color(.secondary),
+            style: StrokeStyle(lineWidth: 1, dash: [2, 4])
+        )
+
+        for index in 0..<Self.dayCount {
+            drawDay(index, in: &context, geometry: geometry, targetY: targetY)
+        }
+    }
+
+    private func drawDay(_ index: Int, in context: inout GraphicsContext, geometry: Geometry, targetY: CGFloat) {
+        let positionX = geometry.strokeX(for: index)
+        let style = StrokeStyle(lineWidth: Self.strokeWidth, lineCap: .round)
+        let faint = Color.primary.opacity(0.12)
+
+        guard index < dailyTotals.count, let total = dailyTotals[index] else {
+            let dot = CGRect(x: positionX - 3, y: geometry.baseY - 3, width: 6, height: 6)
+            context.fill(Path(ellipseIn: dot), with: .color(faint))
+            return
+        }
+
+        if index == todayIndex {
+            context.stroke(strokePath(x: positionX, baseY: geometry.baseY, topY: targetY), with: .color(faint), style: style)
+        }
+
+        let height = Self.strokeHeight(total: total, target: dailyTarget, maxHeight: geometry.maxHeight)
+        let color: Color = total <= dailyTarget ? .pasaDaily : .pasaAbove
+        context.stroke(
+            strokePath(x: positionX, baseY: geometry.baseY, topY: geometry.baseY - height),
+            with: .color(color),
+            style: style
+        )
+    }
+
+    private func strokePath(x: CGFloat, baseY: CGFloat, topY: CGFloat) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: x, y: baseY))
+        path.addLine(to: CGPoint(x: x, y: topY))
+        return path
+    }
+
+    static func strokeHeight(total: Double, target: Double, maxHeight: CGFloat) -> CGFloat {
+        guard target > 0 else { return 0 }
+        let scaled = maxHeight * targetFraction * CGFloat(total / target)
+        return max(0, min(maxHeight, scaled))
+    }
+
+    // MARK: - Accessibility
+
+    private var accessibilityDescription: String {
+        let weekdayNames = Calendar.gregorianSundayStart.weekdaySymbols
+        let descriptions: [String] = (0..<Self.dayCount).compactMap { index in
+            guard index < dailyTotals.count, let total = dailyTotals[index] else { return nil }
+            let formattedTotal = total.formatted(.number.precision(.fractionLength(0)))
+            var description = "\(weekdayNames[index]) \(formattedTotal) calories"
+            let difference = total - dailyTarget
+            if dailyTarget > 0, difference > 0 {
+                description += ", \(difference.formatted(.number.precision(.fractionLength(0)))) over target"
+            }
+            return description
+        }
+        return descriptions.joined(separator: ", ")
+    }
+}
+
+// MARK: - Weekly Data
+
+extension SteamTallyWeekView {
+    static func dailyTotals(from entries: [FoodEntry], now: Date = .now) -> (totals: [Double?], todayIndex: Int) {
+        let calendar = Calendar.gregorianSundayStart
+        let weekStart = CalorieSummaryCalculator.weekRange(for: now, calendar: calendar).start
+        let today = calendar.startOfDay(for: now)
+        var todayIndex = 0
+        var totals: [Double?] = []
+
+        for offset in 0..<dayCount {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: weekStart) else {
+                totals.append(nil)
+                continue
+            }
+            if day > today {
+                totals.append(nil)
+            } else {
+                totals.append(CalorieSummaryCalculator.dailyTotal(from: entries, on: day, calendar: calendar))
+                todayIndex = offset
+            }
+        }
+        return (totals, todayIndex)
+    }
+}
+
+#Preview {
+    SteamTallyWeekView(
+        dailyTotals: [1980, 2240, 1850, 1710, 1240, nil, nil],
+        dailyTarget: 1900,
+        todayIndex: 4
+    )
+    .padding()
+}

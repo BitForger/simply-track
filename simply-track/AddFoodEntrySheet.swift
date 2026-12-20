@@ -52,6 +52,7 @@ struct AddFoodEntrySheet: View {
                         }
                         
                     }
+                    .pasaRowBackground()
                     .onChange(of: selectedCatalogID) { _, newValue in
                         guard let id = newValue, let item = foodCatalog.first(where: { $0.id == id }) else { return }
                         foodName = item.name
@@ -61,20 +62,27 @@ struct AddFoodEntrySheet: View {
                 }
 
                 TextField("Food name", text: $foodName)
+                    .pasaRowBackground()
                 TextField("Amount", text: $amountDescription)
+                    .pasaRowBackground()
                 TextField("Calories", text: $caloriesText)
 #if os(iOS)
                     .keyboardType(.decimalPad)
 #endif
+                    .pasaRowBackground()
                 if let caloriesValidationMessage {
                     Text(caloriesValidationMessage)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color.pasaAbove)
+                        .pasaRowBackground()
                 }
                 DatePicker("Time", selection: $consumedAt)
+                    .pasaRowBackground()
 
                 Toggle("Save to Quick Pick", isOn: $saveToCatalog)
+                    .pasaRowBackground()
             }
+            .pasaListBackground()
             .navigationTitle("Manual Entry")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
