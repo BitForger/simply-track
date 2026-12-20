@@ -7,6 +7,12 @@
 
 import Foundation
 
+/// The values stored in `FoodEntry.source`.
+enum FoodEntrySource {
+    static let manual = "manual"
+    static let healthKit = "healthKit"
+}
+
 struct AddFoodEntryPayload: Hashable {
     let foodName: String
     let amountDescription: String

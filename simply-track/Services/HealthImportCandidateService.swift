@@ -38,7 +38,7 @@ enum HealthImportCandidateService {
         from entries: [FoodEntry],
         existingCatalog: [FoodCatalogItem]
     ) -> [HealthImportCandidateRecord] {
-        let healthKitEntries = entries.filter { $0.source == "healthKit" }
+        let healthKitEntries = entries.filter { $0.source == FoodEntrySource.healthKit }
         var latestByName: [String: FoodEntry] = [:]
 
         for entry in healthKitEntries {

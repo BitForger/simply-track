@@ -25,8 +25,12 @@ pasa/
 ├── TDEEEquationSettingsView.swift
 ├── Services/
 │   ├── CalorieSummaryCalculator.swift
+│   ├── FoodEntryDeletionService.swift
+│   ├── FoodEntryHealthQueue.swift
+│   ├── FoodSuggestionService.swift
 │   ├── HealthKitService.swift
 │   ├── HealthKitSyncCoordinator.swift
+│   ├── QuickLogSession.swift
 │   ├── ReminderManager.swift
 │   └── StreakCalculator.swift
 ├── Models/
@@ -59,7 +63,7 @@ pasa/
 
 ### FoodCatalogItem
 
-- Quick-pick template for faster logging.
+- Food template shown in All Foods and inline suggestions. `isUserAdded` = Your Foods.
 - Supports seeded entries and user-added entries (`isUserAdded`).
 
 ### UserProfile
@@ -88,6 +92,18 @@ Important behavior:
 ### StreakCalculator (`Services/StreakCalculator.swift`)
 
 - Computes current streak and week logging consistency statistics for dashboard UI.
+
+### FoodSuggestionService (`Services/FoodSuggestionService.swift`)
+
+- `recents(from:now:calendar:days:limit:)`: most often logged name + amount pairs of the last 30 days; values come from the newest entry. Placeholder Health samples ("Health Entry" / "Imported") are left out.
+- `inlineMatches(query:recents:catalog:amount:calories:limit:)`: name matches for the Add Entry field, recents first, then Your Foods, then Suggested.
+- `catalogSections(_:query:)`: the filtered All Foods list.
+
+### Quick log and undo
+
+- `QuickLogSession`: what was logged with one tap while the Add Entry sheet is open.
+- `FoodEntryDeletionService.delete(ids:from:)`: every delete (Undo, swipe, Edit mode) goes through it.
+- `FoodEntryHealthQueue`: runs Health pushes and deletes in order, and keeps a sync that started earlier from bringing a deleted entry back.
 
 ## HealthKit + Reminder Services
 
@@ -128,6 +144,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Hosts top-level navigation/tabs and shared app-state orchestration.
 - Owns `HealthKitSyncCoordinator` lifecycle.
 - Triggers initial refresh and write-through flows for profile + entries.
+- Merge sync results into `storedEntries()` (a fresh fetch), never the `@Query` array: after an `await` that array can be stale, and merging into it inserts entries twice.
 
 ### HomeDashboardView
 
@@ -139,7 +156,14 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 - Displays Today + History sections.
 - Supports edit and delete operations.
+- A leading swipe offers "Log Again", which copies the entry at the current time.
 - Provides Health app jump action for history on supported iOS versions.
+
+### AddFoodEntrySheet
+
+- Sections: Time (applies to everything logged from the sheet), Recent, All Foods, Details.
+- Tapping a recent fills the form; its plus button logs at once and keeps the sheet open, with Undo.
+- All Foods is a nested searchable sheet. Typing a name shows up to 3 inline suggestions.
 
 ### SettingsView
 

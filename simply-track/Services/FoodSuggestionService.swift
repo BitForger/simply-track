@@ -1,0 +1,138 @@
+import Foundation
+
+/// A food that can fill the Add Entry form: a recent entry or a catalog item.
+struct FoodSuggestion: Identifiable, Hashable {
+    enum Origin { case recent, yours, suggested }
+
+    let name: String
+    let amountDescription: String
+    let calories: Double
+    let origin: Origin
+
+    var id: String { "\(name.lowercased())|\(amountDescription.lowercased())" }
+
+    /// Calories as the form's text field expects them: no grouping separator.
+    var caloriesText: String {
+        calories == calories.rounded() ? String(Int(calories)) : String(calories)
+    }
+}
+
+/// Ranking and matching rules for the Add Entry sheet.
+enum FoodSuggestionService {
+    /// The name and amount HealthKit samples get when they carry no Pasa metadata.
+    static func isHealthPlaceholder(name: String, amount: String) -> Bool {
+        name == "Health Entry" && amount == "Imported"
+    }
+
+    /// The most often logged foods of the last `days` days, newest first among equals.
+    static func recents(
+        from entries: [FoodEntry],
+        now: Date,
+        calendar: Calendar = .current,
+        days: Int = 30,
+        limit: Int = 6
+    ) -> [FoodSuggestion] {
+        guard let start = calendar.date(byAdding: .day, value: -days, to: calendar.startOfDay(for: now)) else {
+            return []
+        }
+
+        var groups: [String: (count: Int, newest: FoodEntry)] = [:]
+        for entry in entries where entry.consumedAt >= start && entry.consumedAt <= now {
+            let name = trimmed(entry.foodName)
+            guard !name.isEmpty, !isHealthPlaceholder(name: name, amount: entry.amountDescription) else { continue }
+
+            let key = "\(name.lowercased())|\(trimmed(entry.amountDescription).lowercased())"
+            if let group = groups[key] {
+                let newest = entry.consumedAt > group.newest.consumedAt ? entry : group.newest
+                groups[key] = (group.count + 1, newest)
+            } else {
+                groups[key] = (1, entry)
+            }
+        }
+
+        return groups
+            .sorted { lhs, rhs in
+                if lhs.value.count != rhs.value.count { return lhs.value.count > rhs.value.count }
+                if lhs.value.newest.consumedAt != rhs.value.newest.consumedAt {
+                    return lhs.value.newest.consumedAt > rhs.value.newest.consumedAt
+                }
+                return lhs.key < rhs.key
+            }
+            .prefix(limit)
+            .map { _, group in
+                FoodSuggestion(
+                    name: trimmed(group.newest.foodName),
+                    amountDescription: trimmed(group.newest.amountDescription),
+                    calories: group.newest.calories,
+                    origin: .recent
+                )
+            }
+    }
+
+    /// Foods whose name contains the typed text. Recents win over Your Foods, which win over Suggested.
+    /// `amount` and `calories` are the form's current values, so a picked food stops being offered.
+    static func inlineMatches(
+        query: String,
+        recents: [FoodSuggestion],
+        catalog: [FoodCatalogItem],
+        amount: String = "",
+        calories: Double? = nil,
+        limit: Int = 3
+    ) -> [FoodSuggestion] {
+        let query = trimmed(query)
+        guard query.count >= 2 else { return [] }
+
+        let sections = catalogSections(catalog, query: "")
+        let candidates = recents
+            + sections.yours.map { suggestion(for: $0, origin: .yours) }
+            + sections.suggested.map { suggestion(for: $0, origin: .suggested) }
+
+        var seenNames = Set<String>()
+        let matches = candidates
+            .filter { seenNames.insert($0.name.lowercased()).inserted }
+            .filter { $0.name.localizedStandardContains(query) }
+            .filter { food in
+                !(food.name.caseInsensitiveCompare(query) == .orderedSame
+                  && food.amountDescription == trimmed(amount)
+                  && food.calories == calories)
+            }
+
+        let prefixed = matches.filter { hasPrefix($0.name, query) }
+        let others = matches.filter { !hasPrefix($0.name, query) }
+        return Array((prefixed + others).prefix(limit))
+    }
+
+    /// The All Foods list, filtered by name. Prefix matches come first, then alphabetical order.
+    static func catalogSections(
+        _ catalog: [FoodCatalogItem],
+        query: String
+    ) -> (yours: [FoodCatalogItem], suggested: [FoodCatalogItem]) {
+        let query = trimmed(query)
+        let matches = catalog
+            .filter { query.isEmpty || $0.name.localizedStandardContains(query) }
+            .sorted { lhs, rhs in
+                let lhsPrefixed = hasPrefix(lhs.name, query)
+                if lhsPrefixed != hasPrefix(rhs.name, query) { return lhsPrefixed }
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            }
+
+        return (matches.filter(\.isUserAdded), matches.filter { !$0.isUserAdded })
+    }
+
+    static func suggestion(for item: FoodCatalogItem, origin: FoodSuggestion.Origin) -> FoodSuggestion {
+        FoodSuggestion(
+            name: trimmed(item.name),
+            amountDescription: trimmed(item.defaultAmountDescription),
+            calories: item.caloriesPerDefaultAmount,
+            origin: origin
+        )
+    }
+
+    private static func hasPrefix(_ name: String, _ query: String) -> Bool {
+        name.range(of: query, options: [.anchored, .caseInsensitive, .diacriticInsensitive], locale: .current) != nil
+    }
+
+    private static func trimmed(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}

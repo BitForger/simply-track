@@ -419,19 +419,19 @@ struct SettingsView: View {
             }
             .pasaRowBackground()
 
-            Section("Personal Foods") {
+            Section("Your Foods") {
                 Toggle(isOn: Binding(
                     get: { profile.autoSaveToCatalog },
                     set: { profile.autoSaveToCatalog = $0 }
                 )) {
                     Label {
-                        Text("Auto-save manual entries")
+                        Text("Save new foods automatically")
                     } icon: {
                         Image(systemName: "fork.knife")
                             .foregroundStyle(Color.pasaDaily)
                     }
                 }
-                Text("New foods you log manually are saved to your Quick Pick list for fast re-entry.")
+                Text("Foods you type in yourself are added to Your Foods, so you can find them in All Foods next time.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
@@ -457,7 +457,7 @@ struct SettingsView: View {
                 }
 
                 if personalCatalog.isEmpty {
-                    Text("No personal foods yet.")
+                    Text("No saved foods yet.")
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(personalCatalog) { item in
@@ -804,7 +804,7 @@ struct SettingsView: View {
 
         let skippedCount = max(0, candidates.count - insertedCount)
         if insertedCount > 0, skippedCount == 0 {
-            healthImportStatusMessage = "Imported \(insertedCount) food\(insertedCount == 1 ? "" : "s") into Personal Foods."
+            healthImportStatusMessage = "Imported \(insertedCount) food\(insertedCount == 1 ? "" : "s") into Your Foods."
         } else if insertedCount > 0 {
             healthImportStatusMessage = "Imported \(insertedCount) food\(insertedCount == 1 ? "" : "s"). Skipped \(skippedCount) duplicate\(skippedCount == 1 ? "" : "s")."
         } else {

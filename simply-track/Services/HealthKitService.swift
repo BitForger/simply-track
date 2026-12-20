@@ -121,7 +121,7 @@ final class HealthKitService {
                 calories: sample.quantity.doubleValue(for: .kilocalorie()),
                 consumedAt: sample.startDate,
                 updatedAt: updatedAt,
-                source: "healthKit",
+                source: FoodEntrySource.healthKit,
                 healthKitSampleIdentifier: sample.uuid.uuidString
             )
         }

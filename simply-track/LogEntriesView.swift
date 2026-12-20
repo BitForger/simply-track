@@ -17,6 +17,7 @@ struct LogEntriesView: View {
     let onAddEntry: () -> Void
     let onDeleteEntries: (IndexSet) -> Void
     let onEditEntry: (FoodEntry, EditableFoodEntryValues) -> Void
+    let onLogAgain: (FoodEntry) -> Void
 
     private var todayEntries: [FoodEntry] {
         entries.filter { Calendar.current.isDateInToday($0.consumedAt) }
@@ -165,6 +166,16 @@ struct LogEntriesView: View {
                 Text(entry.consumedAt, format: .dateTime.hour().minute())
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: false) {
+            if !FoodSuggestionService.isHealthPlaceholder(name: entry.foodName, amount: entry.amountDescription) {
+                Button {
+                    onLogAgain(entry)
+                } label: {
+                    Label("Log Again", systemImage: "plus.circle")
+                }
+                .tint(.pasaDaily)
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {

@@ -21,6 +21,7 @@ struct ContentView: View {
     @State private var dailyActiveCaloriesBurned: Double = 0
     @State private var weeklyActiveCaloriesBurned: Double = 0
     @State private var activeCaloriesFallbackMessage: String = ""
+    @State private var healthWrites = FoodEntryHealthQueue()
     @StateObject private var syncCoordinator = HealthKitSyncCoordinator()
     private let reminderManager = ReminderManager()
 
@@ -56,7 +57,8 @@ struct ContentView: View {
                     entries: entries,
                     onAddEntry: { showingAddEntrySheet = true },
                     onDeleteEntries: deleteEntries,
-                    onEditEntry: updateEntry
+                    onEditEntry: updateEntry,
+                    onLogAgain: logAgain
                 )
             }
             .tabItem {
@@ -83,9 +85,14 @@ struct ContentView: View {
         }
         .tint(.accentColor)
         .sheet(isPresented: $showingAddEntrySheet) {
-            AddFoodEntrySheet(foodCatalog: foodCatalog, initialSaveToCatalog: profile.autoSaveToCatalog) { payload in
-                addEntry(payload)
-            }
+            AddFoodEntrySheet(
+                foodCatalog: foodCatalog,
+                recentFoods: FoodSuggestionService.recents(from: entries, now: .now),
+                initialSaveToCatalog: profile.autoSaveToCatalog,
+                onSave: { addEntry($0) },
+                onQuickLog: { addEntry($0) },
+                onUndoQuickLog: { deleteEntries(ids: [$0]) }
+            )
             .tint(.accentColor)
         }
         .sheet(isPresented: $showingQuickStartSheet) {
@@ -179,14 +186,15 @@ struct ContentView: View {
         return true
     }
 
-    @MainActor private func addEntry(_ payload: AddFoodEntryPayload) {
+    @discardableResult
+    @MainActor private func addEntry(_ payload: AddFoodEntryPayload) -> UUID {
         let entry = FoodEntry(
             foodName: payload.foodName,
             amountDescription: payload.amountDescription,
             calories: payload.calories,
             consumedAt: payload.consumedAt,
             updatedAt: .now,
-            source: "manual"
+            source: FoodEntrySource.manual
         )
 
         withAnimation {
@@ -202,16 +210,31 @@ struct ContentView: View {
         }
 
         let localSnapshots = FoodEntryMergeService.deduplicatedLatestByID(
-            entries.map(CalorieEntryPayload.init) + [CalorieEntryPayload(entry)]
+            storedEntries().map(CalorieEntryPayload.init) + [CalorieEntryPayload(entry)]
         )
 
-        Task {
+        healthWrites.enqueue {
             await syncEntriesWithHealthKit(localSnapshots)
         }
+
+        return entry.id
+    }
+
+    @MainActor private func logAgain(_ entry: FoodEntry) {
+        addEntry(
+            AddFoodEntryPayload(
+                foodName: entry.foodName,
+                amountDescription: entry.amountDescription,
+                calories: entry.calories,
+                consumedAt: .now,
+                saveToCatalog: false
+            )
+        )
     }
 
     private func upsertPersonalCatalogItem(name: String, amount: String, calories: Double) {
-        let alreadyExists = foodCatalog.contains { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+        let catalog = (try? modelContext.fetch(FetchDescriptor<FoodCatalogItem>())) ?? []
+        let alreadyExists = catalog.contains { $0.name.caseInsensitiveCompare(name) == .orderedSame }
         guard !alreadyExists else { return }
 
         modelContext.insert(
@@ -225,16 +248,18 @@ struct ContentView: View {
     }
 
     private func deleteEntries(offsets: IndexSet) {
-        let removedEntries = offsets.map { entries[$0] }
+        deleteEntries(ids: Set(offsets.map { entries[$0].id }))
+    }
 
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(entries[index])
-            }
+    @MainActor private func deleteEntries(ids: Set<UUID>) {
+        let removed = withAnimation {
+            FoodEntryDeletionService.delete(ids: ids, from: modelContext)
         }
+        guard !removed.isEmpty else { return }
 
-        Task {
-            await syncCoordinator.deleteEntriesFromHealthKit(removedEntries.map(CalorieEntryPayload.init))
+        healthWrites.recordDeletion(of: removed)
+        healthWrites.enqueue {
+            await syncCoordinator.deleteEntriesFromHealthKit(removed)
             await syncAllEntriesWithHealthKit()
         }
     }
@@ -246,8 +271,8 @@ struct ContentView: View {
         entry.consumedAt = values.consumedAt
         entry.updatedAt = .now
 
-        let snapshots = FoodEntryMergeService.deduplicatedLatestByID(entries.map(CalorieEntryPayload.init))
-        Task {
+        let snapshots = FoodEntryMergeService.deduplicatedLatestByID(storedEntries().map(CalorieEntryPayload.init))
+        healthWrites.enqueue {
             await syncEntriesWithHealthKit(snapshots)
         }
     }
@@ -286,7 +311,7 @@ struct ContentView: View {
         let startDate = Calendar.current.date(byAdding: .day, value: -lookbackDays, to: todayStart) ?? todayStart
         let payloads = await syncCoordinator.pullLatestEntries(from: startDate, to: .now)
 
-        FoodEntryMergeService.upsert(payloads, into: entries, sourceOverride: "healthKit") { newEntry in
+        FoodEntryMergeService.upsert(healthWrites.withoutDeleted(payloads), into: storedEntries(), sourceOverride: FoodEntrySource.healthKit) { newEntry in
             modelContext.insert(newEntry)
         }
 
@@ -347,16 +372,22 @@ struct ContentView: View {
         activeCaloriesFallbackMessage = fallbackNotes.first ?? ""
     }
 
+    /// Reads the store directly. Sync runs after an `await`, where `entries` can be a stale copy
+    /// that misses a new entry, and merging into a stale copy inserts that entry a second time.
+    private func storedEntries() -> [FoodEntry] {
+        (try? modelContext.fetch(FetchDescriptor<FoodEntry>())) ?? []
+    }
+
     private func syncAllEntriesWithHealthKit() async {
         guard profile.useHealthSync else { return }
-        await syncEntriesWithHealthKit(entries.map(CalorieEntryPayload.init))
+        await syncEntriesWithHealthKit(storedEntries().map(CalorieEntryPayload.init))
     }
 
     private func syncEntriesWithHealthKit(_ snapshots: [CalorieEntryPayload]) async {
         guard profile.useHealthSync else { return }
-        let mergedPayloads = await syncCoordinator.sync(localEntries: snapshots)
+        let mergedPayloads = await syncCoordinator.sync(localEntries: healthWrites.withoutDeleted(snapshots))
 
-        FoodEntryMergeService.upsert(mergedPayloads, into: entries) { newEntry in
+        FoodEntryMergeService.upsert(healthWrites.withoutDeleted(mergedPayloads), into: storedEntries()) { newEntry in
             modelContext.insert(newEntry)
         }
     }
