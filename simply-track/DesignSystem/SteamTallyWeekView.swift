@@ -37,24 +37,46 @@ struct SteamTallyWeekView: View, Animatable {
     private static let strokeWidth: CGFloat = 8
     private static let targetFraction = 0.78
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .caption2) private var letterRowHeight: CGFloat = 16
+
+    private var isAccessibilitySize: Bool { dynamicTypeSize.isAccessibilitySize }
+
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Canvas { context, size in
-                drawBowl(in: &context, size: size)
-                drawSteam(in: &context, size: size)
+        Group {
+            if isAccessibilitySize {
+                // The bowl is too shallow for letters at these sizes, so they sit in a row under it.
+                VStack(spacing: 6) {
+                    bowlCanvas.frame(height: Self.viewHeight)
+                    letterRow
+                }
+            } else {
+                ZStack(alignment: .bottom) {
+                    bowlCanvas
+                    dayLetterRow
+                }
+                .frame(height: Self.viewHeight)
             }
-            dayLetterRow
         }
         .frame(maxWidth: .infinity)
-        .frame(height: Self.viewHeight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("This week")
         .accessibilityValue(accessibilityDescription)
     }
 
+    private var bowlCanvas: some View {
+        Canvas { context, size in
+            drawBowl(in: &context, size: size)
+            drawSteam(in: &context, size: size)
+        }
+    }
+
     // MARK: - Layout
 
-    private struct Geometry {
+    /// Where everything sits. At default sizes the bowl is narrow and holds the day letters. At
+    /// accessibility sizes it is wide and shallow, so the strokes are far enough apart for large
+    /// letters placed under the rim.
+    struct Geometry {
         let bowlWidth: CGFloat
         let bowlRadius: CGFloat
         let bowlLeft: CGFloat
@@ -64,11 +86,15 @@ struct SteamTallyWeekView: View, Animatable {
         let baseY: CGFloat
         let maxHeight: CGFloat
 
-        init(size: CGSize) {
-            bowlWidth = size.width * 0.52
+        init(size: CGSize, isAccessibilitySize: Bool = false) {
+            bowlWidth = size.width * (isAccessibilitySize ? 0.90 : 0.52)
             bowlRadius = bowlWidth / 2
             bowlLeft = (size.width - bowlWidth) / 2
-            rimY = size.height - SteamTallyWeekView.rimHeight - bowlRadius * 0.55
+            if isAccessibilitySize {
+                rimY = size.height - bowlRadius * 0.30
+            } else {
+                rimY = size.height - SteamTallyWeekView.rimHeight - bowlRadius * 0.55
+            }
             strokeSpan = bowlWidth * 0.76
             strokeLeft = (size.width - strokeSpan) / 2
             baseY = rimY - 5
@@ -79,6 +105,23 @@ struct SteamTallyWeekView: View, Animatable {
             let step = strokeSpan / CGFloat(SteamTallyWeekView.dayCount - 1)
             return strokeLeft + step * CGFloat(index)
         }
+    }
+
+    private var letterRow: some View {
+        GeometryReader { proxy in
+            let geometry = Geometry(size: CGSize(width: proxy.size.width, height: Self.viewHeight), isAccessibilitySize: true)
+            ForEach(0..<Self.dayCount, id: \.self) { index in
+                Text(Self.dayLetters[index])
+                    .font(.caption2)
+                    .fontWeight(index == todayIndex ? .semibold : .regular)
+                    .foregroundStyle(index == todayIndex ? Color.primary : Color.secondary)
+                    .position(x: geometry.strokeX(for: index), y: proxy.size.height / 2)
+            }
+        }
+        .frame(height: letterRowHeight)
+        // A caption2 "W" at the largest sizes is wider than the gap between days. VoiceOver reads full
+        // day names from the bowl's accessibility value.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
     }
 
     private var dayLetterRow: some View {
@@ -100,7 +143,7 @@ struct SteamTallyWeekView: View, Animatable {
     // MARK: - Drawing
 
     private func drawBowl(in context: inout GraphicsContext, size: CGSize) {
-        let geometry = Geometry(size: size)
+        let geometry = Geometry(size: size, isAccessibilitySize: isAccessibilitySize)
         let bowlHeight = size.height - geometry.rimY
         let bowlRect = CGRect(x: geometry.bowlLeft, y: geometry.rimY - bowlHeight, width: geometry.bowlWidth, height: bowlHeight * 2)
         let lowerHalf = CGRect(x: 0, y: geometry.rimY, width: size.width, height: bowlHeight)
@@ -111,7 +154,7 @@ struct SteamTallyWeekView: View, Animatable {
     }
 
     private func drawSteam(in context: inout GraphicsContext, size: CGSize) {
-        let geometry = Geometry(size: size)
+        let geometry = Geometry(size: size, isAccessibilitySize: isAccessibilitySize)
         let rimWidth = geometry.bowlWidth + 12
         let rimRect = CGRect(
             x: (size.width - rimWidth) / 2,

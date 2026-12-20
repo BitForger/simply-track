@@ -66,6 +66,7 @@ struct SettingsView: View {
     @State private var dailyTargetInput: String = ""
     @State private var weeklyTargetInput: String = ""
     @FocusState private var focusedTargetField: TargetField?
+    @ScaledMetric(relativeTo: .body) private var targetFieldWidth: CGFloat = 100
 
     private struct ActivityLevel: Identifiable {
         let id: String
@@ -217,7 +218,7 @@ struct SettingsView: View {
                 .pasaRowBackground()
             }
 
-            Section("Profile") {
+            Section {
                 Picker(
                     "Biological Sex",
                     selection: Binding(
@@ -316,10 +317,14 @@ struct SettingsView: View {
 
                 Picker("Activity Level", selection: selectedActivityLevelID) {
                     ForEach(activityLevels) { level in
-                        Text("\(level.title) (\(level.multiplier.formatted(.number.precision(.fractionLength(3)))))")
+                        Text(level.title)
                             .tag(level.id)
                     }
                 }
+            } header: {
+                Text("Profile")
+            } footer: {
+                Text("Activity multiplier: \(profile.activityMultiplier.formatted(.number.precision(.fractionLength(3)))).")
             }
             .pasaRowBackground()
             Section("Metabolism") {
@@ -400,7 +405,7 @@ struct SettingsView: View {
                             .keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing)
                             .focused($focusedTargetField, equals: .daily)
-                            .frame(width: 100)
+                            .frame(minWidth: 80, idealWidth: targetFieldWidth, maxWidth: 200)
                         Text("cal")
                             .foregroundStyle(.secondary)
                     }
@@ -412,7 +417,7 @@ struct SettingsView: View {
                             .keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing)
                             .focused($focusedTargetField, equals: .weekly)
-                            .frame(width: 100)
+                            .frame(minWidth: 80, idealWidth: targetFieldWidth, maxWidth: 200)
                         Text("cal")
                             .foregroundStyle(.secondary)
                     }

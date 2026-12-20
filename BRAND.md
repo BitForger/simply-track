@@ -48,6 +48,7 @@ The app icon uses terracotta `#E85D3D` and ochre `#B7832A`. Those are fills, not
 - Strokes are solid with round caps. No gradients, blur or drop shadows.
 - The steam tally week (`SteamTallyWeekView`) is the only custom visual. Each day is a steam stroke over the bowl: forest when within the daily target and terracotta when over. The dashed line marks the daily target.
 - Motion is small and calm: today's stroke grows over half a second when a meal is logged, and cross-fades instead when Reduce Motion is on. Saving plays the system success haptic.
+- At accessibility text sizes the bowl gets wider and shallower and the day letters move to a row under it, so nothing overlaps. The bowl stays 132 pt tall.
 - Everything else is a system `List` or `Form` with `.pasaListBackground()` and `.pasaRowBackground()`, system controls and Liquid Glass.
 
 ## Icons

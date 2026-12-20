@@ -4,6 +4,7 @@ import SwiftData
 struct HomeDashboardView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Query private var profiles: [UserProfile]
 
     /// What the bowl last drew for today, so a new total can grow from it when Home is next on screen.
@@ -191,6 +192,7 @@ struct HomeDashboardView: View {
             .fontDesign(.rounded)
             .contentTransition(.numericText(value: total))
             .animation(reduceMotion ? nil : .default, value: total)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var dailyCard: some View {
@@ -224,12 +226,17 @@ struct HomeDashboardView: View {
         let week = SteamTallyWeekView.dailyTotals(from: entries, now: .now)
 
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
+            // At accessibility sizes the status moves to its own line instead of squeezing the totals.
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            layout {
                 totalsText(total: weeklyCalories, target: weeklyTarget)
-                Spacer()
+                if !dynamicTypeSize.isAccessibilitySize { Spacer() }
                 Text(weeklyStatusText(status))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(weeklyStatusColor(status))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             bowl(week: week)
             if includeActiveCaloriesInMax {

@@ -169,6 +169,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - The Sync section is one row, "Apple Health", with a phase icon and short value (`SyncPhaseIcon`, `SyncStatusFormatter.homeValue`). It opens `SyncDetailsView` (status, last synced, error text, Health entries today, active calories, Sync Now / Allow Health Access, iCloud state). `ContentView.syncNow()` is the Sync Now action.
 - Shows daily/weekly cards, status labels, and consistency metrics.
 - Applies burn-adjusted bonus when enabled.
+- At accessibility Dynamic Type sizes the Week totals row stacks (totals, then status) and `SteamTallyWeekView` switches geometry: a wide, shallow bowl (0.90 of the card width) with the day letters in a row under the rim, capped at `accessibility3`. Default sizes are unchanged. `SteamTallyWeekView.Geometry(size:isAccessibilitySize:)` holds the layout math and is unit tested.
 - Uses `CalorieSummaryCalculator.weeklyStatus(...)` and `weeklyProgress(...)`.
 - The bowl's today stroke moves when the total changes: `TodayStrokeAnimation.plan(...)` picks none, grow (0.5 s ease-out after a 0.15 s delay) or, with Reduce Motion, a 0.2 s cross-fade. Home remembers the last drawn total (`displayedTodayTotal`) and only updates it while on screen, so a meal logged from Log grows the stroke when Home next appears. `SteamTallyWeekView` is `Animatable` on `todayTotal`; its color is chosen per frame, so the stroke turns terracotta as it crosses the dashed line. Totals use `.contentTransition(.numericText)`. The bowl's VoiceOver value uses the real totals.
 
@@ -244,6 +245,7 @@ Other files:
 - `QuickLogUndoTests.swift`: quick-log session, delete by ID, Health write ordering.
 - `FoodEntryFormValidationTests.swift`: Save messages, calorie limits, import block reasons.
 - `SyncStatusTests.swift`: phase precedence, persisted last sync/error, Home and Sync details text.
+- `SteamTallyGeometryTests.swift`: default vs accessibility bowl geometry, stroke spacing and containment, stroke height.
 - `TodayStrokeAnimationTests.swift`: none / grow / cross-fade planning.
 - `HealthSourceTests.swift`: sample-to-payload source mapping, merge keeping `manual`, launch repair, import candidate filtering.
 
