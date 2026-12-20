@@ -24,6 +24,12 @@ pasa/
 ├── QuickStartOnboardingView.swift
 ├── SyncDetailsView.swift
 ├── TDEEEquationSettingsView.swift
+├── Settings/
+│   ├── HealthFoodImportModel.swift
+│   ├── PrivacySyncSettingsView.swift
+│   ├── ProfileSettingsView.swift
+│   ├── TargetsSettingsView.swift
+│   └── YourFoodsSettingsView.swift
 ├── Services/
 │   ├── CalorieSummaryCalculator.swift
 │   ├── FoodEntryDeletionService.swift
@@ -34,8 +40,11 @@ pasa/
 │   ├── HealthKitSyncCoordinator.swift
 │   ├── QuickLogSession.swift
 │   ├── ReminderManager.swift
+│   ├── SettingsSaveController.swift
+│   ├── SettingsSummary.swift
 │   ├── StreakCalculator.swift
 │   ├── SyncStatusFormatter.swift
+│   ├── TargetInput.swift
 │   └── TodayStrokeAnimation.swift
 ├── Models/
 │   ├── BiologicalSex.swift
@@ -193,13 +202,18 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 - Both forms use `FoodEntryFormValidation` (`Models/`) for calorie limits and messages. The section footer names the empty fields that keep Save disabled.
 
-### SettingsView
+### SettingsView (`SettingsView.swift`, `Settings/`)
 
-- Manages profile inputs, goal mode, target editing, and equation selection.
-- Handles reminder preference updates with permission-aware feedback.
-- Handles HealthKit import candidate scan and selective catalog import. When import is unavailable, `ImportBlockReason` (in `HealthImportCandidateService.swift`) picks the explanation shown under the button.
+The root is a short list: a Quick Start nudge (only until Quick Start is completed), four links with a value each (Profile, Targets, Privacy & Sync, Your Foods), and Support the Developer. `SettingsView`'s init is unchanged, so `ContentView` didn't change.
+
+- `ProfileSettingsView`: Body (sex, age, height, weight wheels, activity level; the footer shows the activity multiplier) and Metabolism (TDEE equation link, BMR, TDEE).
+- `TargetsSettingsView`: Your Targets (daily and weekly fields, "Done" while one is focused), Goal, Recommendations, Active Calories. Field text is clamped by `TargetInput` (800–6,000 and 5,600–42,000). Leaving the page with a field focused commits the text before the save is flushed. Field widths scale with Dynamic Type.
+- `PrivacySyncSettingsView`: iCloud, Apple Health (the Health toggle with its reason or Allow Health Access row right under it), Reminders (permission-aware message), Quick Start (always shown here, "Completed" or "Not completed" plus Open Quick Start).
+- `YourFoodsSettingsView`: Saving (auto-save toggle), Apple Health import (reason rows from `ImportBlockReason`), the saved foods with swipe to delete and Edit. The import sheet is presented from this page.
+- `SettingsSaveController` (`@Observable`, owned by the root and passed to each destination with `.environment`; pushed pages don't inherit environment set inside the list) owns the debounced save, the immediate save, the flush on `onDisappear` and the "Couldn't Save Settings" alert state. Every page attaches `.onChange` save hooks for its own fields and its own alert.
+- `HealthFoodImportModel` (`@Observable`, owned by the root) holds the scan state, the 10-minute cache and the status message, so the cache survives leaving Your Foods.
+- `SettingsSummary` builds the root values ("30 · 175 cm · 75 kg", "2,300 a day", "Health on").
 - Says why a Health action is unavailable directly under its control.
-- Persists changes with debounced saves for high-frequency edits.
 
 ## Persistence and Startup
 
@@ -246,10 +260,11 @@ Other files:
 - `FoodEntryFormValidationTests.swift`: Save messages, calorie limits, import block reasons.
 - `SyncStatusTests.swift`: phase precedence, persisted last sync/error, Home and Sync details text.
 - `SteamTallyGeometryTests.swift`: default vs accessibility bowl geometry, stroke spacing and containment, stroke height.
+- `SettingsSummaryTests.swift`: root values, target clamping, debounced/immediate/flush saves.
 - `TodayStrokeAnimationTests.swift`: none / grow / cross-fade planning.
 - `HealthSourceTests.swift`: sample-to-payload source mapping, merge keeping `manual`, launch repair, import candidate filtering.
 
-Most recent run in this workspace context: 47 passed, 0 failed.
+Most recent run in this workspace context: 69 passed, 0 failed.
 
 ## Operational Notes
 
