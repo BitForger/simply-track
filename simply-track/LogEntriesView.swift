@@ -27,6 +27,10 @@ struct LogEntriesView: View {
         Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now
     }
 
+    private var todayCalories: Double {
+        CalorieSummaryCalculator.dailyTotal(from: entries, on: .now)
+    }
+
     private var yesterdayCalories: Double {
         CalorieSummaryCalculator.dailyTotal(from: entries, on: yesterdayDate)
     }
@@ -49,7 +53,7 @@ struct LogEntriesView: View {
 
     var body: some View {
         List(selection: $selectedEntryIDs) {
-            Section("Today") {
+            Section {
                 if todayEntries.isEmpty {
                     Text("No entries yet today. Tap + to add your first meal.")
                         .foregroundStyle(.secondary)
@@ -59,18 +63,12 @@ struct LogEntriesView: View {
                 ForEach(todayEntries) { entry in
                     entryRow(entry)
                 }
+            } header: {
+                dayHeader("Today", total: todayCalories, hasEntries: !todayEntries.isEmpty)
             }
 
-            Section("History") {
+            Section {
 #if os(iOS)
-                HStack {
-                    Text("Yesterday total")
-                    Spacer()
-                    Text("\(Int(yesterdayCalories)) cal")
-                        .foregroundStyle(.secondary)
-                }
-                .pasaRowBackground()
-
                 if yesterdayEntries.isEmpty {
                     Text("No entries logged yesterday.")
                         .foregroundStyle(.secondary)
@@ -95,6 +93,8 @@ struct LogEntriesView: View {
                     .foregroundStyle(.secondary)
                     .pasaRowBackground()
 #endif
+            } header: {
+                dayHeader("Yesterday", total: yesterdayCalories, hasEntries: !yesterdayEntries.isEmpty)
             }
         }
         .pasaListBackground()
@@ -149,6 +149,21 @@ struct LogEntriesView: View {
         }
     }
 
+    /// A section header with the day's total on the right. Reads as "Today, 1,240 cal".
+    private func dayHeader(_ title: String, total: Double, hasEntries: Bool) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            if hasEntries {
+                Text("\(Int(total).formatted()) cal")
+                    .fontDesign(.rounded)
+                    .monospacedDigit()
+            }
+        }
+        .textCase(nil)
+        .accessibilityElement(children: .combine)
+    }
+
     @ViewBuilder
     private func entryRow(_ entry: FoodEntry) -> some View {
         HStack {
@@ -163,13 +178,23 @@ struct LogEntriesView: View {
                 Text("\(Int(entry.calories).formatted()) cal")
                     .fontDesign(.rounded)
                     .monospacedDigit()
-                Text(entry.consumedAt, format: .dateTime.hour().minute())
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 3) {
+                    if entry.isFromAppleHealth {
+                        Image(systemName: "heart.fill")
+                            .font(.caption2)
+                            .foregroundStyle(Color.pasaAbove)
+                            .accessibilityHidden(true)
+                    }
+                    Text(entry.consumedAt, format: .dateTime.hour().minute())
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(entry.isFromAppleHealth ? "From Apple Health" : "")
         .swipeActions(edge: .leading, allowsFullSwipe: false) {
-            if !FoodSuggestionService.isHealthPlaceholder(name: entry.foodName, amount: entry.amountDescription) {
+            if !entry.isFromAppleHealth {
                 Button {
                     onLogAgain(entry)
                 } label: {

@@ -108,26 +108,42 @@ final class HealthKitService {
 #if canImport(HealthKit)
         let samples = try await fetchSamples(from: startDate, to: endDate)
         return samples.map { sample in
-            let metadata = sample.metadata ?? [:]
-            let idString = metadata["localEntryID"] as? String
-            let entryID = UUID(uuidString: idString ?? "") ?? sample.uuid
-            let foodName = metadata["foodName"] as? String ?? "Health Entry"
-            let amount = metadata["amount"] as? String ?? "Imported"
-            let updatedAt = metadata["updatedAt"] as? Date ?? sample.endDate
-            return CalorieEntryPayload(
-                id: entryID,
-                foodName: foodName,
-                amountDescription: amount,
-                calories: sample.quantity.doubleValue(for: .kilocalorie()),
-                consumedAt: sample.startDate,
-                updatedAt: updatedAt,
-                source: FoodEntrySource.healthKit,
-                healthKitSampleIdentifier: sample.uuid.uuidString
+            Self.payload(
+                sampleUUID: sample.uuid,
+                start: sample.startDate,
+                end: sample.endDate,
+                kilocalories: sample.quantity.doubleValue(for: .kilocalorie()),
+                metadata: sample.metadata ?? [:]
             )
         }
 #else
         throw ServiceError.unsupported
 #endif
+    }
+
+    /// Maps one dietary-energy sample to an entry payload.
+    ///
+    /// Pasa writes `localEntryID` into the metadata of its own samples, so a valid one means the
+    /// sample is Pasa's own entry (`manual`, keeping its ID). Anything else came from another app
+    /// (`healthKit`, identified by the sample UUID).
+    static func payload(
+        sampleUUID: UUID,
+        start: Date,
+        end: Date,
+        kilocalories: Double,
+        metadata: [String: Any]
+    ) -> CalorieEntryPayload {
+        let localID = (metadata["localEntryID"] as? String).flatMap(UUID.init(uuidString:))
+        return CalorieEntryPayload(
+            id: localID ?? sampleUUID,
+            foodName: metadata["foodName"] as? String ?? "Health Entry",
+            amountDescription: metadata["amount"] as? String ?? "Imported",
+            calories: kilocalories,
+            consumedAt: start,
+            updatedAt: metadata["updatedAt"] as? Date ?? end,
+            source: localID == nil ? FoodEntrySource.healthKit : FoodEntrySource.manual,
+            healthKitSampleIdentifier: sampleUUID.uuidString
+        )
     }
 
     func syncReadFirst(localEntries: [CalorieEntryPayload]) async throws -> [CalorieEntryPayload] {

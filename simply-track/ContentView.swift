@@ -101,6 +101,7 @@ struct ContentView: View {
         }
         .task {
             migrateLegacyPreferencesIntoProfileIfNeeded()
+            FoodEntrySourceRepair.repair(storedEntries())
             bootstrapIfNeeded()
             await refreshHealthDataForCurrentPreferences()
         }
@@ -311,7 +312,7 @@ struct ContentView: View {
         let startDate = Calendar.current.date(byAdding: .day, value: -lookbackDays, to: todayStart) ?? todayStart
         let payloads = await syncCoordinator.pullLatestEntries(from: startDate, to: .now)
 
-        FoodEntryMergeService.upsert(healthWrites.withoutDeleted(payloads), into: storedEntries(), sourceOverride: FoodEntrySource.healthKit) { newEntry in
+        FoodEntryMergeService.upsert(healthWrites.withoutDeleted(payloads), into: storedEntries()) { newEntry in
             modelContext.insert(newEntry)
         }
 

@@ -27,6 +27,7 @@ pasa/
 │   ├── CalorieSummaryCalculator.swift
 │   ├── FoodEntryDeletionService.swift
 │   ├── FoodEntryHealthQueue.swift
+│   ├── FoodEntrySourceRepair.swift
 │   ├── FoodSuggestionService.swift
 │   ├── HealthKitService.swift
 │   ├── HealthKitSyncCoordinator.swift
@@ -111,10 +112,15 @@ Important behavior:
 ### HealthKitService (`Services/HealthKitService.swift`)
 
 - Handles HealthKit authorization checks/requests.
-- Reads dietary energy samples into `CalorieEntryPayload`.
+- Reads dietary energy samples into `CalorieEntryPayload` through the pure `HealthKitService.payload(sampleUUID:start:end:kilocalories:metadata:)`. A valid `localEntryID` in the metadata marks Pasa's own sample (`source` manual, same ID); anything else is another app's entry (`source` healthKit, ID = sample UUID).
 - Reads active energy for burn adjustments.
 - Saves/deletes diet entries in HealthKit.
 - Performs read-first sync merge logic using `updatedAt` precedence.
+
+### FoodEntrySourceRepair (`Services/FoodEntrySourceRepair.swift`)
+
+- Run by `ContentView.task` on every launch. Relabels entries that are `healthKit` but whose ID differs from their sample ID: those are Pasa's own entries that older builds mislabeled. Real Health entries always have ID == sample ID. Idempotent, local fields only.
+- `FoodEntry.isFromAppleHealth` (`source == healthKit`) drives the Log heart marker and hides Log Again. Don't override `source` when merging; `FoodEntryMergeService` writes the payload's source as is.
 
 ### HealthKitSyncCoordinator (`Services/HealthKitSyncCoordinator.swift`)
 
@@ -155,7 +161,8 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 ### LogEntriesView
 
-- Displays Today + History sections.
+- Displays Today + Yesterday sections. Each header shows the day's total (same number as Home) when the day has entries.
+- Entries from other apps via Apple Health show a `heart.fill` (`pasaAbove`) before the time and read "From Apple Health" to VoiceOver.
 - Supports edit and delete operations.
 - A leading swipe offers "Log Again", which copies the entry at the current time.
 - Provides Health app jump action for history on supported iOS versions.
@@ -221,8 +228,9 @@ Other files:
 - `FoodSuggestionServiceTests.swift`: recents ranking, inline matching, All Foods filtering.
 - `QuickLogUndoTests.swift`: quick-log session, delete by ID, Health write ordering.
 - `FoodEntryFormValidationTests.swift`: Save messages, calorie limits, import block reasons.
+- `HealthSourceTests.swift`: sample-to-payload source mapping, merge keeping `manual`, launch repair, import candidate filtering.
 
-Most recent run in this workspace context: 28 passed, 0 failed.
+Most recent run in this workspace context: 37 passed, 0 failed.
 
 ## Operational Notes
 

@@ -17,7 +17,6 @@ enum FoodEntryMergeService {
     static func upsert(
         _ payloads: [CalorieEntryPayload],
         into entries: [FoodEntry],
-        sourceOverride: String? = nil,
         insert: (FoodEntry) -> Void
     ) {
         var entriesByID: [UUID: FoodEntry] = [:]
@@ -35,12 +34,12 @@ enum FoodEntryMergeService {
             let existing = resolvedSampleID.flatMap { entriesBySampleID[$0] } ?? entriesByID[payload.id]
 
             if let existing {
-                apply(payload: payload, to: existing, sourceOverride: sourceOverride)
+                apply(payload: payload, to: existing)
                 if let updatedSampleID = normalizedSampleID(existing.healthKitSampleIdentifier) {
                     entriesBySampleID[updatedSampleID] = existing
                 }
             } else {
-                let newEntry = makeEntry(from: payload, sourceOverride: sourceOverride)
+                let newEntry = makeEntry(from: payload)
                 insert(newEntry)
                 entriesByID[newEntry.id] = newEntry
                 if let newSampleID = normalizedSampleID(newEntry.healthKitSampleIdentifier) {
@@ -56,7 +55,7 @@ enum FoodEntryMergeService {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    private static func apply(payload: CalorieEntryPayload, to entry: FoodEntry, sourceOverride: String?) {
+    private static func apply(payload: CalorieEntryPayload, to entry: FoodEntry) {
         guard payload.updatedAt >= entry.updatedAt else { return }
         entry.foodName = payload.foodName
         entry.amountDescription = payload.amountDescription
@@ -64,10 +63,10 @@ enum FoodEntryMergeService {
         entry.consumedAt = payload.consumedAt
         entry.updatedAt = payload.updatedAt
         entry.healthKitSampleIdentifier = payload.healthKitSampleIdentifier
-        entry.source = sourceOverride ?? payload.source
+        entry.source = payload.source
     }
 
-    private static func makeEntry(from payload: CalorieEntryPayload, sourceOverride: String?) -> FoodEntry {
+    private static func makeEntry(from payload: CalorieEntryPayload) -> FoodEntry {
         FoodEntry(
             id: payload.id,
             foodName: payload.foodName,
@@ -75,7 +74,7 @@ enum FoodEntryMergeService {
             calories: payload.calories,
             consumedAt: payload.consumedAt,
             updatedAt: payload.updatedAt,
-            source: sourceOverride ?? payload.source,
+            source: payload.source,
             healthKitSampleIdentifier: payload.healthKitSampleIdentifier
         )
     }

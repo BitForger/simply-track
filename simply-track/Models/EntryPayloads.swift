@@ -13,6 +13,11 @@ enum FoodEntrySource {
     static let healthKit = "healthKit"
 }
 
+extension FoodEntry {
+    /// True for entries that came from another app through Apple Health, not Pasa's own entries.
+    var isFromAppleHealth: Bool { source == FoodEntrySource.healthKit }
+}
+
 struct AddFoodEntryPayload: Hashable {
     let foodName: String
     let amountDescription: String
