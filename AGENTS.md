@@ -37,6 +37,7 @@ pasa/
 │   ├── BiologicalSex.swift
 │   ├── EntryPayloads.swift
 │   ├── FoodCatalogSeed.swift
+│   ├── FoodEntryFormValidation.swift
 │   ├── NutritionGoal.swift
 │   ├── TDEEEquation.swift
 │   ├── WeeklyAggregateStatus.swift
@@ -165,11 +166,16 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Tapping a recent fills the form; its plus button logs at once and keeps the sheet open, with Undo.
 - All Foods is a nested searchable sheet. Typing a name shows up to 3 inline suggestions.
 
+### Add and Edit Entry validation
+
+- Both forms use `FoodEntryFormValidation` (`Models/`) for calorie limits and messages. The section footer names the empty fields that keep Save disabled.
+
 ### SettingsView
 
 - Manages profile inputs, goal mode, target editing, and equation selection.
 - Handles reminder preference updates with permission-aware feedback.
-- Handles HealthKit import candidate scan and selective catalog import.
+- Handles HealthKit import candidate scan and selective catalog import. When import is unavailable, `ImportBlockReason` (in `HealthImportCandidateService.swift`) picks the explanation shown under the button.
+- Says why a Health action is unavailable directly under its control.
 - Persists changes with debounced saves for high-frequency edits.
 
 ## Persistence and Startup
@@ -202,7 +208,7 @@ Migration helpers:
 
 ## Test Coverage Snapshot
 
-Primary tests are in `PasaTests/PasaTests.swift` and cover:
+Tests live in `simply-trackTests/`. `simply_trackTests.swift` covers:
 
 - V6 duplicate-resolution heuristics for entries, catalog items, and profiles.
 - Week-range boundary semantics.
@@ -210,7 +216,13 @@ Primary tests are in `PasaTests/PasaTests.swift` and cover:
 - Weekly status/progress consistency.
 - TDEE equation calculations and weight-loss floor behavior.
 
-Most recent run in this workspace context: 8 passed, 0 failed.
+Other files:
+
+- `FoodSuggestionServiceTests.swift`: recents ranking, inline matching, All Foods filtering.
+- `QuickLogUndoTests.swift`: quick-log session, delete by ID, Health write ordering.
+- `FoodEntryFormValidationTests.swift`: Save messages, calorie limits, import block reasons.
+
+Most recent run in this workspace context: 28 passed, 0 failed.
 
 ## Operational Notes
 

@@ -239,9 +239,6 @@ struct EditableFoodEntryValues {
 }
 
 private struct EditFoodEntrySheet: View {
-    private static let minCaloriesPerEntry = 1.0
-    private static let maxCaloriesPerEntry = 10000.0
-
     @Environment(\.dismiss) private var dismiss
 
     let entry: FoodEntry
@@ -264,19 +261,23 @@ private struct EditFoodEntrySheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Group {
+                Section {
                     TextField("Food name", text: $foodName)
                     TextField("Amount", text: $amountDescription)
                     TextField("Calories", text: $caloriesText)
 #if os(iOS)
                         .keyboardType(.decimalPad)
 #endif
-                    if let caloriesValidationMessage {
-                        Text(caloriesValidationMessage)
+                    if let message = validation.caloriesMessage {
+                        Text(message)
                             .font(.caption)
                             .foregroundStyle(Color.pasaAbove)
                     }
                     DatePicker("Time", selection: $consumedAt)
+                } footer: {
+                    if let message = validation.missingFieldsMessage {
+                        Text(message)
+                    }
                 }
                 .pasaRowBackground()
             }
@@ -292,37 +293,23 @@ private struct EditFoodEntrySheet: View {
                     Button("Save") {
                         save()
                     }
-                    .disabled(!isFormValid)
+                    .disabled(!validation.isValid)
                 }
             }
         }
     }
 
-    private var isFormValid: Bool {
-        guard let calories = parsedCalories else { return false }
-        return !foodName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !amountDescription.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && calories >= Self.minCaloriesPerEntry
-            && calories <= Self.maxCaloriesPerEntry
-    }
-
-    private var parsedCalories: Double? {
-        Double(caloriesText.trimmingCharacters(in: .whitespacesAndNewlines))
-    }
-
-    private var caloriesValidationMessage: String? {
-        let trimmed = caloriesText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        guard let calories = parsedCalories else { return "Enter a numeric calorie value." }
-        guard calories >= Self.minCaloriesPerEntry else { return "Calories must be greater than zero." }
-        guard calories <= Self.maxCaloriesPerEntry else { return "Calories must be \(Int(Self.maxCaloriesPerEntry)) or less." }
-        return nil
+    private var validation: FoodEntryFormValidation {
+        FoodEntryFormValidation(
+            name: foodName,
+            amount: amountDescription,
+            caloriesText: caloriesText,
+            allowsBlankHint: true
+        )
     }
 
     private func save() {
-        guard let calories = parsedCalories,
-              calories >= Self.minCaloriesPerEntry,
-              calories <= Self.maxCaloriesPerEntry else { return }
+        guard let calories = validation.validCalories else { return }
         onSave(
             EditableFoodEntryValues(
                 foodName: foodName.trimmingCharacters(in: .whitespacesAndNewlines),

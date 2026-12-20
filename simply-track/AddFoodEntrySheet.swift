@@ -1,9 +1,6 @@
 import SwiftUI
 
 struct AddFoodEntrySheet: View {
-    private static let minCaloriesPerEntry = 1.0
-    private static let maxCaloriesPerEntry = 10000.0
-
     private enum Field {
         case name, amount, calories
     }
@@ -103,7 +100,7 @@ struct AddFoodEntrySheet: View {
                     Button("Save") {
                         save()
                     }
-                    .disabled(!isFormValid)
+                    .disabled(!validation.isValid)
                 }
             }
         }
@@ -186,7 +183,7 @@ struct AddFoodEntrySheet: View {
     }
 
     private var detailsSection: some View {
-        Section("Details") {
+        Section {
             TextField("Food name", text: $foodName)
                 .focused($focus, equals: .name)
                 .id("name")
@@ -205,13 +202,19 @@ struct AddFoodEntrySheet: View {
                 .keyboardType(.decimalPad)
 #endif
                 .focused($focus, equals: .calories)
-            if let caloriesValidationMessage {
-                Text(caloriesValidationMessage)
+            if let message = validation.caloriesMessage {
+                Text(message)
                     .font(.caption)
                     .foregroundStyle(Color.pasaAbove)
             }
             if isNewFood {
                 Toggle("Save to Your Foods", isOn: $saveToCatalog)
+            }
+        } header: {
+            Text("Details")
+        } footer: {
+            if let message = validation.missingFieldsMessage {
+                Text(message)
             }
         }
         .id("details")
@@ -225,7 +228,7 @@ struct AddFoodEntrySheet: View {
             recents: recentFoods,
             catalog: foodCatalog,
             amount: amountDescription,
-            calories: parsedCalories
+            calories: validation.parsedCalories
         )
     }
 
@@ -242,25 +245,8 @@ struct AddFoodEntrySheet: View {
         foodName.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var isFormValid: Bool {
-        guard let calories = parsedCalories else { return false }
-        return !trimmedName.isEmpty
-            && !amountDescription.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && calories >= Self.minCaloriesPerEntry
-            && calories <= Self.maxCaloriesPerEntry
-    }
-
-    private var parsedCalories: Double? {
-        Double(caloriesText.trimmingCharacters(in: .whitespacesAndNewlines))
-    }
-
-    private var caloriesValidationMessage: String? {
-        let trimmed = caloriesText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        guard let calories = parsedCalories else { return "Enter a numeric calorie value." }
-        guard calories >= Self.minCaloriesPerEntry else { return "Calories must be greater than zero." }
-        guard calories <= Self.maxCaloriesPerEntry else { return "Calories must be \(Int(Self.maxCaloriesPerEntry)) or less." }
-        return nil
+    private var validation: FoodEntryFormValidation {
+        FoodEntryFormValidation(name: foodName, amount: amountDescription, caloriesText: caloriesText)
     }
 
     private func fill(with food: FoodSuggestion) {
@@ -315,9 +301,7 @@ struct AddFoodEntrySheet: View {
     }
 
     private func save() {
-        guard let calories = parsedCalories,
-              calories >= Self.minCaloriesPerEntry,
-              calories <= Self.maxCaloriesPerEntry else { return }
+        guard let calories = validation.validCalories else { return }
         onSave(
             AddFoodEntryPayload(
                 foodName: trimmedName,

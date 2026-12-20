@@ -129,8 +129,12 @@ struct SettingsView: View {
             .map(HealthImportCandidate.init)
     }
 
+    private var importBlockReason: ImportBlockReason? {
+        ImportBlockReason.make(useHealthSync: profile.useHealthSync, hasAccess: hasHealthKitAccess)
+    }
+
     private var canImportFoodsFromHealth: Bool {
-        hasHealthKitAccess && !isLoadingHealthImportCandidates
+        importBlockReason == nil && !isLoadingHealthImportCandidates
     }
 
     var body: some View {
@@ -159,6 +163,19 @@ struct SettingsView: View {
                             .foregroundStyle(Color.pasaAbove)
                     }
                 }
+                if !profile.useHealthSync {
+                    Text("Turn on Health sync to request and use Health access.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else if hasHealthKitAccess {
+                    Text("Health access is on.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Button("Allow Health Access") {
+                        Task { await onRequestHealthKit() }
+                    }
+                }
                 Toggle(isOn: Binding(
                     get: { profile.enableReminders },
                     set: { newValue in
@@ -183,22 +200,6 @@ struct SettingsView: View {
                         openNotificationSettings()
                     }
                     .font(.caption)
-                }
-                if !hasHealthKitAccess {
-                    Button("Request HealthKit Access") {
-                        Task { await onRequestHealthKit() }
-                    }
-                    .disabled(!profile.useHealthSync)
-                }
-
-                if !profile.useHealthSync {
-                    Text("Turn on Health sync to request and use HealthKit access.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else if hasHealthKitAccess {
-                    Text("HealthKit access is enabled.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
             }
             .pasaRowBackground()
@@ -450,6 +451,22 @@ struct SettingsView: View {
                 }
                 .disabled(!canImportFoodsFromHealth)
 
+                switch importBlockReason {
+                case .syncOff:
+                    Text("Turn on Health sync under Privacy & Sync to import foods you've logged in other apps.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                case .noAccess:
+                    Text("Pasa needs Health access to read your foods.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button("Allow Health Access") {
+                        Task { await onRequestHealthKit() }
+                    }
+                case nil:
+                    EmptyView()
+                }
+
                 if let healthImportStatusMessage {
                     Text(healthImportStatusMessage)
                         .font(.caption)
@@ -698,10 +715,7 @@ struct SettingsView: View {
     }
 
     @MainActor private func loadHealthImportCandidates() async {
-        guard hasHealthKitAccess else {
-            healthImportStatusMessage = "Request HealthKit access first."
-            return
-        }
+        guard importBlockReason == nil else { return }
 
         if HealthImportCandidateService.shouldUseCachedResult(
             fetchedAt: cachedHealthImportFetchedAt,

@@ -6,6 +6,17 @@ struct HealthImportCandidateRecord: Hashable {
     let calories: Double
 }
 
+/// Why importing foods from Health is unavailable.
+enum ImportBlockReason {
+    case syncOff, noAccess
+
+    static func make(useHealthSync: Bool, hasAccess: Bool) -> ImportBlockReason? {
+        if !useHealthSync { return .syncOff }
+        if !hasAccess { return .noAccess }
+        return nil
+    }
+}
+
 enum HealthImportCandidateService {
     static func shouldUseCachedResult(fetchedAt: Date?, ttl: TimeInterval, now: Date = .now) -> Bool {
         guard let fetchedAt else { return false }
