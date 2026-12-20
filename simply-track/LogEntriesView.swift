@@ -12,8 +12,10 @@ struct LogEntriesView: View {
     @Environment(\.editMode) private var editMode
     @State private var entryBeingEdited: FoodEntry?
     @State private var selectedEntryIDs = Set<UUID>()
+    @ScaledMetric(relativeTo: .largeTitle) private var glyphSize: CGFloat = 44
 
     let entries: [FoodEntry]
+    let useHealthSync: Bool
     let onAddEntry: () -> Void
     let onDeleteEntries: (IndexSet) -> Void
     let onEditEntry: (FoodEntry, EditableFoodEntryValues) -> Void
@@ -47,57 +49,26 @@ struct LogEntriesView: View {
         ].compactMap(URL.init(string:))
     }
 
+    private var hasNoEntries: Bool {
+        todayEntries.isEmpty && yesterdayEntries.isEmpty
+    }
+
     private var isEditing: Bool {
         editMode?.wrappedValue.isEditing == true
     }
 
     var body: some View {
         List(selection: $selectedEntryIDs) {
-            Section {
-                if todayEntries.isEmpty {
-                    Text("No entries yet today. Tap + to add your first meal.")
-                        .foregroundStyle(.secondary)
-                        .pasaRowBackground()
-                }
-
-                ForEach(todayEntries) { entry in
-                    entryRow(entry)
-                }
-            } header: {
-                dayHeader("Today", total: todayCalories, hasEntries: !todayEntries.isEmpty)
-            }
-
-            Section {
-#if os(iOS)
-                if yesterdayEntries.isEmpty {
-                    Text("No entries logged yesterday.")
-                        .foregroundStyle(.secondary)
-                        .pasaRowBackground()
-                } else {
-                    ForEach(yesterdayEntries) { entry in
-                        entryRow(entry)
-                    }
-                }
-
-                if #unavailable(iOS 26.0) {
-                    Button {
-                        openHealthDietaryHistory()
-                    } label: {
-                        Label("Open in Health", systemImage: "heart.text.square")
-                    }
-                    .buttonStyle(.automatic)
-                    .pasaRowBackground()
-                }
-#else
-                Text("Previous days are available in the Health app on iPhone.")
-                    .foregroundStyle(.secondary)
-                    .pasaRowBackground()
-#endif
-            } header: {
-                dayHeader("Yesterday", total: yesterdayCalories, hasEntries: !yesterdayEntries.isEmpty)
+            if !hasNoEntries {
+                daySections
             }
         }
         .pasaListBackground()
+        .overlay {
+            if hasNoEntries {
+                emptyState
+            }
+        }
 #if os(iOS)
         .overlay(alignment: .bottomTrailing) {
             if #available(iOS 26.0, *) {
@@ -121,8 +92,10 @@ struct LogEntriesView: View {
         }
         .toolbar {
 #if os(iOS)
-            ToolbarItem(placement: .topBarTrailing) {
-                EditButton()
+            if !hasNoEntries {
+                ToolbarItem(placement: .topBarTrailing) {
+                    EditButton()
+                }
             }
 
             if isEditing {
@@ -146,6 +119,77 @@ struct LogEntriesView: View {
             if !editing {
                 selectedEntryIDs.removeAll()
             }
+        }
+    }
+
+    @ViewBuilder
+    private var daySections: some View {
+        Section {
+            if todayEntries.isEmpty {
+                Text("Nothing logged today.")
+                    .foregroundStyle(.secondary)
+                    .pasaRowBackground()
+            }
+
+            ForEach(todayEntries) { entry in
+                entryRow(entry)
+            }
+        } header: {
+            dayHeader("Today", total: todayCalories, hasEntries: !todayEntries.isEmpty)
+        }
+
+        Section {
+#if os(iOS)
+            if yesterdayEntries.isEmpty {
+                Text("Nothing logged yesterday.")
+                    .foregroundStyle(.secondary)
+                    .pasaRowBackground()
+            } else {
+                ForEach(yesterdayEntries) { entry in
+                    entryRow(entry)
+                }
+            }
+
+            if #unavailable(iOS 26.0) {
+                Button {
+                    openHealthDietaryHistory()
+                } label: {
+                    Label("Open in Health", systemImage: "heart.text.square")
+                }
+                .buttonStyle(.automatic)
+                .pasaRowBackground()
+            }
+#else
+            Text("Previous days are available in the Health app on iPhone.")
+                .foregroundStyle(.secondary)
+                .pasaRowBackground()
+#endif
+        } header: {
+            dayHeader("Yesterday", total: yesterdayCalories, hasEntries: !yesterdayEntries.isEmpty)
+        }
+    }
+
+    /// Shown when neither Today nor Yesterday has an entry.
+    private var emptyState: some View {
+        ContentUnavailableView {
+            Label {
+                Text("No Meals Yet")
+            } icon: {
+                SteamTallyGlyph()
+                    .frame(width: glyphSize, height: glyphSize)
+            }
+        } description: {
+            Text(useHealthSync
+                 ? "Meals you log today and yesterday show up here. Earlier days are in the Health app."
+                 : "Meals you log today and yesterday show up here.")
+        } actions: {
+            Button("Add Entry", action: onAddEntry)
+                .buttonStyle(.borderedProminent)
+#if os(iOS)
+            if useHealthSync, #unavailable(iOS 26.0) {
+                Button("Open in Health", action: openHealthDietaryHistory)
+            }
+#endif
         }
     }
 
@@ -346,3 +390,69 @@ private struct EditFoodEntrySheet: View {
         dismiss()
     }
 }
+
+// MARK: - Previews
+
+#if DEBUG
+private enum LogPreviewData {
+    static func entry(_ name: String, _ amount: String, _ calories: Double, hour: Int, minute: Int = 0, daysAgo: Int = 0, fromHealth: Bool = false) -> FoodEntry {
+        let calendar = Calendar.current
+        let day = calendar.date(byAdding: .day, value: -daysAgo, to: .now) ?? .now
+        let consumedAt = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
+        let id = UUID()
+        return FoodEntry(
+            id: id,
+            foodName: name,
+            amountDescription: amount,
+            calories: calories,
+            consumedAt: consumedAt,
+            source: fromHealth ? FoodEntrySource.healthKit : FoodEntrySource.manual,
+            healthKitSampleIdentifier: fromHealth ? id.uuidString : nil
+        )
+    }
+
+    static let today = [
+        entry("Pandesal", "1 piece", 240, hour: 7, minute: 15),
+        entry("Health Entry", "Imported", 230, hour: 10, minute: 5, fromHealth: true),
+        entry("Chicken adobo", "1 cup", 410, hour: 12, minute: 30)
+    ]
+
+    static let yesterday = [
+        entry("Champorado", "1 bowl", 320, hour: 7, minute: 40, daysAgo: 1),
+        entry("Turon", "2 pieces", 380, hour: 15, minute: 30, daysAgo: 1)
+    ]
+}
+
+private func logPreview(_ entries: [FoodEntry], useHealthSync: Bool) -> some View {
+    NavigationStack {
+        LogEntriesView(
+            entries: entries,
+            useHealthSync: useHealthSync,
+            onAddEntry: {},
+            onDeleteEntries: { _ in },
+            onEditEntry: { _, _ in },
+            onLogAgain: { _ in }
+        )
+    }
+}
+
+#Preview("Today and Yesterday") {
+    logPreview(LogPreviewData.today + LogPreviewData.yesterday, useHealthSync: true)
+}
+
+#Preview("Both empty") {
+    logPreview([], useHealthSync: false)
+}
+
+#Preview("Both empty, Health sync on") {
+    logPreview([], useHealthSync: true)
+}
+
+#Preview("Today empty") {
+    logPreview(LogPreviewData.yesterday, useHealthSync: true)
+}
+
+#Preview("Yesterday empty") {
+    logPreview(LogPreviewData.today, useHealthSync: true)
+}
+#endif

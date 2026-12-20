@@ -137,11 +137,12 @@ Important behavior:
 See `BRAND.md` for the full palette, contrast values, type and voice.
 
 
-- Build on iOS defaults: system `List`/`Form`, default Dynamic Type styles, system controls, Liquid Glass. Custom UI is limited to the palette and `SteamTallyWeekView`.
+- Build on iOS defaults: system `List`/`Form`, default Dynamic Type styles, system controls, Liquid Glass. Custom UI is limited to the palette, `SteamTallyWeekView` and its small sibling `SteamTallyGlyph`.
 - Colors live in `Assets.xcassets` as color sets with light/dark values; Xcode generates `Color.pasaDaily`, `.pasaWeekly`, `.pasaAbove`, `.pasaBelow`, `.pasaBackground`, `.pasaCard`, `.pasaBowl`, `.pasaBowlRim`, `.pasaBowlLabel`. `AccentColor` is forest green.
 - Status colors: on track `.pasaDaily`, above target `.pasaAbove`, below target `.pasaBelow`. Don't use stock `.green`/`.orange`/`.red`/`.blue`.
 - `ContentView` applies `.tint(.accentColor)` at the root and on its sheets, so system switches and pickers use forest.
 - `PasaListStyle.swift`: `.pasaListBackground()` on lists/forms, `.pasaRowBackground()` on rows.
+- `SteamTallyGlyph`: the bowl and three steam strokes drawn with `Canvas`, for empty states. Square, sized by the caller (use `@ScaledMetric`).
 - `SteamTallyWeekView`: the Week section visual (one steam stroke per day over a bowl). `SteamTallyWeekView.dailyTotals(from:now:)` builds its data from entries using the Sunday-start week.
 
 ## UI Layer Responsibilities
@@ -165,7 +166,9 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Entries from other apps via Apple Health show a `heart.fill` (`pasaAbove`) before the time and read "From Apple Health" to VoiceOver.
 - Supports edit and delete operations.
 - A leading swipe offers "Log Again", which copies the entry at the current time.
+- When both days are empty the sections are hidden and a `ContentUnavailableView` ("No Meals Yet", `SteamTallyGlyph`, Add Entry button) is overlaid; the Edit button is hidden. If only one day is empty its section shows "Nothing logged today." / "Nothing logged yesterday." and no total. `useHealthSync` (from `ContentView`) picks the description and, on iOS < 26, adds an Open in Health action.
 - Provides Health app jump action for history on supported iOS versions.
+- `#Preview` states cover both empty, Today empty and Yesterday empty.
 
 ### AddFoodEntrySheet
 

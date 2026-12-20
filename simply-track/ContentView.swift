@@ -55,6 +55,7 @@ struct ContentView: View {
             NavigationViewWrapper {
                 LogEntriesView(
                     entries: entries,
+                    useHealthSync: profile.useHealthSync,
                     onAddEntry: { showingAddEntrySheet = true },
                     onDeleteEntries: deleteEntries,
                     onEditEntry: updateEntry,
