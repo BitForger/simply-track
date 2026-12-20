@@ -43,9 +43,13 @@ struct ContentView: View {
                     dailyActiveCaloriesBurned: dailyActiveCaloriesBurned,
                     weeklyActiveCaloriesBurned: weeklyActiveCaloriesBurned,
                     activeCaloriesFallbackMessage: activeCaloriesFallbackMessage,
-                    syncMessage: syncCoordinator.syncMessage,
+                    syncPhase: syncCoordinator.phase(useHealthSync: profile.useHealthSync),
+                    lastSyncedAt: syncCoordinator.lastSuccessfulSyncAt,
+                    lastSyncError: syncCoordinator.lastErrorDescription,
                     hasCompletedQuickStart: profile.hasCompletedQuickStart,
-                    onOpenQuickStart: { showingQuickStartSheet = true }
+                    onOpenQuickStart: { showingQuickStartSheet = true },
+                    onSyncNow: syncNow,
+                    onAllowHealthAccess: { _ = await authorizeAndSyncHealthKit() }
                 )
             }
             .tabItem {
@@ -166,21 +170,13 @@ struct ContentView: View {
     }
 
     private func authorizeAndSyncHealthKit() async -> Bool {
-        guard profile.useHealthSync else {
-            syncCoordinator.syncMessage = "Enable Health sync in Settings before requesting HealthKit access."
-            return false
-        }
+        guard profile.useHealthSync else { return false }
 
-        let granted = await syncCoordinator.requestAuthorization(includeActiveCalories: profile.includeActiveCaloriesInMax)
+        _ = await syncCoordinator.requestAuthorization(includeActiveCalories: profile.includeActiveCaloriesInMax)
         syncCoordinator.refreshAuthorizationStatus()
         guard syncCoordinator.hasHealthKitAccess else {
             profile.useHealthSync = false
-            syncCoordinator.syncMessage = "HealthKit access wasn't granted. Health sync has been turned off."
             return false
-        }
-
-        if profile.includeActiveCaloriesInMax, !granted {
-            syncCoordinator.syncMessage = "HealthKit sync is on, but active-calorie access wasn't granted yet. Burned calories will stay off until you allow them in Health settings."
         }
 
         await refreshFromHealthKit()
@@ -327,29 +323,14 @@ struct ContentView: View {
             return
         }
 
-        let granted: Bool
         if requestAuthorizationIfNeeded {
-            granted = await syncCoordinator.requestAuthorization(includeActiveCalories: true)
-            syncCoordinator.refreshAuthorizationStatus()
-        } else {
-            syncCoordinator.refreshAuthorizationStatus()
-            granted = syncCoordinator.hasHealthKitAccess
+            _ = await syncCoordinator.requestAuthorization(includeActiveCalories: true)
         }
+        syncCoordinator.refreshAuthorizationStatus()
 
         guard syncCoordinator.hasHealthKitAccess else {
             clearActiveCaloriesState()
-            syncCoordinator.recordSyncStatus(
-                requestAuthorizationIfNeeded
-                ? "HealthKit access is needed to read active calories."
-                : "Waiting for HealthKit access to sync active calories."
-            )
             return
-        }
-
-        if requestAuthorizationIfNeeded && !granted {
-            syncCoordinator.recordSyncStatus(
-                "HealthKit can read your daily calorie burn only after you allow Active Energy access."
-            )
         }
 
         let now = Date.now
@@ -364,10 +345,6 @@ struct ContentView: View {
 
         dailyActiveCaloriesBurned = dailyResult.calories
         weeklyActiveCaloriesBurned = weeklyResult.calories
-        syncCoordinator.updateActiveCaloriesSyncStatus(
-            dailyCalories: dailyResult.calories,
-            weeklyCalories: weeklyResult.calories
-        )
 
         let fallbackNotes = [dailyResult.fallbackNote, weeklyResult.fallbackNote]
             .compactMap { $0 }
@@ -394,6 +371,12 @@ struct ContentView: View {
         }
     }
 
+    /// Pulls recent Health entries, then pushes and merges every local entry.
+    private func syncNow() async {
+        await refreshFromHealthKit()
+        await syncAllEntriesWithHealthKit()
+    }
+
     private func refreshHealthDataForCurrentPreferences() async {
         syncCoordinator.refreshAuthorizationStatus()
         guard profile.useHealthSync else {
@@ -417,10 +400,8 @@ struct ContentView: View {
             break
         case .denied:
             profile.enableReminders = false
-            syncCoordinator.syncMessage = "Notifications are disabled. Enable them in Settings to use reminders."
-        case .error(let error):
+        case .error:
             profile.enableReminders = false
-            syncCoordinator.syncMessage = "Reminder setup failed: \(error.localizedDescription)"
         }
     }
 }

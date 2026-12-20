@@ -10,8 +10,6 @@ import SwiftData
 @testable import simply_track
 
 final class simply_trackTests: XCTestCase {
-    private let lastHealthKitSyncMessageKey = "lastHealthKitSyncMessage"
-    private let hasHealthKitAccessKey = "hasHealthKitAccess"
 
     private func makeV6Context() throws -> ModelContext {
         let schema = Schema(SimplyTrackSchemaV6.models)
@@ -220,40 +218,6 @@ final class simply_trackTests: XCTestCase {
             weightLossPaceRawValue: WeightLossPace.twoPoundsPerWeek.rawValue
         )
         XCTAssertEqual(aggressiveCut.recommendedDailyTarget(), 1200, accuracy: 0.001)
-    }
-
-    @MainActor
-    func testHealthKitSyncCoordinatorUsesDefaultStatusWhenNothingPersisted() {
-        let defaults = UserDefaults.standard
-        defaults.removeObject(forKey: lastHealthKitSyncMessageKey)
-        defaults.removeObject(forKey: hasHealthKitAccessKey)
-        defer {
-            defaults.removeObject(forKey: lastHealthKitSyncMessageKey)
-            defaults.removeObject(forKey: hasHealthKitAccessKey)
-        }
-
-        let coordinator = HealthKitSyncCoordinator()
-
-        XCTAssertEqual(coordinator.syncMessage, "Health sync has not run yet.")
-    }
-
-    @MainActor
-    func testHealthKitSyncCoordinatorPersistsLastKnownSyncStatus() {
-        let defaults = UserDefaults.standard
-        defaults.removeObject(forKey: lastHealthKitSyncMessageKey)
-        defaults.removeObject(forKey: hasHealthKitAccessKey)
-        defer {
-            defaults.removeObject(forKey: lastHealthKitSyncMessageKey)
-            defaults.removeObject(forKey: hasHealthKitAccessKey)
-        }
-
-        let expectedMessage = "Last active-calorie sync: 210 today, 900 this week at 9:41 AM"
-
-        let firstCoordinator = HealthKitSyncCoordinator()
-        firstCoordinator.recordSyncStatus(expectedMessage)
-
-        let reloadedCoordinator = HealthKitSyncCoordinator()
-        XCTAssertEqual(reloadedCoordinator.syncMessage, expectedMessage)
     }
 
     private func deduplicateV6Records(in context: ModelContext) throws {

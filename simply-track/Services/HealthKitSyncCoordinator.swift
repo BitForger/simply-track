@@ -8,67 +8,129 @@
 import Foundation
 import Combine
 
+/// Where Apple Health sync stands, for the Home row and the Sync details page.
+enum HealthSyncPhase: Equatable {
+    case off
+    case needsAccess
+    case syncing
+    case neverSynced
+    case synced(Date)
+    case failed(lastSuccess: Date?)
+}
+
 @MainActor
 final class HealthKitSyncCoordinator: ObservableObject {
-    @Published var syncMessage: String {
-        didSet {
-            UserDefaults.standard.set(syncMessage, forKey: Self.lastHealthKitSyncMessageKey)
-        }
-    }
+    @Published private(set) var lastSuccessfulSyncAt: Date?
+    @Published private(set) var lastErrorDescription: String?
+    @Published private(set) var activeOperationCount = 0
     @Published var hasHealthKitAccess: Bool
 
     private let healthKitService = HealthKitService()
+    private let defaults: UserDefaults
 
     private static let hasHealthKitAccessKey = "hasHealthKitAccess"
-    private static let lastHealthKitSyncMessageKey = "lastHealthKitSyncMessage"
-    private static let defaultSyncMessage = "Health sync has not run yet."
+    private static let lastSuccessKey = "lastHealthSyncSuccessAt"
+    private static let lastErrorKey = "lastHealthSyncError"
+    private static let retiredSyncMessageKey = "lastHealthKitSyncMessage"
 
-    init() {
-        let persistedAccess = UserDefaults.standard.bool(forKey: Self.hasHealthKitAccessKey)
-        let persistedSyncMessage = UserDefaults.standard.string(forKey: Self.lastHealthKitSyncMessageKey)
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        let persistedAccess = defaults.bool(forKey: Self.hasHealthKitAccessKey)
         let liveStatus = healthKitService.hasCurrentAuthorization()
 
-        syncMessage = persistedSyncMessage ?? Self.defaultSyncMessage
         hasHealthKitAccess = liveStatus
+        if defaults.object(forKey: Self.lastSuccessKey) != nil {
+            lastSuccessfulSyncAt = Date(timeIntervalSince1970: defaults.double(forKey: Self.lastSuccessKey))
+        }
+        lastErrorDescription = defaults.string(forKey: Self.lastErrorKey)
+
+        // The old free-text status message is gone; drop what earlier builds stored.
+        defaults.removeObject(forKey: Self.retiredSyncMessageKey)
 
         if persistedAccess != liveStatus {
-            UserDefaults.standard.set(liveStatus, forKey: Self.hasHealthKitAccessKey)
+            defaults.set(liveStatus, forKey: Self.hasHealthKitAccessKey)
         }
     }
+
+    // MARK: - Phase
+
+    /// The first match wins: off, needs access, syncing, failed, synced, never synced.
+    nonisolated static func phase(
+        useHealthSync: Bool,
+        hasAccess: Bool,
+        activeOperations: Int,
+        lastSuccess: Date?,
+        lastError: String?
+    ) -> HealthSyncPhase {
+        if !useHealthSync { return .off }
+        if !hasAccess { return .needsAccess }
+        if activeOperations > 0 { return .syncing }
+        if lastError != nil { return .failed(lastSuccess: lastSuccess) }
+        if let lastSuccess { return .synced(lastSuccess) }
+        return .neverSynced
+    }
+
+    func phase(useHealthSync: Bool) -> HealthSyncPhase {
+        Self.phase(
+            useHealthSync: useHealthSync,
+            hasAccess: hasHealthKitAccess,
+            activeOperations: activeOperationCount,
+            lastSuccess: lastSuccessfulSyncAt,
+            lastError: lastErrorDescription
+        )
+    }
+
+    // MARK: - Bookkeeping
+
+    func recordSuccess(at date: Date = .now) {
+        lastSuccessfulSyncAt = date
+        lastErrorDescription = nil
+        defaults.set(date.timeIntervalSince1970, forKey: Self.lastSuccessKey)
+        defaults.removeObject(forKey: Self.lastErrorKey)
+    }
+
+    /// Without access HealthKit returns nothing instead of failing, which isn't a sync.
+    private func recordSuccessIfAuthorized() {
+        if hasHealthKitAccess { recordSuccess() }
+    }
+
+    func recordFailure(_ description: String) {
+        lastErrorDescription = description
+        defaults.set(description, forKey: Self.lastErrorKey)
+    }
+
+    // MARK: - Authorization
 
     func refreshAuthorizationStatus() {
         let liveStatus = healthKitService.hasCurrentAuthorization()
         hasHealthKitAccess = liveStatus
-        UserDefaults.standard.set(liveStatus, forKey: Self.hasHealthKitAccessKey)
+        defaults.set(liveStatus, forKey: Self.hasHealthKitAccessKey)
     }
 
     func requestAuthorization(includeActiveCalories: Bool) async -> Bool {
         do {
             try await healthKitService.requestAuthorization(includeActiveCalories: includeActiveCalories)
             refreshAuthorizationStatus()
-            recordSyncStatus(
-                includeActiveCalories
-                ? "HealthKit access granted for sync and active calorie adjustments."
-                : "HealthKit access granted for Health sync."
-            )
             return true
         } catch {
             hasHealthKitAccess = false
-            UserDefaults.standard.set(false, forKey: Self.hasHealthKitAccessKey)
-            recordSyncStatus("HealthKit authorization failed: \(error.localizedDescription)")
+            defaults.set(false, forKey: Self.hasHealthKitAccessKey)
             return false
         }
     }
 
+    // MARK: - Sync
+
     func pullLatestEntries(from startDate: Date, to endDate: Date) async -> [CalorieEntryPayload] {
+        activeOperationCount += 1
+        defer { activeOperationCount -= 1 }
+
         do {
             let payloads = try await healthKitService.fetchEntries(from: startDate, to: endDate)
-            recordSyncStatus(
-                "Last HealthKit pull: \(payloads.count) entries at \(Date.now.formatted(date: .omitted, time: .shortened))"
-            )
+            recordSuccessIfAuthorized()
             return payloads
         } catch {
-            recordSyncStatus("HealthKit pull failed: \(error.localizedDescription)")
+            recordFailure(error.localizedDescription)
             return []
         }
     }
@@ -77,38 +139,31 @@ final class HealthKitSyncCoordinator: ObservableObject {
         do {
             try await healthKitService.deleteEntries(entries)
         } catch {
-            recordSyncStatus("HealthKit delete failed: \(error.localizedDescription)")
+            recordFailure(error.localizedDescription)
         }
     }
 
     func sync(localEntries: [CalorieEntryPayload]) async -> [CalorieEntryPayload] {
+        activeOperationCount += 1
+        defer { activeOperationCount -= 1 }
+
         do {
             let merged = try await healthKitService.syncReadFirst(localEntries: localEntries)
-            recordSyncStatus("Last HealthKit merge sync: \(Date.now.formatted(date: .omitted, time: .shortened))")
+            recordSuccessIfAuthorized()
             return merged
         } catch {
-            recordSyncStatus("HealthKit sync failed: \(error.localizedDescription)")
+            recordFailure(error.localizedDescription)
             return localEntries
         }
     }
 
-    func updateActiveCaloriesSyncStatus(dailyCalories: Double, weeklyCalories: Double, syncedAt: Date = .now) {
-        recordSyncStatus(
-            "Last sync: \(syncedAt.formatted(date: .omitted, time: .shortened))"
-        )
-    }
-
-    func recordSyncStatus(_ message: String) {
-        syncMessage = message
-    }
-
+    /// A failed read doesn't touch the sync status; Home and Sync details show it as "Unavailable".
     func pullActiveCaloriesBurned(from startDate: Date, to endDate: Date) async -> ActiveCaloriesReadResult {
         do {
             let calories = try await healthKitService.fetchActiveCaloriesBurned(from: startDate, to: endDate)
             return ActiveCaloriesReadResult(calories: calories, fallbackNote: nil)
         } catch {
             let note = "Active calories unavailable right now. Using base targets only until Health data is available."
-            recordSyncStatus("HealthKit active calories read failed: \(error.localizedDescription)")
             return ActiveCaloriesReadResult(calories: 0, fallbackNote: note)
         }
     }

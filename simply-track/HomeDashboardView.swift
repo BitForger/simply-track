@@ -10,9 +10,13 @@ struct HomeDashboardView: View {
     let dailyActiveCaloriesBurned: Double
     let weeklyActiveCaloriesBurned: Double
     let activeCaloriesFallbackMessage: String
-    let syncMessage: String
+    let syncPhase: HealthSyncPhase
+    let lastSyncedAt: Date?
+    let lastSyncError: String?
     let hasCompletedQuickStart: Bool
     let onOpenQuickStart: () -> Void
+    let onSyncNow: () async -> Void
+    let onAllowHealthAccess: () async -> Void
 
     private var profile: UserProfile {
         if let existing = profiles.first {
@@ -110,22 +114,36 @@ struct HomeDashboardView: View {
             }
 
             Section("Sync") {
-                Label {
-                    Text(syncMessageText)
-                        .font(.footnote)
-                } icon: {
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                        .foregroundStyle(Color.pasaWeekly)
+                NavigationLink {
+                    SyncDetailsView(
+                        phase: syncPhase,
+                        lastSyncedAt: lastSyncedAt,
+                        lastError: lastSyncError,
+                        entries: entries,
+                        includeActiveCaloriesInMax: includeActiveCaloriesInMax,
+                        dailyActiveCaloriesBurned: dailyActiveCaloriesBurned,
+                        weeklyActiveCaloriesBurned: weeklyActiveCaloriesBurned,
+                        activeCaloriesFallbackMessage: activeCaloriesFallbackMessage,
+                        onSyncNow: onSyncNow,
+                        onAllowHealthAccess: onAllowHealthAccess
+                    )
+                } label: {
+                    LabeledContent {
+                        Text(SyncStatusFormatter.homeValue(for: syncPhase, now: .now))
+                            .foregroundStyle(.secondary)
+                    } label: {
+                        Label {
+                            Text("Apple Health")
+                        } icon: {
+                            SyncPhaseIcon(phase: syncPhase)
+                        }
+                    }
                 }
                 .pasaRowBackground()
             }
         }
         .pasaListBackground()
         .navigationTitle("Pasa")
-    }
-
-    private var syncMessageText: String {
-        syncMessage.isEmpty ? "Health sync has not run yet." : syncMessage
     }
 
     private func totalsText(total: Double, target: Double) -> some View {

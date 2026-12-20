@@ -22,6 +22,7 @@ pasa/
 ├── SettingsView.swift
 ├── AddFoodEntrySheet.swift
 ├── QuickStartOnboardingView.swift
+├── SyncDetailsView.swift
 ├── TDEEEquationSettingsView.swift
 ├── Services/
 │   ├── CalorieSummaryCalculator.swift
@@ -33,7 +34,8 @@ pasa/
 │   ├── HealthKitSyncCoordinator.swift
 │   ├── QuickLogSession.swift
 │   ├── ReminderManager.swift
-│   └── StreakCalculator.swift
+│   ├── StreakCalculator.swift
+│   └── SyncStatusFormatter.swift
 ├── Models/
 │   ├── BiologicalSex.swift
 │   ├── EntryPayloads.swift
@@ -124,13 +126,19 @@ Important behavior:
 
 ### HealthKitSyncCoordinator (`Services/HealthKitSyncCoordinator.swift`)
 
-- View-facing observable state for sync messages, authorization status, and flow control.
+- View-facing observable state for authorization and sync status. There is no free-text status message.
+- `HealthSyncPhase` (`off`, `needsAccess`, `syncing`, `neverSynced`, `synced(Date)`, `failed(lastSuccess:)`) comes from `phase(useHealthSync:)`; the first match wins in that order. The pure `static phase(useHealthSync:hasAccess:activeOperations:lastSuccess:lastError:)` is what tests cover.
+- `lastSuccessfulSyncAt` and `lastErrorDescription` persist in UserDefaults (`lastHealthSyncSuccessAt`, `lastHealthSyncError`). A pull or sync that succeeds sets the first and clears the error, but only when Health access is granted, because HealthKit returns nothing instead of failing without access. Failed active-calorie reads don't touch either; they show as "Unavailable".
 - Delegates platform operations to `HealthKitService`.
+
+### SyncStatusFormatter (`Services/SyncStatusFormatter.swift`)
+
+- `homeValue(for:now:)` for the Home row ("9:24", "Yesterday", "Dec 18", "Not yet", "Needs access", "Couldn't sync", "Off") and `lastSyncedText(_:now:)` for Sync details ("Today, 9:24", "Never").
 
 ### ReminderManager (`Services/ReminderManager.swift`)
 
 - Schedules/disables local reminders.
-- Returns explicit status values consumed by `SettingsView` and `ContentView`.
+- Returns explicit status values consumed by `SettingsView` and `ContentView`. Reminder failures are shown in Settings only, not on Home.
 
 ## Design System (`simply-track/DesignSystem/`)
 
@@ -156,6 +164,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 ### HomeDashboardView
 
+- The Sync section is one row, "Apple Health", with a phase icon and short value (`SyncPhaseIcon`, `SyncStatusFormatter.homeValue`). It opens `SyncDetailsView` (status, last synced, error text, Health entries today, active calories, Sync Now / Allow Health Access, iCloud state). `ContentView.syncNow()` is the Sync Now action.
 - Shows daily/weekly cards, status labels, and consistency metrics.
 - Applies burn-adjusted bonus when enabled.
 - Uses `CalorieSummaryCalculator.weeklyStatus(...)` and `weeklyProgress(...)`.
@@ -231,9 +240,10 @@ Other files:
 - `FoodSuggestionServiceTests.swift`: recents ranking, inline matching, All Foods filtering.
 - `QuickLogUndoTests.swift`: quick-log session, delete by ID, Health write ordering.
 - `FoodEntryFormValidationTests.swift`: Save messages, calorie limits, import block reasons.
+- `SyncStatusTests.swift`: phase precedence, persisted last sync/error, Home and Sync details text.
 - `HealthSourceTests.swift`: sample-to-payload source mapping, merge keeping `manual`, launch repair, import candidate filtering.
 
-Most recent run in this workspace context: 37 passed, 0 failed.
+Most recent run in this workspace context: 47 passed, 0 failed.
 
 ## Operational Notes
 
@@ -249,5 +259,5 @@ Active schema version: 7.0.0
 
 ## Recent Behavior Note (Oct 2026)
 
-- Home keeps the `Sync` section visible at all times and shows the last known HealthKit sync status message.
+- Home keeps the `Sync` section visible at all times; it shows the Apple Health phase and links to Sync details.
 - When Health sync is enabled, app launch/resume performs an initial passive active-calorie pull so burn-adjusted values stay current without forcing a new authorization prompt.
