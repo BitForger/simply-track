@@ -109,6 +109,14 @@ Important behavior:
 - Schedules/disables local reminders.
 - Returns explicit status values consumed by `SettingsView` and `ContentView`.
 
+## Design System (`simply-track/DesignSystem/`)
+
+- Build on iOS defaults: system `List`/`Form`, default Dynamic Type styles, system controls, Liquid Glass. Custom UI is limited to the palette and `SteamTallyWeekView`.
+- Colors live in `Assets.xcassets` as color sets with light/dark values; Xcode generates `Color.pasaDaily`, `.pasaWeekly`, `.pasaAbove`, `.pasaBelow`, `.pasaBackground`, `.pasaCard`, `.pasaBowl`, `.pasaBowlRim`, `.pasaBowlLabel`. `AccentColor` is forest green.
+- Status colors: on track `.pasaDaily`, above target `.pasaAbove`, below target `.pasaBelow`. Don't use stock `.green`/`.orange`/`.red`/`.blue`.
+- `PasaListStyle.swift`: `.pasaListBackground()` on lists/forms, `.pasaRowBackground()` on rows.
+- `SteamTallyWeekView`: the Week section visual (one steam stroke per day over a bowl). `SteamTallyWeekView.dailyTotals(from:now:)` builds its data from entries using the Sunday-start week.
+
 ## UI Layer Responsibilities
 
 ### ContentView

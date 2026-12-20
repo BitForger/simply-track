@@ -399,7 +399,7 @@ private struct PersistenceStatusBannerView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
                 Image(systemName: status.isCloudKitQuotaError ? "icloud.slash" : "exclamationmark.circle.fill")
-                    .foregroundStyle(status.isCloudKitQuotaError ? .orange : .red)
+                    .foregroundStyle(status.isCloudKitQuotaError ? Color.pasaBelow : Color.pasaAbove)
                     .font(.title3)
 
                 VStack(alignment: .leading, spacing: 4) {
@@ -427,8 +427,8 @@ private struct PersistenceStatusBannerView: View {
             }
         }
         .padding()
-        .background(Color(.systemGray6))
-        .border(Color(.systemGray4))
+        .background(Color.pasaCard)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var modeDescription: String {

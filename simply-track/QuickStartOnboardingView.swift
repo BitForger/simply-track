@@ -58,6 +58,7 @@ struct QuickStartOnboardingView: View {
             .padding(.top, 8)
         }
         .padding()
+        .background(Color.pasaBackground)
     }
 
     private var stepOnePrivacy: some View {

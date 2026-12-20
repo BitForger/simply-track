@@ -52,6 +52,7 @@ struct LogEntriesView: View {
                 if todayEntries.isEmpty {
                     Text("No entries yet today. Tap + to add your first meal.")
                         .foregroundStyle(.secondary)
+                        .pasaRowBackground()
                 }
 
                 ForEach(todayEntries) { entry in
@@ -67,10 +68,12 @@ struct LogEntriesView: View {
                     Text("\(Int(yesterdayCalories)) cal")
                         .foregroundStyle(.secondary)
                 }
+                .pasaRowBackground()
 
                 if yesterdayEntries.isEmpty {
                     Text("No entries logged yesterday.")
                         .foregroundStyle(.secondary)
+                        .pasaRowBackground()
                 } else {
                     ForEach(yesterdayEntries) { entry in
                         entryRow(entry)
@@ -84,13 +87,16 @@ struct LogEntriesView: View {
                         Label("Open in Health", systemImage: "heart.text.square")
                     }
                     .buttonStyle(.automatic)
+                    .pasaRowBackground()
                 }
 #else
                 Text("Previous days are available in the Health app on iPhone.")
                     .foregroundStyle(.secondary)
+                    .pasaRowBackground()
 #endif
             }
         }
+        .pasaListBackground()
 #if os(iOS)
         .overlay(alignment: .bottomTrailing) {
             if #available(iOS 26.0, *) {
@@ -100,6 +106,7 @@ struct LogEntriesView: View {
                     Label("Previous History", systemImage: "heart.text.square")
                 }
                 .buttonStyle(.glassProminent)
+                .tint(.pasaDaily)
                 .padding(.trailing, 16)
                 .padding(.bottom, 20)
             }
@@ -152,7 +159,9 @@ struct LogEntriesView: View {
             }
             Spacer()
             VStack(alignment: .trailing) {
-                Text("\(Int(entry.calories)) cal")
+                Text("\(Int(entry.calories).formatted()) cal")
+                    .fontDesign(.rounded)
+                    .monospacedDigit()
                 Text(entry.consumedAt, format: .dateTime.hour().minute())
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -170,9 +179,10 @@ struct LogEntriesView: View {
             } label: {
                 Label("Edit", systemImage: "pencil")
             }
-            .tint(.blue)
+            .tint(.pasaWeekly)
         }
         .tag(entry.id)
+        .pasaRowBackground()
     }
 
     private func openHealthDietaryHistory() {
@@ -243,19 +253,23 @@ private struct EditFoodEntrySheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Food name", text: $foodName)
-                TextField("Amount", text: $amountDescription)
-                TextField("Calories", text: $caloriesText)
+                Group {
+                    TextField("Food name", text: $foodName)
+                    TextField("Amount", text: $amountDescription)
+                    TextField("Calories", text: $caloriesText)
 #if os(iOS)
-                    .keyboardType(.decimalPad)
+                        .keyboardType(.decimalPad)
 #endif
-                if let caloriesValidationMessage {
-                    Text(caloriesValidationMessage)
-                        .font(.caption)
-                        .foregroundStyle(.red)
+                    if let caloriesValidationMessage {
+                        Text(caloriesValidationMessage)
+                            .font(.caption)
+                            .foregroundStyle(Color.pasaAbove)
+                    }
+                    DatePicker("Time", selection: $consumedAt)
                 }
-                DatePicker("Time", selection: $consumedAt)
+                .pasaRowBackground()
             }
+            .pasaListBackground()
             .navigationTitle("Edit Entry")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
