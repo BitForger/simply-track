@@ -7,10 +7,28 @@
 
 import SwiftUI
 
-struct SteamTallyWeekView: View {
+struct SteamTallyWeekView: View, Animatable {
+    /// Totals for the days before today and the real total for today. Today's value here is only used
+    /// for the accessibility description; the stroke is drawn from `todayTotal`.
     let dailyTotals: [Double?]
+    /// The total drawn for today. This is the animatable value: `Canvas` redraws on every frame from
+    /// the interpolated number, so the stroke grows and turns terracotta as it crosses the dashed line.
+    var todayTotal: Double
     let dailyTarget: Double
     let todayIndex: Int
+
+    init(dailyTotals: [Double?], todayTotal: Double? = nil, dailyTarget: Double, todayIndex: Int) {
+        self.dailyTotals = dailyTotals
+        let fallback = dailyTotals.indices.contains(todayIndex) ? (dailyTotals[todayIndex] ?? 0) : 0
+        self.todayTotal = todayTotal ?? fallback
+        self.dailyTarget = dailyTarget
+        self.todayIndex = todayIndex
+    }
+
+    var animatableData: Double {
+        get { todayTotal }
+        set { todayTotal = newValue }
+    }
 
     private static let dayLetters = ["S", "M", "T", "W", "T", "F", "S"]
     private static let dayCount = 7
@@ -123,7 +141,12 @@ struct SteamTallyWeekView: View {
         let style = StrokeStyle(lineWidth: Self.strokeWidth, lineCap: .round)
         let faint = Color.primary.opacity(0.12)
 
-        guard index < dailyTotals.count, let total = dailyTotals[index] else {
+        let total: Double
+        if index == todayIndex {
+            total = todayTotal
+        } else if index < dailyTotals.count, let past = dailyTotals[index] {
+            total = past
+        } else {
             let dot = CGRect(x: positionX - 3, y: geometry.baseY - 3, width: 6, height: 6)
             context.fill(Path(ellipseIn: dot), with: .color(faint))
             return

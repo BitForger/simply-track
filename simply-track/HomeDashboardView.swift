@@ -3,7 +3,14 @@ import SwiftData
 
 struct HomeDashboardView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var profiles: [UserProfile]
+
+    /// What the bowl last drew for today, so a new total can grow from it when Home is next on screen.
+    @State private var displayedTodayTotal: Double?
+    @State private var displayedDay: Date?
+    @State private var isOnScreen = false
+    @State private var strokeAnimation: Animation?
 
     let entries: [FoodEntry]
     let includeActiveCaloriesInMax: Bool
@@ -144,6 +151,37 @@ struct HomeDashboardView: View {
         }
         .pasaListBackground()
         .navigationTitle("Pasa")
+        .onAppear {
+            isOnScreen = true
+            syncDisplayedToday()
+        }
+        .onDisappear { isOnScreen = false }
+        .onChange(of: todayCalories) { _, _ in
+            // Off screen, keep the old value so the stroke grows the next time Home appears.
+            if isOnScreen { syncDisplayedToday() }
+        }
+    }
+
+    /// Moves the bowl's today stroke to today's real total, with the motion `TodayStrokeAnimation` picks.
+    private func syncDisplayedToday() {
+        let now = Date.now
+        let target = todayCalories
+        let plan = TodayStrokeAnimation.plan(
+            lastShown: displayedTodayTotal,
+            lastShownDay: displayedDay,
+            current: target,
+            today: now,
+            reduceMotion: reduceMotion
+        )
+        // The animation is read by `.animation(_:value:)` on the bowl when `displayedTodayTotal` changes,
+        // which also works when this runs inside the tab's first-appearance update.
+        switch plan {
+        case .none: strokeAnimation = nil
+        case .grow: strokeAnimation = .easeOut(duration: 0.5).delay(0.15)
+        case .crossfade: strokeAnimation = .easeInOut(duration: 0.2)
+        }
+        displayedTodayTotal = target
+        displayedDay = Calendar.current.startOfDay(for: now)
     }
 
     private func totalsText(total: Double, target: Double) -> some View {
@@ -151,6 +189,8 @@ struct HomeDashboardView: View {
             + Text(" / \(Int(target).formatted()) cal").foregroundStyle(.secondary))
             .font(.title3.weight(.semibold))
             .fontDesign(.rounded)
+            .contentTransition(.numericText(value: total))
+            .animation(reduceMotion ? nil : .default, value: total)
     }
 
     private var dailyCard: some View {
@@ -191,7 +231,7 @@ struct HomeDashboardView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(weeklyStatusColor(status))
             }
-            SteamTallyWeekView(dailyTotals: week.totals, dailyTarget: dailyTarget, todayIndex: week.todayIndex)
+            bowl(week: week)
             if includeActiveCaloriesInMax {
                 Text("Base \(Int(baseWeeklyTarget)) + bonus \(Int(adjustedWeeklyBonus.rounded())) (\(Int((burnAdjustmentMultiplier * 100).rounded()))% of \(Int(weeklyActiveCaloriesBurned.rounded())) burned this week)")
                     .font(.caption)
@@ -200,6 +240,29 @@ struct HomeDashboardView: View {
             Text("\(weekRange.start, format: .dateTime.month(.abbreviated).day()) – \(weekRange.end.addingTimeInterval(-1), format: .dateTime.month(.abbreviated).day()) · Remaining this week: \(Int(remaining).formatted()) cal")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private func bowl(week: (totals: [Double?], todayIndex: Int)) -> some View {
+        let shown = displayedTodayTotal ?? todayCalories
+        let view = SteamTallyWeekView(
+            dailyTotals: week.totals,
+            todayTotal: shown,
+            dailyTarget: dailyTarget,
+            todayIndex: week.todayIndex
+        )
+        if reduceMotion {
+            // A new id swaps the view, so the stroke fades to its new height instead of growing.
+            ZStack {
+                view
+                    .id(Int(shown.rounded()))
+                    .transition(.opacity)
+            }
+            .animation(strokeAnimation, value: shown)
+        } else {
+            view
+                .animation(strokeAnimation, value: shown)
         }
     }
 

@@ -18,6 +18,8 @@ struct ContentView: View {
 
     @State private var showingAddEntrySheet = false
     @State private var showingQuickStartSheet = false
+    /// Counts saved entries (Add, one-tap, Log Again and Edit) so each save plays one success haptic.
+    @State private var savedEntryCount = 0
     @State private var dailyActiveCaloriesBurned: Double = 0
     @State private var weeklyActiveCaloriesBurned: Double = 0
     @State private var activeCaloriesFallbackMessage: String = ""
@@ -89,6 +91,8 @@ struct ContentView: View {
             }
         }
         .tint(.accentColor)
+        // Plays for Save, one-tap logging (while the Add sheet is still up), Log Again and Edit.
+        .sensoryFeedback(.success, trigger: savedEntryCount)
         .sheet(isPresented: $showingAddEntrySheet) {
             AddFoodEntrySheet(
                 foodCatalog: foodCatalog,
@@ -198,6 +202,7 @@ struct ContentView: View {
         withAnimation {
             modelContext.insert(entry)
         }
+        savedEntryCount += 1
 
         if payload.saveToCatalog {
             upsertPersonalCatalogItem(
@@ -268,6 +273,7 @@ struct ContentView: View {
         entry.calories = values.calories
         entry.consumedAt = values.consumedAt
         entry.updatedAt = .now
+        savedEntryCount += 1
 
         let snapshots = FoodEntryMergeService.deduplicatedLatestByID(storedEntries().map(CalorieEntryPayload.init))
         healthWrites.enqueue {

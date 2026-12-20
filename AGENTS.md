@@ -35,7 +35,8 @@ pasa/
 │   ├── QuickLogSession.swift
 │   ├── ReminderManager.swift
 │   ├── StreakCalculator.swift
-│   └── SyncStatusFormatter.swift
+│   ├── SyncStatusFormatter.swift
+│   └── TodayStrokeAnimation.swift
 ├── Models/
 │   ├── BiologicalSex.swift
 │   ├── EntryPayloads.swift
@@ -160,6 +161,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Hosts top-level navigation/tabs and shared app-state orchestration.
 - Owns `HealthKitSyncCoordinator` lifecycle.
 - Triggers initial refresh and write-through flows for profile + entries.
+- Plays one `.success` haptic per saved entry: `savedEntryCount` goes up in `addEntry` (Save, one-tap, Log Again) and `updateEntry`, never on delete or Undo. The modifier sits on the root view, so one-tap logging still plays while the Add sheet is up.
 - Merge sync results into `storedEntries()` (a fresh fetch), never the `@Query` array: after an `await` that array can be stale, and merging into it inserts entries twice.
 
 ### HomeDashboardView
@@ -168,6 +170,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Shows daily/weekly cards, status labels, and consistency metrics.
 - Applies burn-adjusted bonus when enabled.
 - Uses `CalorieSummaryCalculator.weeklyStatus(...)` and `weeklyProgress(...)`.
+- The bowl's today stroke moves when the total changes: `TodayStrokeAnimation.plan(...)` picks none, grow (0.5 s ease-out after a 0.15 s delay) or, with Reduce Motion, a 0.2 s cross-fade. Home remembers the last drawn total (`displayedTodayTotal`) and only updates it while on screen, so a meal logged from Log grows the stroke when Home next appears. `SteamTallyWeekView` is `Animatable` on `todayTotal`; its color is chosen per frame, so the stroke turns terracotta as it crosses the dashed line. Totals use `.contentTransition(.numericText)`. The bowl's VoiceOver value uses the real totals.
 
 ### LogEntriesView
 
@@ -241,6 +244,7 @@ Other files:
 - `QuickLogUndoTests.swift`: quick-log session, delete by ID, Health write ordering.
 - `FoodEntryFormValidationTests.swift`: Save messages, calorie limits, import block reasons.
 - `SyncStatusTests.swift`: phase precedence, persisted last sync/error, Home and Sync details text.
+- `TodayStrokeAnimationTests.swift`: none / grow / cross-fade planning.
 - `HealthSourceTests.swift`: sample-to-payload source mapping, merge keeping `manual`, launch repair, import candidate filtering.
 
 Most recent run in this workspace context: 47 passed, 0 failed.
