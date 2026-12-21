@@ -46,7 +46,7 @@ The app icon uses terracotta `#E85D3D` and ochre `#B7832A`. Those are fills, not
 ## Shapes and visuals
 
 - Strokes are solid with round caps. No gradients, blur or drop shadows.
-- The steam tally week (`SteamTallyWeekView`) is the only custom visual. Each day is a steam stroke over the bowl: forest when within that day's limit (the daily target plus that day's burn bonus) and terracotta when over. A finished day with nothing logged is a small gray dot, like a day that hasn't happened. The dashed line marks today's limit. The bowl sits in the Today card, under today's number.
+- The steam tally week (`SteamTallyWeekView`) is the only custom visual. Each day is a steam stroke over the bowl: forest when within that day's limit (the daily target plus that day's burn bonus) and terracotta when over. A finished day with nothing logged is a small gray dot, like a day that hasn't happened. Days before Pasa was first used show nothing. The dashed line marks today's limit. The bowl sits in the Today card, under today's number.
 - Motion is small and calm: today's stroke grows over half a second when a meal is logged, and cross-fades instead when Reduce Motion is on. Saving plays the system success haptic.
 - At accessibility text sizes the bowl gets wider and shallower and the day letters move to a row under it, so nothing overlaps. The bowl stays 132 pt tall.
 - Everything else is a system `List` or `Form` with `.pasaListBackground()` and `.pasaRowBackground()`, system controls and Liquid Glass.
@@ -62,4 +62,4 @@ The app icon uses terracotta `#E85D3D` and ochre `#B7832A`. Those are fills, not
 - Don't shame, and don't celebrate too much. "Above weekly target", not "You went over!"
 - Daily first. Being under the weekly total is never a warning, so there is no "below" status. The week speaks up only when it's heading over or above its target, in terracotta with a concrete number ("About 1,880 a day fits the rest of the week.").
 - A count of zero ("0 of 3 days on target") reads in secondary gray, since forest means on track.
-- Use title case for navigation titles, section headers and buttons ("Open Quick Start"), following Apple's guidelines. Use sentence case for toggle labels, captions and messages ("Enable Health sync").
+- Use title case for navigation titles, section headers and buttons ("Run Setup Again"), following Apple's guidelines. Use sentence case for toggle labels, captions and messages ("Enable Health sync").

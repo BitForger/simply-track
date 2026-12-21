@@ -103,8 +103,13 @@ struct simply_trackApp: App {
 
     fileprivate static let cloudKitPersistenceEnabledKey = "useCloudKitPersistence"
 
+    /// Decided here, before any view can write to the store or to UserDefaults.
+    private let needsSetup: Bool
+
     init() {
-        _persistence = State(initialValue: AppPersistence())
+        let persistence = AppPersistence()
+        _persistence = State(initialValue: persistence)
+        needsSetup = OnboardingGate.evaluate(context: persistence.container.mainContext) == .show
     }
 
     private static let appSupportURL = URL.applicationSupportDirectory
@@ -360,8 +365,7 @@ struct simply_trackApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .id(persistence.generation)
+            RootView(needsSetup: needsSetup)
                 .environment(persistence.status)
                 .environment(persistence)
                 .modelContainer(persistence.container)

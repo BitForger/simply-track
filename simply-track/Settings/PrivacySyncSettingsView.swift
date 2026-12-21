@@ -4,7 +4,7 @@ import SwiftData
 import UIKit
 #endif
 
-/// Settings › Privacy & Sync: iCloud, Apple Health, reminders and Quick Start.
+/// Settings › Privacy & Sync: iCloud, Apple Health, reminders and setup.
 struct PrivacySyncSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
@@ -12,7 +12,7 @@ struct PrivacySyncSettingsView: View {
 
     let profile: UserProfile
     let hasHealthKitAccess: Bool
-    let onOpenQuickStart: () -> Void
+    let onRunSetup: () -> Void
     let onRequestHealthKit: () async -> Void
 
     @AppStorage("useCloudKitPersistence") private var useCloudKitPersistence = false
@@ -107,26 +107,8 @@ struct PrivacySyncSettingsView: View {
             }
             .pasaRowBackground()
 
-            Section("Quick Start") {
-                if profile.hasCompletedQuickStart {
-                    Label {
-                        Text("Completed")
-                            .foregroundStyle(Color.pasaDaily)
-                    } icon: {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(Color.pasaDaily)
-                    }
-                } else {
-                    Label {
-                        Text("Not completed")
-                    } icon: {
-                        Image(systemName: "exclamationmark.circle")
-                            .foregroundStyle(Color.pasaBelow)
-                    }
-                }
-                Button("Open Quick Start") {
-                    onOpenQuickStart()
-                }
+            Section("Setup") {
+                Button("Run Setup Again", action: onRunSetup)
             }
             .pasaRowBackground()
         }

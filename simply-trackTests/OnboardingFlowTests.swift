@@ -1,0 +1,267 @@
+import XCTest
+import SwiftData
+@testable import simply_track
+
+@MainActor
+final class OnboardingFlowTests: XCTestCase {
+    private var container: ModelContainer!
+    private var context: ModelContext { container.mainContext }
+    private var defaults: UserDefaults!
+    private let suiteName = "OnboardingFlowTests"
+
+    override func setUp() async throws {
+        let schema = Schema(SimplyTrackSchemaV7.models)
+        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        container = try ModelContainer(for: schema, configurations: [configuration])
+        defaults = UserDefaults(suiteName: suiteName)
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    override func tearDown() async throws {
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    private func stored() throws -> [UserProfile] {
+        try context.fetch(FetchDescriptor<UserProfile>())
+    }
+
+    /// The spec's sample person.
+    private func filledModel(units: BodyUnits = .metric) -> OnboardingFlowModel {
+        let model = OnboardingFlowModel(mode: .firstRun, units: units)
+        model.sex = .female
+        model.age = 34
+        model.heightCm = 163
+        model.weightKg = 68
+        return model
+    }
+
+    // MARK: - Estimate
+
+    func testEstimateRoundsToTheNearestTen() throws {
+        let model = filledModel()
+
+        XCTAssertEqual(try XCTUnwrap(model.estimatedBMR), 1_367.75, accuracy: 0.001)
+        XCTAssertEqual(model.dailyTarget, 1_880)
+        XCTAssertEqual(model.weeklyTarget, 13_160)
+
+        model.goal = .loseWeight
+        XCTAssertEqual(model.dailyTarget, 1_380)
+        XCTAssertEqual(model.weeklyTarget, 9_660)
+
+        model.pace = .halfPoundPerWeek
+        XCTAssertEqual(model.dailyTarget, 1_630)
+        XCTAssertEqual(model.weeklyTarget, 11_410)
+    }
+
+    func testEstimateStaysInTheRangeSettingsAccepts() {
+        let model = filledModel()
+        model.age = 100
+        model.heightCm = 120
+        model.weightKg = 35
+        XCTAssertEqual(model.dailyTarget, 800)
+    }
+
+    func testNothingIsChosenAtFirstAndTheFooterNamesWhatIsMissing() {
+        let model = OnboardingFlowModel(mode: .firstRun, units: .metric)
+
+        XCTAssertNil(model.dailyTarget)
+        XCTAssertFalse(model.canContinueFromAboutYou)
+        XCTAssertEqual(model.missingMessage, "Choose sex, age, height and weight to continue.")
+
+        model.sex = .female
+        model.age = 34
+        model.heightCm = 163
+        XCTAssertEqual(model.missingMessage, "Choose weight to continue.")
+
+        model.weightKg = 68
+        XCTAssertNil(model.missingMessage)
+        XCTAssertTrue(model.canContinueFromAboutYou)
+    }
+
+    func testOwnNumberIsClampedAndSurvivesBodyChanges() {
+        let model = filledModel()
+        model.useOwnNumber()
+        XCTAssertEqual(model.ownNumberText, "1880")
+
+        model.ownNumberText = "1700"
+        model.weightKg = 90
+        XCTAssertEqual(model.dailyTarget, 1_700)
+
+        model.ownNumberText = "90000"
+        XCTAssertEqual(model.dailyTarget, 6_000)
+        model.ownNumberText = ""
+        XCTAssertNil(model.dailyTarget)
+
+        model.useEstimate()
+        XCTAssertNotNil(model.dailyTarget)
+    }
+
+    // MARK: - First run
+
+    func testFinishingWritesOneProfileAndMarksSetupDone() throws {
+        let model = filledModel(units: .us)
+        model.health = .on
+        model.includeActiveCalories = true
+        model.reminder = .on
+
+        OnboardingCompletion.finishFirstRun(model, skipped: false, context: context, defaults: defaults)
+
+        XCTAssertEqual(try stored().count, 1)
+        let profile = try XCTUnwrap(stored().first)
+        XCTAssertEqual(profile.biologicalSex, .female)
+        XCTAssertEqual(profile.age, 34)
+        XCTAssertEqual(profile.heightCm, 163)
+        XCTAssertEqual(profile.weightKg, 68)
+        XCTAssertEqual(profile.dailyCalorieTarget, 1_880)
+        XCTAssertEqual(profile.weeklyCalorieTarget, 13_160)
+        XCTAssertTrue(profile.hasCompletedQuickStart)
+        XCTAssertTrue(profile.useHealthSync)
+        XCTAssertTrue(profile.includeActiveCaloriesInMax)
+        XCTAssertTrue(profile.enableReminders)
+        XCTAssertEqual(defaults.string(forKey: BodyUnits.defaultsKey), "us")
+        XCTAssertTrue(defaults.bool(forKey: OnboardingGate.doneKey))
+        XCTAssertFalse(defaults.bool(forKey: OnboardingGate.startingTargetKey))
+        XCTAssertGreaterThan(defaults.double(forKey: FirstUseDay.defaultsKey), 0)
+    }
+
+    func testSkippingWritesTheStartingTargetAndNothingAboutThePerson() throws {
+        // Filled in, then skipped: the answers are not kept.
+        OnboardingCompletion.finishFirstRun(filledModel(), skipped: true, context: context, defaults: defaults)
+
+        let profile = try XCTUnwrap(stored().first)
+        XCTAssertEqual(profile.dailyCalorieTarget, 2_000)
+        XCTAssertEqual(profile.weeklyCalorieTarget, 14_000)
+        XCTAssertTrue(ProfileStore.hasDefaultBody(profile))
+        XCTAssertTrue(profile.hasCompletedQuickStart)
+        XCTAssertFalse(profile.useHealthSync)
+        XCTAssertFalse(profile.enableReminders)
+        XCTAssertTrue(defaults.bool(forKey: OnboardingGate.startingTargetKey))
+        XCTAssertEqual(OnboardingGate.evaluate(context: context, defaults: defaults), .skip)
+    }
+
+    func testSkippingNeverOverwritesAProfileThatArrivedDuringSetup() throws {
+        context.insert(UserProfile(weightKg: 90, dailyCalorieTarget: 1_500, weeklyCalorieTarget: 10_500))
+
+        OnboardingCompletion.finishFirstRun(filledModel(), skipped: true, context: context, defaults: defaults)
+
+        XCTAssertEqual(try stored().count, 1)
+        XCTAssertEqual(try XCTUnwrap(stored().first).dailyCalorieTarget, 1_500)
+        XCTAssertFalse(defaults.bool(forKey: OnboardingGate.startingTargetKey))
+    }
+
+    func testFinishingKeepsAProfileThatArrivedDuringSetup() throws {
+        context.insert(UserProfile(weightKg: 90, dailyCalorieTarget: 1_500, weeklyCalorieTarget: 10_500))
+
+        OnboardingCompletion.finishFirstRun(filledModel(), skipped: false, context: context, defaults: defaults)
+
+        XCTAssertEqual(try stored().count, 2)
+        XCTAssertTrue(try stored().contains { $0.dailyCalorieTarget == 1_500 && $0.weightKg == 90 })
+        XCTAssertEqual(ProfileStore.best(in: try stored())?.dailyCalorieTarget, 1_880)
+    }
+
+    // MARK: - Run Setup Again
+
+    private func existingProfile(daily: Double, weekly: Double, weightKg: Double = 68) -> UserProfile {
+        let profile = UserProfile(
+            age: 34, sexRawValue: "female", heightCm: 163, weightKg: weightKg,
+            activityMultiplier: 1.375, dailyCalorieTarget: daily, weeklyCalorieTarget: weekly,
+            useHealthSync: true, enableReminders: true, includeActiveCaloriesInMax: true,
+            autoSaveToCatalog: false
+        )
+        context.insert(profile)
+        return profile
+    }
+
+    private func assertUnchanged(by daily: Double, _ weekly: Double, file: StaticString = #filePath, line: UInt = #line) throws {
+        let profile = existingProfile(daily: daily, weekly: weekly)
+        let model = OnboardingFlowModel(mode: .rerun, profile: profile, units: .metric, hasHealthAccess: true)
+
+        OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
+
+        XCTAssertEqual(profile.dailyCalorieTarget, daily, file: file, line: line)
+        XCTAssertEqual(profile.weeklyCalorieTarget, weekly, file: file, line: line)
+        XCTAssertEqual(profile.weightKg, 68, file: file, line: line)
+        XCTAssertTrue(profile.useHealthSync && profile.enableReminders, file: file, line: line)
+        XCTAssertTrue(profile.includeActiveCaloriesInMax, file: file, line: line)
+        XCTAssertFalse(profile.autoSaveToCatalog, file: file, line: line)
+        XCTAssertNil(defaults.object(forKey: FirstUseDay.defaultsKey), file: file, line: line)
+        context.delete(profile)
+    }
+
+    func testRunningSetupAgainWithoutChangesResetsNothing() throws {
+        try assertUnchanged(by: 1_700, 15_000)
+        // Settings' "Use Recommended Targets" stores the unrounded estimate.
+        try assertUnchanged(by: 1_880.66, 13_164.62)
+        try assertUnchanged(by: 1_880, 12_000)
+        // Outside what the field accepts.
+        try assertUnchanged(by: 700, 4_900)
+    }
+
+    func testRunningSetupAgainKeepsAnOwnNumberWhenTheBodyChanges() throws {
+        let profile = existingProfile(daily: 1_700, weekly: 15_000)
+        let model = OnboardingFlowModel(mode: .rerun, profile: profile, units: .metric)
+        XCTAssertTrue(model.showsOwnNumber)
+        model.weightKg = 80
+
+        OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
+
+        XCTAssertEqual(profile.weightKg, 80)
+        XCTAssertEqual(profile.dailyCalorieTarget, 1_700)
+        XCTAssertEqual(profile.weeklyCalorieTarget, 15_000)
+    }
+
+    func testRunningSetupAgainMovesATargetThatFollowedTheEstimate() throws {
+        let profile = existingProfile(daily: 1_880, weekly: 13_160)
+        let model = OnboardingFlowModel(mode: .rerun, profile: profile, units: .metric)
+        XCTAssertFalse(model.showsOwnNumber)
+        model.goal = .loseWeight
+
+        OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
+
+        XCTAssertEqual(profile.dailyCalorieTarget, 1_380)
+        XCTAssertEqual(profile.weeklyCalorieTarget, 9_660)
+    }
+
+    /// Default body values were never entered, so they aren't offered back as answers.
+    func testRunningSetupAgainWithoutBodyAnswersKeepsThemAndTheTarget() throws {
+        let profile = UserProfile(useHealthSync: true)
+        context.insert(profile)
+        let model = OnboardingFlowModel(mode: .rerun, profile: profile, units: .metric)
+
+        XCTAssertNil(model.sex)
+        XCTAssertNil(model.weightKg)
+        XCTAssertTrue(model.canContinueFromAboutYou)
+        XCTAssertTrue(model.showsOwnNumber)
+
+        OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
+
+        XCTAssertTrue(ProfileStore.hasDefaultBody(profile))
+        XCTAssertEqual(profile.dailyCalorieTarget, ProfileStore.factoryDailyTarget)
+    }
+
+    func testPersonalizingNeedsTheBodyAnswersAndReplacesTheStartingTarget() throws {
+        OnboardingCompletion.finishFirstRun(filledModel(), skipped: true, context: context, defaults: defaults)
+        let profile = try XCTUnwrap(stored().first)
+        let model = OnboardingFlowModel(mode: .personalize, profile: profile, units: .metric)
+        XCTAssertFalse(model.canContinueFromAboutYou)
+
+        model.sex = .female
+        model.age = 34
+        model.heightCm = 163
+        model.weightKg = 68
+        OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
+
+        XCTAssertEqual(profile.dailyCalorieTarget, 1_880)
+        XCTAssertFalse(defaults.bool(forKey: OnboardingGate.startingTargetKey))
+    }
+
+    // MARK: - Restore
+
+    func testRestoreWaitsForBothAProfileAndAMeal() {
+        let profile = UserProfile()
+
+        XCTAssertFalse(OnboardingCompletion.restoreHasArrived(profiles: [], hasEntries: true))
+        XCTAssertFalse(OnboardingCompletion.restoreHasArrived(profiles: [profile], hasEntries: false))
+        XCTAssertTrue(OnboardingCompletion.restoreHasArrived(profiles: [profile], hasEntries: true))
+    }
+}

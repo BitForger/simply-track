@@ -12,6 +12,7 @@ struct HomeDashboardView: View {
     @State private var isOnScreen = false
     @State private var strokeAnimation: Animation?
     @AppStorage(FirstUseDay.defaultsKey) private var firstUseDay: Double = 0
+    @AppStorage(OnboardingGate.startingTargetKey) private var skippedSetup = false
 
     let entries: [FoodEntry]
     let includeActiveCaloriesInMax: Bool
@@ -23,8 +24,7 @@ struct HomeDashboardView: View {
     let syncPhase: HealthSyncPhase
     let lastSyncedAt: Date?
     let lastSyncError: String?
-    let hasCompletedQuickStart: Bool
-    let onOpenQuickStart: () -> Void
+    let onPersonalizeTarget: () -> Void
     let onAddEntry: () -> Void
     let onSyncNow: () async -> Void
     let onAllowHealthAccess: () async -> Void
@@ -36,6 +36,13 @@ struct HomeDashboardView: View {
             weeklyCalorieTarget: ProfileStore.startingWeeklyTarget,
             useHealthSync: false
         )
+    }
+
+    /// Setup was skipped and the placeholder is still in place, so there's nothing personal to show yet.
+    private var showsStartingTarget: Bool {
+        skippedSetup
+            && ProfileStore.hasDefaultBody(profile)
+            && profile.dailyCalorieTarget == ProfileStore.startingDailyTarget
     }
 
     private var firstTrackedIndex: Int {
@@ -113,19 +120,6 @@ struct HomeDashboardView: View {
 
     var body: some View {
         List {
-            if !hasCompletedQuickStart {
-                Section("Quick Start") {
-                    Text("Finish the 3-step privacy setup when you are ready.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .pasaRowBackground()
-                    Button("Open Quick Start") {
-                        onOpenQuickStart()
-                    }
-                    .pasaRowBackground()
-                }
-            }
-
             let week = weekData
             let summary = consistency(for: week)
 
@@ -247,10 +241,18 @@ struct HomeDashboardView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            if remaining >= 0 {
-                Text("\(Int(remaining).formatted()) left today")
+            if showsStartingTarget {
+                Label("Starting target", systemImage: "info.circle")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.pasaBelow)
+            }
+            if remaining >= 0 {
+                // Until the first meal, a starting target says more than what's left of it.
+                if !showsStartingTarget || todayCalories > 0 {
+                    Text("\(Int(remaining).formatted()) left today")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             } else {
                 Text("\(Int(-remaining).formatted()) over today")
                     .font(.caption)
@@ -265,6 +267,10 @@ struct HomeDashboardView: View {
             }
             if entries.isEmpty {
                 Button("Log a Meal", action: onAddEntry)
+                    .buttonStyle(.bordered)
+            }
+            if showsStartingTarget {
+                Button("Personalize Target", action: onPersonalizeTarget)
                     .buttonStyle(.bordered)
             }
         }
@@ -422,7 +428,7 @@ struct HomeDashboardView: View {
     @ViewBuilder
     private var metabolismRows: some View {
         LabeledContent {
-            Text("\(Int(profile.estimatedBMR().rounded()).formatted()) cal/day")
+            Text(showsStartingTarget ? "Not set" : "\(Int(profile.estimatedBMR().rounded()).formatted()) cal/day")
         } label: {
             Label {
                 Text("Estimated BMR")
@@ -434,7 +440,7 @@ struct HomeDashboardView: View {
         .pasaRowBackground()
 
         LabeledContent {
-            Text("\(Int(profile.estimatedTDEE().rounded()).formatted()) cal/day")
+            Text(showsStartingTarget ? "Not set" : "\(Int(profile.estimatedTDEE().rounded()).formatted()) cal/day")
         } label: {
             Label {
                 Text("Estimated TDEE")

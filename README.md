@@ -8,7 +8,7 @@ Pasa is a SwiftUI calorie tracking app built on SwiftData. It focuses on fast fo
 - Home dashboard weekly status uses `CalorieSummaryCalculator.weeklyProgress(...)` for consistent progress math.
 - Profile-driven targets with selectable TDEE equations (Mifflin-St Jeor, Harris-Benedict, Katch-McArdle).
 - Optional burn-adjusted max calories (base target + percentage of active calories burned).
-- Optional reminders and Quick Start onboarding.
+- First-launch setup for your daily target, with optional Apple Health, reminders and iCloud.
 - Optional iCloud-backed SwiftData persistence with local fallback and recovery handling.
 
 ## Requirements
@@ -24,7 +24,7 @@ Pasa is a SwiftUI calorie tracking app built on SwiftData. It focuses on fast fo
 3. Pick a simulator or connected device.
 4. Build and run.
 
-On first launch, the app creates a default `UserProfile` and seeds base food catalog entries.
+On first launch, the app runs setup, then creates a `UserProfile` and seeds base food catalog entries.
 
 ## Current Project Layout
 
@@ -35,7 +35,7 @@ pasa/
 ├── LogEntriesView.swift                 # Entry list, edit/delete flows, history shortcuts
 ├── SettingsView.swift                   # Profile, targets, sync toggles, Health import
 ├── AddFoodEntrySheet.swift              # Manual add-entry form
-├── QuickStartOnboardingView.swift       # First-run onboarding flow
+├── Onboarding/                          # First-launch setup steps
 ├── TDEEEquationSettingsView.swift       # TDEE equation + lean body mass config
 ├── Services/
 │   ├── CalorieSummaryCalculator.swift

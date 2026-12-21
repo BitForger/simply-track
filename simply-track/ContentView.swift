@@ -17,7 +17,8 @@ struct ContentView: View {
     @Query(sort: \FoodCatalogItem.name) private var foodCatalog: [FoodCatalogItem]
 
     @State private var showingAddEntrySheet = false
-    @State private var showingQuickStartSheet = false
+    /// Set while Run Setup Again or Personalize Target is on screen.
+    @State private var setup: OnboardingFlowModel?
     /// Counts saved entries (Add, one-tap, Log Again and Edit) so each save plays one success haptic.
     @State private var savedEntryCount = 0
     /// Active calories for each day of this week, Sunday first. Empty when Health isn't supplying them.
@@ -26,6 +27,8 @@ struct ContentView: View {
     @State private var healthWrites = FoodEntryHealthQueue()
     @StateObject private var syncCoordinator = HealthKitSyncCoordinator()
     private let reminderManager = ReminderManager()
+    /// False right after a restore, so nothing is made that would compete with what is still arriving.
+    var createsMissingData = true
 
     private var dailyActiveCaloriesBurned: Double {
         let todayIndex = Calendar.gregorianSundayStart.component(.weekday, from: .now) - 1
@@ -58,8 +61,7 @@ struct ContentView: View {
                     syncPhase: syncCoordinator.phase(useHealthSync: useHealthSync),
                     lastSyncedAt: syncCoordinator.lastSuccessfulSyncAt,
                     lastSyncError: syncCoordinator.lastErrorDescription,
-                    hasCompletedQuickStart: profile?.hasCompletedQuickStart ?? true,
-                    onOpenQuickStart: { showingQuickStartSheet = true },
+                    onPersonalizeTarget: { openSetup(.personalize) },
                     onAddEntry: { showingAddEntrySheet = true },
                     onSyncNow: syncNow,
                     onAllowHealthAccess: { _ = await authorizeAndSyncHealthKit() }
@@ -85,7 +87,7 @@ struct ContentView: View {
 
             NavigationViewWrapper {
                 SettingsView(
-                    onOpenQuickStart: { showingQuickStartSheet = true },
+                    onRunSetup: { openSetup(.rerun) },
                     onRequestHealthKit: {
                         _ = await authorizeAndSyncHealthKit()
                     },
@@ -115,8 +117,8 @@ struct ContentView: View {
             )
             .tint(.accentColor)
         }
-        .sheet(isPresented: $showingQuickStartSheet) {
-            quickStartSheet
+        .fullScreenCover(item: $setup) { model in
+            setupCover(model)
                 .tint(.accentColor)
         }
         .task {
@@ -164,37 +166,50 @@ struct ContentView: View {
 
     /// In order: the profile, legacy preferences, entry repair, Suggested foods, reminder, Health.
     private func runLaunchTasks() async {
-        let profile = ProfileStore.current(
-            in: modelContext,
-            newProfileUsesHealth: syncCoordinator.hasHealthKitAccess
-        )
-        LegacyProfilePreferencesMigrationService.migrateIfNeeded(profile: profile)
+        let profile = createsMissingData
+            ? ProfileStore.current(in: modelContext, newProfileUsesHealth: syncCoordinator.hasHealthKitAccess)
+            : ProfileStore.deduplicate(in: modelContext)
+        if let profile {
+            LegacyProfilePreferencesMigrationService.migrateIfNeeded(profile: profile)
+        }
         FoodEntrySourceRepair.repair(storedEntries())
-        CatalogSeeder.seedIfNeeded(in: modelContext)
+        if createsMissingData {
+            CatalogSeeder.seedIfNeeded(in: modelContext)
+        }
         CatalogSeeder.removeDuplicateSuggestions(in: modelContext)
-        if profile.enableReminders {
+        if profile?.enableReminders == true {
             await updateReminderSchedule(enabled: true)
         }
         await refreshHealthDataForCurrentPreferences()
     }
 
-    private var quickStartSheet: some View {
-        QuickStartOnboardingView(
-            useHealthSync: Binding(
-                get: { useHealthSync },
-                set: { profile?.useHealthSync = $0 }
-            ),
-            enableReminders: Binding(
-                get: { profile?.enableReminders ?? false },
-                set: { profile?.enableReminders = $0 }
-            ),
-            onRequestHealthKit: {
-                await authorizeAndSyncHealthKit()
+    private func openSetup(_ mode: OnboardingFlowModel.Mode) {
+        setup = OnboardingFlowModel(
+            mode: mode,
+            profile: profile,
+            hasHealthAccess: syncCoordinator.hasHealthKitAccess,
+            iCloudSync: UserDefaults.standard.bool(forKey: "useCloudKitPersistence")
+        )
+    }
+
+    /// Setup on an existing profile: there's nothing to restore, and Cancel writes nothing.
+    private func setupCover(_ model: OnboardingFlowModel) -> some View {
+        OnboardingFlowView(
+            model: model,
+            requestHealth: {
+                profile?.useHealthSync = true
+                return await authorizeAndSyncHealthKit()
             },
-            onComplete: {
-                profile?.hasCompletedQuickStart = true
-                showingQuickStartSheet = false
-            }
+            onReminderOn: { profile?.enableReminders = true },
+            onRestore: { false },
+            onFinish: {
+                OnboardingCompletion.finishAgain(model, context: modelContext)
+                if model.mode == .rerun {
+                    UserDefaults.standard.set(model.iCloudSync, forKey: "useCloudKitPersistence")
+                }
+                setup = nil
+            },
+            onSkip: { setup = nil }
         )
     }
 

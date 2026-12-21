@@ -10,18 +10,26 @@ Pasa is a SwiftUI + SwiftData app with three primary user surfaces:
 - `LogEntriesView` for entry CRUD.
 - `SettingsView` for profile, targets, sync, reminders, and catalog tools.
 
-`ContentView` orchestrates these surfaces, coordinating persistence and HealthKit-related refresh actions.
+`ContentView` orchestrates these surfaces, coordinating persistence and HealthKit-related refresh actions. `RootView` shows first-launch setup on a new install and `ContentView` otherwise.
 
 ## Workspace Structure
 
 ```text
 pasa/
+├── RootView.swift
 ├── ContentView.swift
 ├── HomeDashboardView.swift
 ├── LogEntriesView.swift
 ├── SettingsView.swift
 ├── AddFoodEntrySheet.swift
-├── QuickStartOnboardingView.swift
+├── Onboarding/
+│   ├── OnboardingFlowView.swift
+│   ├── WelcomeStepView.swift
+│   ├── AboutYouStepView.swift
+│   ├── TargetStepView.swift
+│   ├── PermissionsStepView.swift
+│   ├── RestoreWaitingView.swift
+│   └── OnboardingChrome.swift
 ├── SyncDetailsView.swift
 ├── TDEEEquationSettingsView.swift
 ├── Settings/
@@ -32,12 +40,19 @@ pasa/
 │   └── YourFoodsSettingsView.swift
 ├── Services/
 │   ├── CalorieSummaryCalculator.swift
+│   ├── CatalogSeeder.swift
+│   ├── FirstUseDay.swift
 │   ├── FoodEntryDeletionService.swift
 │   ├── FoodEntryHealthQueue.swift
 │   ├── FoodEntrySourceRepair.swift
 │   ├── FoodSuggestionService.swift
 │   ├── HealthKitService.swift
 │   ├── HealthKitSyncCoordinator.swift
+│   ├── ICloudRestoreDetector.swift
+│   ├── OnboardingCompletion.swift
+│   ├── OnboardingFlowModel.swift
+│   ├── OnboardingGate.swift
+│   ├── ProfileStore.swift
 │   ├── QuickLogSession.swift
 │   ├── ReminderManager.swift
 │   ├── SettingsSaveController.swift
@@ -48,7 +63,9 @@ pasa/
 │   ├── TodayStrokeAnimation.swift
 │   └── WeekConsistencyCalculator.swift
 ├── Models/
+│   ├── ActivityLevel.swift
 │   ├── BiologicalSex.swift
+│   ├── BodyUnits.swift
 │   ├── EntryPayloads.swift
 │   ├── FoodCatalogSeed.swift
 │   ├── FoodEntryFormValidation.swift
@@ -86,6 +103,14 @@ pasa/
 - Stores manual targets (`dailyCalorieTarget`, `weeklyCalorieTarget`) and recommendation inputs.
 - Stores privacy/sync flags (`useHealthSync`, `enableReminders`, `includeActiveCaloriesInMax`, `autoSaveToCatalog`).
 - Supports TDEE equation choice + optional lean body mass.
+- Height and weight are always stored in cm and kg. `BodyUnits` (UserDefaults `bodyUnits`, US by default in US-measurement locales) only changes how they're shown.
+- Read it through `ProfileStore.best(in:)`, never `profiles.first`, and handle there being none (a restore that is still arriving).
+
+### ProfileStore (`Services/ProfileStore.swift`)
+
+- The one place a profile is chosen, created (`current(in:)`, Health sync off unless the device already had access) and de-duplicated. Older builds could create dozens on first launch.
+- `best(in:)` prefers entered body, goal or targets, then finished setup, then switched settings.
+- `deduplicate(in:)` deletes a profile only when `isRedundant(_:keeping:)` says nothing would be lost: default body and goal, factory or identical targets, and no switched setting the winner lacks. Two edited profiles are both kept. **When in doubt, don't delete.**
 
 ## Calculation Services
 
@@ -103,12 +128,13 @@ Important behavior:
 
 ### WeekConsistencyCalculator (`Services/WeekConsistencyCalculator.swift`)
 
-`WeekConsistencyCalculator.summarize(dayTotals:loggedDays:todayIndex:dailyTarget:weeklyTarget:dayBonuses:)` is a pure function that returns a `WeekConsistency`. Home's Today card, Week section and Consistency section all read it.
+`WeekConsistencyCalculator.summarize(dayTotals:loggedDays:todayIndex:dailyTarget:weeklyTarget:dayBonuses:firstTrackedIndex:)` is a pure function that returns a `WeekConsistency`. Home's Today card, Week section and Consistency section all read it.
 
 - Each finished day (`i < today`) is `.notLogged`, `.onTarget` (total ≤ `dailyTarget + dayBonuses[i]`, strict) or `.over`. Today and later days are `nil`: today is never judged until it's over.
 - Week state: `.above` when the week's total is over the bonus-adjusted weekly target (`weeklyTarget + Σ bonuses up to today`), a fact with no band. Otherwise `.headingOver` when the projection is more than 5% over that target, else `.fine`. There is no "below" state, so being under the weekly total is never a warning.
 - Projection = past totals + `max(today's total, today's limit)` + days left × plan. The plan per later day is `min(dailyTarget, weeklyTarget / 7)`, so a weekly target below 7 × daily is followed at its weekly share. Unlogged days count as 0, so a forgotten day never causes a warning.
 - `fitPerDay` = (adjusted weekly target − past totals) ÷ (days left + 1); `fitPerDayRounded` rounds to the nearest 10 for copy.
+- Days before `firstTrackedIndex` (from `FirstUseDay`, set by first-launch setup) with nothing logged are neither counted as missed nor listed. The bowl draws nothing for them and VoiceOver skips them. Days with logged meals are judged as usual.
 - With a zero or negative daily or weekly target, `hasTargets` is false, nothing is judged, and Home hides the count and the concern row.
 - Burn bonuses are per day (`B_i` = multiplier × that day's active energy). Home builds them from `weeklyActiveCaloriesByDay` and passes each day's `limit` to the bowl.
 
@@ -159,6 +185,15 @@ Important behavior:
 - Schedules/disables local reminders.
 - Returns explicit status values consumed by `SettingsView` and `ContentView`. Reminder failures are shown in Settings only, not on Home.
 
+## First-launch setup
+
+- `OnboardingGate.evaluate` runs in `PasaApp.init`, before any view can write. Setup shows only on an install with no trace of earlier use: no `onboarding.v1.done`, no finished profile, no profile, catalog item, entry or earlier-build UserDefaults key. A store that can't be read skips setup. `onboarding.v1.pending` brings back a setup that was cut short.
+- `RootView` stages: setup, restoring, app. `ContentView` isn't mounted during setup, so nothing is created or requested early.
+- Four steps (`Onboarding/`): Welcome, About You, Your Target, Optional (Apple Health, reminder, iCloud). Permissions are only requested from their buttons.
+- `OnboardingFlowModel` holds the answers and writes them only at the end. Skip writes 2,000 / 14,000 and Home shows "Starting target" with "Personalize Target" until they change. `OnboardingCompletion` never overwrites a profile that already holds entered data.
+- The same flow runs from Settings (Run Setup Again) and Home (Personalize Target: About You, then Your Target). Cancel writes no answers; Health and reminder buttons take effect when tapped. Targets are written only if the shown number changed.
+- Restore: `ICloudRestoreDetector` looks for the SwiftData CloudKit zone (3 s limit). Restore switches the container in place, waits in `RestoreWaitingView`, and creates no profile and no Suggested foods during that launch.
+
 ## Design System (`simply-track/DesignSystem/`)
 
 See `BRAND.md` for the full palette, contrast values, type and voice.
@@ -176,6 +211,8 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 ### ContentView
 
+- Launch order (`runLaunchTasks`): profile, legacy preference migration, entry source repair, Suggested foods (`CatalogSeeder`), reminder (only if enabled, without prompting), Health refresh.
+- Removes duplicate profiles and duplicate Suggested foods (never Your Foods) when iCloud changes their counts.
 - Hosts top-level navigation/tabs and shared app-state orchestration.
 - Owns `HealthKitSyncCoordinator` lifecycle.
 - Triggers initial refresh and write-through flows for profile + entries.
@@ -185,7 +222,8 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 ### HomeDashboardView
 
 - The Sync section is one row, "Apple Health", with a phase icon and short value (`SyncPhaseIcon`, `SyncStatusFormatter.homeValue`). It opens `SyncDetailsView` (status, last synced, error text, Health entries today, active calories, Sync Now / Allow Health Access, iCloud state). `ContentView.syncNow()` is the Sync Now action.
-- The daily target is the headline. Order: Today, Week, Consistency, Targets, Sync.
+- The daily target is the headline. Order: Today, Week, Consistency, Targets, Sync. The Sync section is hidden where HealthKit isn't available.
+- With no entries at all the Today card offers "Log a Meal". After a skipped setup it also shows "Starting target" and "Personalize Target", and BMR/TDEE read "Not set".
   - **Today** card: totals, progress, "N left today" or "N over today", then the steam tally bowl, then "2 of 3 days on target this week" (forest; secondary gray when the count is 0, "First day of the week" on Sunday, "No full days logged yet" with no finished logged day) and "Not logged: Tuesday".
   - **Week** section: a "This week" total row with "N left · Dec 20 – Dec 26". It stays quiet unless the week is `.headingOver` ("Heading over weekly target" + "About 1,880 a day fits the rest of the week.", or "About 1,200 fits today." on Saturday) or `.above` ("Above weekly target" + "1,300 over this week."), both terracotta.
   - **Consistency** section: "On target this week" (hidden with no finished logged day), Current streak, Logged this week.
@@ -216,11 +254,11 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 ### SettingsView (`SettingsView.swift`, `Settings/`)
 
-The root is a short list: a Quick Start nudge (only until Quick Start is completed), four links with a value each (Profile, Targets, Privacy & Sync, Your Foods), and Support the Developer. `SettingsView`'s init is unchanged, so `ContentView` didn't change.
+The root is a short list: four links with a value each (Profile, Targets, Privacy & Sync, Your Foods) and Support the Developer. Until a profile exists (a restore still arriving) it says so instead of the four links.
 
-- `ProfileSettingsView`: Body (sex, age, height, weight wheels, activity level; the footer shows the activity multiplier) and Metabolism (TDEE equation link, BMR, TDEE).
+- `ProfileSettingsView`: Body (units, sex, age, height, weight wheels, activity level; the footer shows the activity multiplier) and Metabolism (TDEE equation link, BMR, TDEE).
 - `TargetsSettingsView`: Your Targets (daily and weekly fields, "Done" while one is focused), Goal, Recommendations, Active Calories. Field text is clamped by `TargetInput` (800–6,000 and 5,600–42,000). Leaving the page with a field focused commits the text before the save is flushed. Field widths scale with Dynamic Type.
-- `PrivacySyncSettingsView`: iCloud, Apple Health (the Health toggle with its reason or Allow Health Access row right under it), Reminders (permission-aware message), Quick Start (always shown here, "Completed" or "Not completed" plus Open Quick Start).
+- `PrivacySyncSettingsView`: iCloud, Apple Health (the Health toggle with its reason or Allow Health Access row right under it), Reminders (permission-aware message), Setup (Run Setup Again).
 - `YourFoodsSettingsView`: Saving (auto-save toggle), Apple Health import (reason rows from `ImportBlockReason`), the saved foods with swipe to delete and Edit. The import sheet is presented from this page.
 - `SettingsSaveController` (`@Observable`, owned by the root and passed to each destination with `.environment`; pushed pages don't inherit environment set inside the list) owns the debounced save, the immediate save, the flush on `onDisappear` and the "Couldn't Save Settings" alert state. Every page attaches `.onChange` save hooks for its own fields and its own alert.
 - `HealthFoodImportModel` (`@Observable`, owned by the root) holds the scan state, the 10-minute cache and the status message, so the cache survives leaving Your Foods.
@@ -238,7 +276,7 @@ The root is a short list: a Quick Start nudge (only until Quick Start is complet
   - creates backup snapshots
   - removes stale SQLite sidecars
   - retries local container creation
-- Exposes `PersistenceStatus` via environment.
+- `AppPersistence` owns the container and `PersistenceStatus`, both passed through the environment. `enableCloudSync()` reopens the same store with iCloud while the app runs and bumps `generation`, which remounts the views. It never runs the recovery above, which must not touch sidecar files while a container is open.
 
 ## Schema and Migration
 
@@ -275,8 +313,12 @@ Other files:
 - `SettingsSummaryTests.swift`: root values, target clamping, debounced/immediate/flush saves.
 - `TodayStrokeAnimationTests.swift`: none / grow / cross-fade planning.
 - `HealthSourceTests.swift`: sample-to-payload source mapping, merge keeping `manual`, launch repair, import candidate filtering.
+- `OnboardingGateTests.swift`: who sees setup, including every kind of earlier use.
+- `ProfileStoreTests.swift`: scoring, redundant-only deletion, a finished profile arriving beside a default one.
+- `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
+- `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun and Cancel write.
 
-Most recent run in this workspace context: 90 passed, 0 failed.
+Most recent run in this workspace context: 138 passed, 0 failed.
 
 ## Operational Notes
 
@@ -287,7 +329,7 @@ Most recent run in this workspace context: 90 passed, 0 failed.
 
 ---
 
-Last updated: October 2026
+Last updated: December 2026
 Active schema version: 7.0.0
 
 ## Recent Behavior Note (Oct 2026)

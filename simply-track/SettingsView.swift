@@ -21,16 +21,16 @@ struct SettingsView: View {
     @State private var importModel = HealthFoodImportModel()
     @AppStorage(BodyUnits.defaultsKey) private var storedUnits = ""
 
-    let onOpenQuickStart: () -> Void
+    let onRunSetup: () -> Void
     let onRequestHealthKit: () async -> Void
     let hasHealthKitAccess: Bool
 
     init(
-        onOpenQuickStart: @escaping () -> Void,
+        onRunSetup: @escaping () -> Void,
         onRequestHealthKit: @escaping () async -> Void,
         hasHealthKitAccess: Bool
     ) {
-        self.onOpenQuickStart = onOpenQuickStart
+        self.onRunSetup = onRunSetup
         self.onRequestHealthKit = onRequestHealthKit
         self.hasHealthKitAccess = hasHealthKitAccess
     }
@@ -45,19 +45,6 @@ struct SettingsView: View {
 
     var body: some View {
         List {
-            if let profile, !profile.hasCompletedQuickStart {
-                Section("Quick Start") {
-                    Text("Finish the 3-step privacy setup when you are ready.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .pasaRowBackground()
-                    Button("Open Quick Start") {
-                        onOpenQuickStart()
-                    }
-                    .pasaRowBackground()
-                }
-            }
-
             if let profile {
                 Section {
                     NavigationLink {
@@ -95,7 +82,7 @@ struct SettingsView: View {
                         PrivacySyncSettingsView(
                             profile: profile,
                             hasHealthKitAccess: hasHealthKitAccess,
-                            onOpenQuickStart: onOpenQuickStart,
+                            onRunSetup: onRunSetup,
                             onRequestHealthKit: onRequestHealthKit
                         )
                         .environment(saveController)
@@ -176,7 +163,7 @@ struct SettingsView: View {
 #Preview {
     NavigationStack {
         SettingsView(
-            onOpenQuickStart: {},
+            onRunSetup: {},
             onRequestHealthKit: {},
             hasHealthKitAccess: false
         )
