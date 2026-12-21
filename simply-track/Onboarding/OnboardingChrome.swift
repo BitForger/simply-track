@@ -37,6 +37,7 @@ struct OnboardingPrimaryButton: View {
                         .accessibilityLabel(title)
                 } else {
                     Text(title)
+                        .pasaProminentLabel()
                 }
             }
             .frame(maxWidth: .infinity)

@@ -76,6 +76,7 @@ struct LogEntriesView: View {
                     openHealthDietaryHistory()
                 } label: {
                     Label("Previous History", systemImage: "heart.text.square")
+                        .pasaProminentLabel()
                 }
                 .buttonStyle(.glassProminent)
                 .tint(.pasaDaily)
@@ -183,8 +184,11 @@ struct LogEntriesView: View {
                  ? "Meals you log today and yesterday show up here. Earlier days are in the Health app."
                  : "Meals you log today and yesterday show up here.")
         } actions: {
-            Button("Add Entry", action: onAddEntry)
-                .buttonStyle(.borderedProminent)
+            Button(action: onAddEntry) {
+                Text("Add Entry")
+                    .pasaProminentLabel()
+            }
+            .buttonStyle(.borderedProminent)
 #if os(iOS)
             if useHealthSync, #unavailable(iOS 26.0) {
                 Button("Open in Health", action: openHealthDietaryHistory)

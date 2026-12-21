@@ -18,6 +18,7 @@ Colors live in `simply-track/Assets.xcassets` as color sets with light and dark 
 | Card | `PasaCard` | `#FFFDF8` | `#2A2723` | List rows and cards |
 | Charcoal | `PasaBackground` | — | `#1C1B18` | Dark list background |
 | Bowl | `PasaBowl`, `PasaBowlRim`, `PasaBowlLabel` | forest bowl, cream labels | cream bowl, charcoal labels | Brand mark, steam tally week and glyph |
+| On accent | `PasaOnAccent` | `#FFFFFF` | `#1C1B18` | Labels on prominent (filled forest) buttons |
 | Strike | `PasaStrike` | `#E85D3D` | `#E85D3D` | The brand mark's tally strike, a fill and never text |
 
 ### Icon colors and app colors
@@ -34,6 +35,7 @@ The app icon uses terracotta `#E85D3D` and ochre `#B7832A`. Those are fills, not
 ### Rules
 
 - Status colors are fixed: on track is forest, above target is terracotta, below target is ochre. A color always means the same thing on every screen.
+- The label of every `.borderedProminent` or `.glassProminent` button takes `.pasaProminentLabel()`: white is 6.3:1 on light forest but only 2.2:1 on dark-mode forest. Don't put it on toolbar Save or Import buttons; they aren't filled, so the label would disappear.
 - Don't use stock `.green`, `.orange`, `.red` or `.blue`. Use `.secondary` and `.tertiary` for supporting text.
 - The app root sets `.tint(.accentColor)`, so system switches, pickers and buttons use forest instead of the system green or blue. Sheets presented from `ContentView` set it too.
 - Dark mode uses warm charcoal, not pure black.

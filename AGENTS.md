@@ -200,9 +200,10 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 
 - Build on iOS defaults: system `List`/`Form`, default Dynamic Type styles, system controls, Liquid Glass. Custom UI is limited to the palette, `PasaMark`, `SteamTallyWeekView` and its small sibling `SteamTallyGlyph`.
-- Colors live in `Assets.xcassets` as color sets with light/dark values; Xcode generates `Color.pasaDaily`, `.pasaWeekly`, `.pasaAbove`, `.pasaBelow`, `.pasaBackground`, `.pasaCard`, `.pasaBowl`, `.pasaBowlRim`, `.pasaBowlLabel`, `.pasaStrike`. `AccentColor` is forest green.
+- Colors live in `Assets.xcassets` as color sets with light/dark values; Xcode generates `Color.pasaDaily`, `.pasaWeekly`, `.pasaAbove`, `.pasaBelow`, `.pasaBackground`, `.pasaCard`, `.pasaBowl`, `.pasaBowlRim`, `.pasaBowlLabel`, `.pasaStrike`, `.pasaOnAccent`. `AccentColor` is forest green.
 - Status colors: on track `.pasaDaily`, above target `.pasaAbove`, below target `.pasaBelow`. Don't use stock `.green`/`.orange`/`.red`/`.blue`.
 - `ContentView` applies `.tint(.accentColor)` at the root and on its sheets, so system switches and pickers use forest.
+- `PasaProminentLabel.swift`: `.pasaProminentLabel()` goes on the label of every `.borderedProminent` / `.glassProminent` button so it stays readable in dark mode. Not on toolbar buttons.
 - `PasaListStyle.swift`: `.pasaListBackground()` on lists/forms, `.pasaRowBackground()` on rows.
 - `PasaMark`: the app icon's mark in code (three strokes, the strike, bowl and rim), for setup and the restore screen. Its geometry is the icon artwork's; see `BRAND.md`.
 - `SteamTallyGlyph`: the bowl and three steam strokes drawn with `Canvas`, for empty states. Square, sized by the caller (use `@ScaledMetric`).
