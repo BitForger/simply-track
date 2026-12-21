@@ -13,12 +13,9 @@ struct TargetStepView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Goal", selection: $model.goal) {
-                    ForEach(NutritionGoal.allCases) { goal in
-                        Text(goal.title).tag(goal)
-                    }
+                ForEach(NutritionGoal.allCases) { goal in
+                    goalRow(goal)
                 }
-                .pickerStyle(.inline)
 
                 if model.goal == .loseWeight {
                     Picker("Pace", selection: $model.pace) {
@@ -29,8 +26,11 @@ struct TargetStepView: View {
                     .pickerStyle(.menu)
                 }
             } header: {
-                if showsStepNumber {
-                    Text("Step 3 of 4").font(.caption)
+                VStack(alignment: .leading, spacing: 12) {
+                    if showsStepNumber {
+                        Text("Step 3 of 4").font(.caption)
+                    }
+                    Text("Goal")
                 }
             }
             .pasaRowBackground()
@@ -86,6 +86,41 @@ struct TargetStepView: View {
                 }
                 .disabled(model.dailyTarget == nil)
             }
+        }
+    }
+
+    /// A radio row, so each goal reads as something to tap.
+    private func goalRow(_ goal: NutritionGoal) -> some View {
+        let isSelected = model.goal == goal
+        return Button {
+            model.goal = goal
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(isSelected ? Color.pasaDaily : Color.secondary)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(goal.title)
+                        .fontWeight(isSelected ? .semibold : .regular)
+                        .foregroundStyle(.primary)
+                    Text(detail(for: goal))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func detail(for goal: NutritionGoal) -> String {
+        switch goal {
+        case .maintain: return "Eat about what you use each day."
+        case .loseWeight: return "Eat a bit less, at a pace you choose."
         }
     }
 
