@@ -48,7 +48,7 @@ The app icon uses terracotta `#E85D3D` and ochre `#B7832A`. Those are fills, not
 
 ## Brand mark
 
-`PasaMark` (`simply-track/DesignSystem/PasaMark.swift`) is the app icon's artwork drawn in code: three round-capped strokes with the middle one tallest, a terracotta tally strike across them, a half-circle bowl and a darker pill rim. Its numbers come from `IconAssets/TallyBowl`. Forest strokes and bowl on light, cream on dark.
+`PasaMark` (`simply-track/DesignSystem/PasaMark.swift`) is the app icon's artwork drawn in code: three round-capped strokes with the middle one tallest, a terracotta tally strike across them, a half-circle bowl and a darker pill rim. Its numbers match the icon that ships, `simply-track/AppIcon.icon`. Forest strokes and bowl on light, cream on dark.
 
 - Use it where Pasa introduces itself: first-launch setup and the iCloud restore screen.
 - Don't redraw, recolor or rearrange it. If the icon artwork changes, change `PasaMark` with it.
@@ -65,7 +65,7 @@ The app icon uses terracotta `#E85D3D` and ochre `#B7832A`. Those are fills, not
 ## Icons
 
 - Use SF Symbols in `Label`s, tinted with a palette color that matches the row's meaning: Health is terracotta, iCloud and sync are sea-teal, reminders and estimates are ochre, food is forest.
-- App icon source files are in `IconAssets/TallyBowl` (see `IconAssets/README.md`).
+- The shipped app icon is `simply-track/AppIcon.icon`. The SVGs in `IconAssets/TallyBowl` are earlier sources with different stroke and bowl positions (see `IconAssets/README.md`).
 
 ## Voice
 
