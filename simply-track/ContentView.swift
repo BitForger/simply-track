@@ -132,6 +132,10 @@ struct ContentView: View {
 
             syncCoordinator.refreshAuthorizationStatus()
             Task {
+                // Notifications may have been allowed in iOS Settings while Pasa was in the background.
+                if profile?.enableReminders == true {
+                    await updateReminderSchedule(enabled: true)
+                }
                 await refreshHealthDataForCurrentPreferences()
             }
         }
@@ -177,8 +181,9 @@ struct ContentView: View {
             CatalogSeeder.seedIfNeeded(in: modelContext)
         }
         CatalogSeeder.removeDuplicateSuggestions(in: modelContext)
-        if profile?.enableReminders == true {
-            await updateReminderSchedule(enabled: true)
+        // Schedules a reminder that came from iCloud, and clears one that another device turned off.
+        if let profile {
+            await updateReminderSchedule(enabled: profile.enableReminders)
         }
         await refreshHealthDataForCurrentPreferences()
     }
@@ -414,17 +419,10 @@ struct ContentView: View {
         activeCaloriesFallbackMessage = ""
     }
 
+    /// Only a button or a toggle may raise the permission prompt, and only the user turns the preference
+    /// off. A device that can't notify leaves it on for the ones that can; Settings says why.
     private func updateReminderSchedule(enabled: Bool) async {
-        // Only a button or a toggle may raise the permission prompt; this path never does.
-        let status = await reminderManager.updateReminderSchedule(enabled: enabled, promptIfNeeded: false)
-        switch status {
-        case .scheduled, .disabled, .notDetermined:
-            break
-        case .denied:
-            profile?.enableReminders = false
-        case .error:
-            profile?.enableReminders = false
-        }
+        _ = await reminderManager.updateReminderSchedule(enabled: enabled, promptIfNeeded: false)
     }
 }
 

@@ -8,6 +8,35 @@
 import Foundation
 import UserNotifications
 
+/// The part of `UNUserNotificationCenter` the reminder uses, so tests can stand in for it.
+nonisolated protocol ReminderNotificationCenter: Sendable {
+    func authorizationStatus() async -> UNAuthorizationStatus
+    /// Shows the iOS prompt the first time it's called.
+    func requestAuthorization() async throws -> Bool
+    func add(_ request: UNNotificationRequest) async throws
+    func removePending(identifier: String)
+}
+
+nonisolated struct SystemNotificationCenter: ReminderNotificationCenter {
+    func authorizationStatus() async -> UNAuthorizationStatus {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+
+    func requestAuthorization() async throws -> Bool {
+        try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+    }
+
+    func add(_ request: UNNotificationRequest) async throws {
+        try await UNUserNotificationCenter.current().add(request)
+    }
+
+    func removePending(identifier: String) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
+    }
+}
+
+/// Schedules the evening reminder. It never changes the preference: `UserProfile.enableReminders` is
+/// shared between devices, while permission to notify belongs to each one.
 actor ReminderManager {
     enum ReminderUpdateStatus {
         case scheduled
@@ -16,6 +45,14 @@ actor ReminderManager {
         /// iOS hasn't been asked yet, and this call wasn't allowed to ask.
         case notDetermined
         case error(Error)
+    }
+
+    /// Whether this device can deliver the reminder.
+    enum Permission {
+        case allowed
+        /// iOS hasn't been asked on this device.
+        case notAsked
+        case off
     }
 
     static let reminderHour = 20
@@ -30,6 +67,20 @@ actor ReminderManager {
     }
 
     private let reminderIdentifier = "daily-calorie-log-reminder"
+    private let center: any ReminderNotificationCenter
+
+    init(center: any ReminderNotificationCenter = SystemNotificationCenter()) {
+        self.center = center
+    }
+
+    /// Never shows a prompt.
+    func permission() async -> Permission {
+        switch await center.authorizationStatus() {
+        case .notDetermined: .notAsked
+        case .denied: .off
+        default: .allowed
+        }
+    }
 
     /// Pass `promptIfNeeded: false` anywhere the user didn't just ask for a reminder.
     func updateReminderSchedule(enabled: Bool, promptIfNeeded: Bool = true) async -> ReminderUpdateStatus {
@@ -38,19 +89,19 @@ actor ReminderManager {
             return .disabled
         }
 
-        let center = UNUserNotificationCenter.current()
-        if !promptIfNeeded, await center.notificationSettings().authorizationStatus == .notDetermined {
-            return .notDetermined
+        switch await permission() {
+        case .allowed:
+            break
+        case .off:
+            return .denied
+        case .notAsked:
+            guard promptIfNeeded else { return .notDetermined }
+            do {
+                guard try await center.requestAuthorization() else { return .denied }
+            } catch {
+                return .error(error)
+            }
         }
-
-        let granted: Bool
-        do {
-            granted = try await center.requestAuthorization(options: [.alert, .sound, .badge])
-        } catch {
-            return .error(error)
-        }
-
-        guard granted else { return .denied }
 
         let content = UNMutableNotificationContent()
         content.title = "Log today's meals"
@@ -64,7 +115,7 @@ actor ReminderManager {
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
         let request = UNNotificationRequest(identifier: reminderIdentifier, content: content, trigger: trigger)
 
-        center.removePendingNotificationRequests(withIdentifiers: [reminderIdentifier])
+        center.removePending(identifier: reminderIdentifier)
         do {
             try await center.add(request)
             return .scheduled
@@ -74,6 +125,6 @@ actor ReminderManager {
     }
 
     private func disableReminder() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [reminderIdentifier])
+        center.removePending(identifier: reminderIdentifier)
     }
 }

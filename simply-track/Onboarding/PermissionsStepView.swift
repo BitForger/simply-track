@@ -29,6 +29,12 @@ struct PermissionsStepView: View {
         .pasaListBackground()
         .navigationTitle("Optional")
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            // A reminder that is on elsewhere still needs permission here, so offer the button.
+            if model.reminder == .on, await reminderManager.permission() != .allowed {
+                model.reminder = .undecided
+            }
+        }
         .safeAreaInset(edge: .bottom) {
             OnboardingButtonBar {
                 OnboardingPrimaryButton(title: model.mode == .firstRun ? "Start Using Pasa" : "Done", action: onFinish)

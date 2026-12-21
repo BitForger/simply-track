@@ -182,7 +182,8 @@ Important behavior:
 
 ### ReminderManager (`Services/ReminderManager.swift`)
 
-- Schedules/disables local reminders.
+- Schedules/disables local reminders, through a `ReminderNotificationCenter` that tests replace. `permission()` never prompts.
+- `enableReminders` is shared between devices; permission belongs to each. Launch, returning to the app and a profile arriving from iCloud schedule it when already allowed, never prompt, and never turn the preference off. Privacy & Sync says when this device can't deliver it (Allow Notifications, or Open Notification Settings).
 - Returns explicit status values consumed by `SettingsView` and `ContentView`. Reminder failures are shown in Settings only, not on Home.
 
 ## First-launch setup
@@ -314,13 +315,14 @@ Other files:
 - `WeekConsistencyTests.swift`: the worked examples (Sunday, normal midweek, forgotten day, heavy start, Saturday party, burn bonus, weekly target ≠ 7 × daily), band and boundary cases, zero/negative target guards, and the bowl's VoiceOver text ("Tuesday not logged").
 - `SettingsSummaryTests.swift`: root values, target clamping, debounced/immediate/flush saves.
 - `TodayStrokeAnimationTests.swift`: none / grow / cross-fade planning.
+- `ReminderManagerTests.swift`: scheduling without prompting, and turning off.
 - `HealthSourceTests.swift`: sample-to-payload source mapping, merge keeping `manual`, launch repair, import candidate filtering.
 - `OnboardingGateTests.swift`: who sees setup, including every kind of earlier use.
 - `ProfileStoreTests.swift`: scoring, redundant-only deletion, a finished profile arriving beside a default one.
 - `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
 - `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun and Cancel write.
 
-Most recent run in this workspace context: 138 passed, 0 failed.
+Most recent run in this workspace context: 144 passed, 0 failed.
 
 ## Operational Notes
 

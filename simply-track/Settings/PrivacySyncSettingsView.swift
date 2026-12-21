@@ -8,6 +8,7 @@ import UIKit
 struct PrivacySyncSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(SettingsSaveController.self) private var saveController
 
     let profile: UserProfile
@@ -18,6 +19,7 @@ struct PrivacySyncSettingsView: View {
     @AppStorage("useCloudKitPersistence") private var useCloudKitPersistence = false
     @State private var isUpdatingReminderPreference = false
     @State private var reminderPermissionMessage: String?
+    @State private var reminderPermission: ReminderManager.Permission?
     private let reminderManager = ReminderManager()
     private let healthKitService = HealthKitService()
 
@@ -94,8 +96,18 @@ struct PrivacySyncSettingsView: View {
                             .foregroundStyle(Color.pasaBelow)
                     }
                 }
-                if let reminderPermissionMessage {
-                    Text(reminderPermissionMessage)
+                if profile.enableReminders, reminderPermission == .notAsked {
+                    // On, but from another device: iOS hasn't been asked on this one.
+                    Text("Allow notifications to get this reminder on this device.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    Button("Allow Notifications") {
+                        Task { await allowNotifications() }
+                    }
+                    .font(.caption)
+                } else if let message = reminderMessage {
+                    Text(message)
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
@@ -115,6 +127,11 @@ struct PrivacySyncSettingsView: View {
         .pasaListBackground()
         .navigationTitle("Privacy & Sync")
         .onDisappear { saveController.flush(modelContext) }
+        .task { await refreshReminderPermission() }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await refreshReminderPermission() }
+        }
         .onChange(of: profile.useHealthSync) { _, _ in saveController.scheduleSave(modelContext) }
         .onChange(of: profile.enableReminders) { _, _ in saveController.scheduleSave(modelContext) }
         .alert("Couldn't Save Settings", isPresented: $saveController.showingSaveError) {
@@ -122,6 +139,25 @@ struct PrivacySyncSettingsView: View {
         } message: {
             Text(saveController.saveErrorMessage ?? "An unexpected error occurred while saving your settings.")
         }
+    }
+
+    private var reminderMessage: String? {
+        if profile.enableReminders, reminderPermission == .off {
+            return "Notifications are off. Turn them on in Settings to get your reminder."
+        }
+        return reminderPermissionMessage
+    }
+
+    private func refreshReminderPermission() async {
+        reminderPermission = await reminderManager.permission()
+    }
+
+    /// For a reminder that is already on. Saying no leaves it on for the other devices.
+    private func allowNotifications() async {
+        if case .error(let error) = await reminderManager.updateReminderSchedule(enabled: true) {
+            reminderPermissionMessage = "Reminder setup failed: \(error.localizedDescription)"
+        }
+        await refreshReminderPermission()
     }
 
     @MainActor
@@ -155,6 +191,7 @@ struct PrivacySyncSettingsView: View {
         }
 
         saveController.commitNow(modelContext)
+        await refreshReminderPermission()
     }
 
     private func openNotificationSettings() {
