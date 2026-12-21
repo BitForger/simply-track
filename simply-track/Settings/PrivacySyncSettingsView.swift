@@ -19,6 +19,7 @@ struct PrivacySyncSettingsView: View {
     @State private var isUpdatingReminderPreference = false
     @State private var reminderPermissionMessage: String?
     private let reminderManager = ReminderManager()
+    private let healthKitService = HealthKitService()
 
     var body: some View {
         @Bindable var saveController = saveController
@@ -40,35 +41,42 @@ struct PrivacySyncSettingsView: View {
             }
             .pasaRowBackground()
 
-            Section {
-                Toggle(isOn: Binding(
-                    get: { profile.useHealthSync },
-                    set: { profile.useHealthSync = $0 }
-                )) {
-                    Label {
-                        Text("Enable Health sync")
-                    } icon: {
-                        Image(systemName: "heart.fill")
-                            .foregroundStyle(Color.pasaAbove)
+            if HealthKitService.isHealthDataAvailable {
+                Section {
+                    Toggle(isOn: Binding(
+                        get: { profile.useHealthSync },
+                        set: { profile.useHealthSync = $0 }
+                    )) {
+                        Label {
+                            Text("Enable Health sync")
+                        } icon: {
+                            Image(systemName: "heart.fill")
+                                .foregroundStyle(Color.pasaAbove)
+                        }
                     }
-                }
-                if !profile.useHealthSync {
-                    Text("Turn on Health sync to request and use Health access.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else if hasHealthKitAccess {
-                    Text("Health access is on.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Button("Allow Health Access") {
-                        Task { await onRequestHealthKit() }
+                    if healthKitService.isSharingDenied() {
+                        // iOS won't show the Health sheet again, so a button here would do nothing.
+                        Text(HealthKitSyncCoordinator.deniedMessage)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else if !profile.useHealthSync {
+                        Text("Turn on Health sync to request and use Health access.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else if hasHealthKitAccess {
+                        Text("Health access is on.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Button("Allow Health Access") {
+                            Task { await onRequestHealthKit() }
+                        }
                     }
+                } header: {
+                    Text("Apple Health")
                 }
-            } header: {
-                Text("Apple Health")
+                .pasaRowBackground()
             }
-            .pasaRowBackground()
 
             Section("Reminders") {
                 Toggle(isOn: Binding(
@@ -153,7 +161,7 @@ struct PrivacySyncSettingsView: View {
         case .scheduled:
             profile.enableReminders = true
             reminderPermissionMessage = nil
-        case .disabled:
+        case .disabled, .notDetermined:
             profile.enableReminders = false
             reminderPermissionMessage = nil
         case .denied:

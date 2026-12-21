@@ -36,13 +36,13 @@ struct ContentView: View {
         weeklyActiveCaloriesByDay.reduce(0, +)
     }
 
-    private var profile: UserProfile {
-        if let existing = profiles.first {
-            return existing
-        }
-
-        return UserProfile()
+    /// Nil only before the launch task has run, or while a restore is still on its way from iCloud.
+    private var profile: UserProfile? {
+        ProfileStore.best(in: profiles.isEmpty ? storedProfiles() : profiles)
     }
+
+    private var useHealthSync: Bool { profile?.useHealthSync ?? false }
+    private var includeActiveCaloriesInMax: Bool { profile?.includeActiveCaloriesInMax ?? false }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -50,16 +50,17 @@ struct ContentView: View {
             NavigationViewWrapper {
                 HomeDashboardView(
                     entries: entries,
-                    includeActiveCaloriesInMax: profile.includeActiveCaloriesInMax,
+                    includeActiveCaloriesInMax: includeActiveCaloriesInMax,
                     dailyActiveCaloriesBurned: dailyActiveCaloriesBurned,
                     weeklyActiveCaloriesBurned: weeklyActiveCaloriesBurned,
                     weeklyActiveCaloriesByDay: weeklyActiveCaloriesByDay,
                     activeCaloriesFallbackMessage: activeCaloriesFallbackMessage,
-                    syncPhase: syncCoordinator.phase(useHealthSync: profile.useHealthSync),
+                    syncPhase: syncCoordinator.phase(useHealthSync: useHealthSync),
                     lastSyncedAt: syncCoordinator.lastSuccessfulSyncAt,
                     lastSyncError: syncCoordinator.lastErrorDescription,
-                    hasCompletedQuickStart: profile.hasCompletedQuickStart,
+                    hasCompletedQuickStart: profile?.hasCompletedQuickStart ?? true,
                     onOpenQuickStart: { showingQuickStartSheet = true },
+                    onAddEntry: { showingAddEntrySheet = true },
                     onSyncNow: syncNow,
                     onAllowHealthAccess: { _ = await authorizeAndSyncHealthKit() }
                 )
@@ -71,7 +72,7 @@ struct ContentView: View {
             NavigationViewWrapper {
                 LogEntriesView(
                     entries: entries,
-                    useHealthSync: profile.useHealthSync,
+                    useHealthSync: useHealthSync,
                     onAddEntry: { showingAddEntrySheet = true },
                     onDeleteEntries: deleteEntries,
                     onEditEntry: updateEntry,
@@ -107,7 +108,7 @@ struct ContentView: View {
             AddFoodEntrySheet(
                 foodCatalog: foodCatalog,
                 recentFoods: FoodSuggestionService.recents(from: entries, now: .now),
-                initialSaveToCatalog: profile.autoSaveToCatalog,
+                initialSaveToCatalog: profile?.autoSaveToCatalog ?? true,
                 onSave: { addEntry($0) },
                 onQuickLog: { addEntry($0) },
                 onUndoQuickLog: { deleteEntries(ids: [$0]) }
@@ -119,11 +120,11 @@ struct ContentView: View {
                 .tint(.accentColor)
         }
         .task {
-            migrateLegacyPreferencesIntoProfileIfNeeded()
-            FoodEntrySourceRepair.repair(storedEntries())
-            bootstrapIfNeeded()
-            await refreshHealthDataForCurrentPreferences()
+            await runLaunchTasks()
         }
+        // iCloud can bring in a second profile, or a second copy of the Suggested foods, at any time.
+        .onChange(of: profiles.count) { _, _ in ProfileStore.deduplicate(in: modelContext) }
+        .onChange(of: foodCatalog.count) { _, _ in CatalogSeeder.removeDuplicateSuggestions(in: modelContext) }
         .onChange(of: scenePhase) { _, newPhase in
             guard newPhase == .active else { return }
 
@@ -132,12 +133,13 @@ struct ContentView: View {
                 await refreshHealthDataForCurrentPreferences()
             }
         }
-        .onChange(of: profile.enableReminders) { _, enabled in
+        .onChange(of: profile?.enableReminders) { _, enabled in
+            guard let enabled else { return }
             Task {
                 await updateReminderSchedule(enabled: enabled)
             }
         }
-        .onChange(of: profile.useHealthSync) { _, enabled in
+        .onChange(of: useHealthSync) { _, enabled in
             Task {
                 if enabled {
                     await refreshHealthDataForCurrentPreferences()
@@ -146,50 +148,64 @@ struct ContentView: View {
                 }
             }
         }
-        .onChange(of: profile.includeActiveCaloriesInMax) { _, enabled in
-            guard enabled else {
+        .onChange(of: profile?.includeActiveCaloriesInMax) { previous, enabled in
+            guard enabled == true else {
                 clearActiveCaloriesState()
                 return
             }
 
             Task {
-                guard profile.useHealthSync else { return }
-                await refreshActiveCaloriesBurned(requestAuthorizationIfNeeded: true)
+                guard useHealthSync else { return }
+                // A profile that just loaded isn't the user asking, so it must not raise the Health sheet.
+                await refreshActiveCaloriesBurned(requestAuthorizationIfNeeded: previous != nil)
             }
         }
     }
 
-    private func migrateLegacyPreferencesIntoProfileIfNeeded() {
+    /// In order: the profile, legacy preferences, entry repair, Suggested foods, reminder, Health.
+    private func runLaunchTasks() async {
+        let profile = ProfileStore.current(
+            in: modelContext,
+            newProfileUsesHealth: syncCoordinator.hasHealthKitAccess
+        )
         LegacyProfilePreferencesMigrationService.migrateIfNeeded(profile: profile)
+        FoodEntrySourceRepair.repair(storedEntries())
+        CatalogSeeder.seedIfNeeded(in: modelContext)
+        CatalogSeeder.removeDuplicateSuggestions(in: modelContext)
+        if profile.enableReminders {
+            await updateReminderSchedule(enabled: true)
+        }
+        await refreshHealthDataForCurrentPreferences()
     }
 
     private var quickStartSheet: some View {
         QuickStartOnboardingView(
             useHealthSync: Binding(
-                get: { profile.useHealthSync },
-                set: { profile.useHealthSync = $0 }
+                get: { useHealthSync },
+                set: { profile?.useHealthSync = $0 }
             ),
             enableReminders: Binding(
-                get: { profile.enableReminders },
-                set: { profile.enableReminders = $0 }
+                get: { profile?.enableReminders ?? false },
+                set: { profile?.enableReminders = $0 }
             ),
             onRequestHealthKit: {
                 await authorizeAndSyncHealthKit()
             },
             onComplete: {
-                profile.hasCompletedQuickStart = true
+                profile?.hasCompletedQuickStart = true
                 showingQuickStartSheet = false
             }
         )
     }
 
     private func authorizeAndSyncHealthKit() async -> Bool {
-        guard profile.useHealthSync else { return false }
+        guard useHealthSync else { return false }
 
-        _ = await syncCoordinator.requestAuthorization(includeActiveCalories: profile.includeActiveCaloriesInMax)
+        // Active energy is asked for in the same sheet, so turning the bonus on later needs no second one.
+        _ = await syncCoordinator.requestAuthorization(includeActiveCalories: true)
         syncCoordinator.refreshAuthorizationStatus()
         guard syncCoordinator.hasHealthKitAccess else {
-            profile.useHealthSync = false
+            profile?.useHealthSync = false
             return false
         }
 
@@ -291,27 +307,8 @@ struct ContentView: View {
         }
     }
 
-    private func bootstrapIfNeeded() {
-        if foodCatalog.isEmpty {
-            FoodCatalogSeed.defaults.forEach {
-                modelContext.insert(
-                    FoodCatalogItem(
-                        name: $0.name,
-                        defaultAmountDescription: $0.amount,
-                        caloriesPerDefaultAmount: $0.calories,
-                        isUserAdded: false
-                    )
-                )
-            }
-        }
-
-        Task {
-            await updateReminderSchedule(enabled: profile.enableReminders)
-        }
-    }
-
     private func refreshFromHealthKit() async {
-        guard profile.useHealthSync else {
+        guard useHealthSync else {
             clearActiveCaloriesState()
             return
         }
@@ -334,7 +331,7 @@ struct ContentView: View {
     }
 
     private func refreshActiveCaloriesBurned(requestAuthorizationIfNeeded: Bool = true) async {
-        guard profile.useHealthSync else {
+        guard useHealthSync else {
             clearActiveCaloriesState()
             return
         }
@@ -363,13 +360,17 @@ struct ContentView: View {
         (try? modelContext.fetch(FetchDescriptor<FoodEntry>())) ?? []
     }
 
+    private func storedProfiles() -> [UserProfile] {
+        (try? modelContext.fetch(FetchDescriptor<UserProfile>())) ?? []
+    }
+
     private func syncAllEntriesWithHealthKit() async {
-        guard profile.useHealthSync else { return }
+        guard useHealthSync else { return }
         await syncEntriesWithHealthKit(storedEntries().map(CalorieEntryPayload.init))
     }
 
     private func syncEntriesWithHealthKit(_ snapshots: [CalorieEntryPayload]) async {
-        guard profile.useHealthSync else { return }
+        guard useHealthSync else { return }
         let mergedPayloads = await syncCoordinator.sync(localEntries: healthWrites.withoutDeleted(snapshots))
 
         FoodEntryMergeService.upsert(healthWrites.withoutDeleted(mergedPayloads), into: storedEntries()) { newEntry in
@@ -385,7 +386,7 @@ struct ContentView: View {
 
     private func refreshHealthDataForCurrentPreferences() async {
         syncCoordinator.refreshAuthorizationStatus()
-        guard profile.useHealthSync else {
+        guard useHealthSync else {
             clearActiveCaloriesState()
             return
         }
@@ -399,14 +400,15 @@ struct ContentView: View {
     }
 
     private func updateReminderSchedule(enabled: Bool) async {
-        let status = await reminderManager.updateReminderSchedule(enabled: enabled)
+        // Only a button or a toggle may raise the permission prompt; this path never does.
+        let status = await reminderManager.updateReminderSchedule(enabled: enabled, promptIfNeeded: false)
         switch status {
-        case .scheduled, .disabled:
+        case .scheduled, .disabled, .notDetermined:
             break
         case .denied:
-            profile.enableReminders = false
+            profile?.enableReminders = false
         case .error:
-            profile.enableReminders = false
+            profile?.enableReminders = false
         }
     }
 }

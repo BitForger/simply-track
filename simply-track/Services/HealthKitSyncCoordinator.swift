@@ -101,6 +101,10 @@ final class HealthKitSyncCoordinator: ObservableObject {
 
     // MARK: - Authorization
 
+    static let deniedMessage = "Health access is off. Turn it on in Settings › Health › Data Access & Devices › Pasa."
+
+    var isHealthSharingDenied: Bool { healthKitService.isSharingDenied() }
+
     func refreshAuthorizationStatus() {
         let liveStatus = healthKitService.hasCurrentAuthorization()
         hasHealthKitAccess = liveStatus

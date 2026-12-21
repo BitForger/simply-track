@@ -61,17 +61,50 @@ import SQLite3
     }
 }
 
-@main
-struct simply_trackApp: App {
-    @State private var persistenceStatus: PersistenceStatus
-    private let sharedModelContainer: ModelContainer
-
-    private static let cloudKitPersistenceEnabledKey = "useCloudKitPersistence"
+/// The app's model container. It can be rebuilt with iCloud sync on while the app runs; views that
+/// read the store are keyed on `generation` so they remount against the new container.
+@MainActor
+@Observable
+final class AppPersistence {
+    let status = PersistenceStatus()
+    private(set) var container: ModelContainer
+    private(set) var generation = 0
 
     init() {
-        let status = PersistenceStatus()
-        _persistenceStatus = State(initialValue: status)
-        sharedModelContainer = Self.createModelContainer(persistenceStatus: status)
+        container = simply_trackApp.createModelContainer(persistenceStatus: status)
+    }
+
+    /// Reopens the same store with iCloud sync. If that fails, the current container stays as it is.
+    /// This never runs the launch recovery, which removes SQLite sidecar files and so must not run
+    /// while a container has the store open.
+    @discardableResult
+    func enableCloudSync() -> Bool {
+        if status.mode != .cloudKitBacked {
+            do {
+                try container.mainContext.save()
+                container = try simply_trackApp.makeCloudKitContainer()
+            } catch {
+                print("WARNING: Could not turn on iCloud sync: \(error)")
+                return false
+            }
+            status.mode = .cloudKitBacked
+            status.error = nil
+            status.isCloudKitQuotaError = false
+            generation += 1
+        }
+        UserDefaults.standard.set(true, forKey: simply_trackApp.cloudKitPersistenceEnabledKey)
+        return true
+    }
+}
+
+@main
+struct simply_trackApp: App {
+    @State private var persistence: AppPersistence
+
+    fileprivate static let cloudKitPersistenceEnabledKey = "useCloudKitPersistence"
+
+    init() {
+        _persistence = State(initialValue: AppPersistence())
     }
 
     private static let appSupportURL = URL.applicationSupportDirectory
@@ -235,19 +268,23 @@ struct simply_trackApp: App {
         UserDefaults.standard.bool(forKey: cloudKitPersistenceEnabledKey)
     }
 
+    fileprivate static func makeCloudKitContainer() throws -> ModelContainer {
+        let schema = Schema(SimplyTrackSchemaV7.models)
+        let configuration = ModelConfiguration(
+            schema: schema,
+            isStoredInMemoryOnly: false,
+            cloudKitDatabase: .automatic
+        )
+        return try ModelContainer(for: schema, configurations: [configuration])
+    }
+
     /// Creates and returns a ModelContainer, updating persistenceStatus for the active storage mode.
-    private static func createModelContainer(persistenceStatus: PersistenceStatus) -> ModelContainer {
+    fileprivate static func createModelContainer(persistenceStatus: PersistenceStatus) -> ModelContainer {
         print("DEBUG: Initializing SimplyTrack app with SwiftData")
         Self.ensureAppSupportDirectoryExists()
 
         let schema = Schema(SimplyTrackSchemaV7.models)
         let useCloudKit = isCloudKitPersistenceEnabled
-
-        let cloudBackedPersistentConfiguration = ModelConfiguration(
-            schema: schema,
-            isStoredInMemoryOnly: false,
-            cloudKitDatabase: .automatic
-        )
 
         let localPersistentConfiguration = ModelConfiguration(
             schema: schema,
@@ -258,10 +295,7 @@ struct simply_trackApp: App {
         if useCloudKit {
             do {
                 print("INFO: Attempting to initialize CloudKit-backed SwiftData store")
-                let container = try ModelContainer(
-                    for: schema,
-                    configurations: [cloudBackedPersistentConfiguration]
-                )
+                let container = try makeCloudKitContainer()
                 persistenceStatus.mode = .cloudKitBacked
                 persistenceStatus.error = nil
                 persistenceStatus.isCloudKitQuotaError = false
@@ -327,8 +361,10 @@ struct simply_trackApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .environment(persistenceStatus)
+                .id(persistence.generation)
+                .environment(persistence.status)
+                .environment(persistence)
+                .modelContainer(persistence.container)
         }
-        .modelContainer(sharedModelContainer)
     }
 }

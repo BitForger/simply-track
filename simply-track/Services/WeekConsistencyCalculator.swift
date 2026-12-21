@@ -54,19 +54,24 @@ enum WeekConsistencyCalculator {
     ///   - dailyTarget: the base daily target, without burn bonus.
     ///   - weeklyTarget: the base weekly target. It isn't forced to 7 × the daily target.
     ///   - dayBonuses: the burn bonus earned on each day, Sunday first. Missing entries count as 0.
+    ///   - firstTrackedIndex: the day this device started using Pasa, if it was this week. Earlier days
+    ///     with nothing logged aren't counted as missed.
     static func summarize(
         dayTotals: [Double],
         loggedDays: Set<Int>,
         todayIndex: Int,
         dailyTarget: Double,
         weeklyTarget: Double,
-        dayBonuses: [Double]
+        dayBonuses: [Double],
+        firstTrackedIndex: Int = 0
     ) -> WeekConsistency {
         let today = min(max(todayIndex, 0), 6)
         let daysAfterToday = 6 - today
 
         func total(_ index: Int) -> Double { dayTotals.indices.contains(index) ? dayTotals[index] : 0 }
         func bonus(_ index: Int) -> Double { dayBonuses.indices.contains(index) ? max(0, dayBonuses[index]) : 0 }
+
+        func isBeforeFirstUse(_ index: Int) -> Bool { index < firstTrackedIndex && !loggedDays.contains(index) }
 
         let todayLimit = dailyTarget + bonus(today)
         let pastTotal = (0..<today).reduce(0) { $0 + total($1) }
@@ -81,7 +86,7 @@ enum WeekConsistencyCalculator {
                 dayStatuses: (0..<7).map { _ in nil },
                 onTargetDays: 0,
                 loggedCompletedDays: logged,
-                notLoggedDays: (0..<today).filter { !loggedDays.contains($0) },
+                notLoggedDays: (0..<today).filter { !loggedDays.contains($0) && !isBeforeFirstUse($0) },
                 weekState: .fine,
                 projection: pastTotal + todayTotal,
                 fitPerDay: fitPerDay,
@@ -94,7 +99,7 @@ enum WeekConsistencyCalculator {
         var onTarget = 0
         var notLogged: [Int] = []
         for index in 0..<7 {
-            guard index < today else {
+            guard index < today, !isBeforeFirstUse(index) else {
                 statuses.append(nil)
                 continue
             }

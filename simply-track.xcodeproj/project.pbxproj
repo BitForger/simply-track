@@ -289,8 +289,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Pasa;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "To read and validate saved calorie counts";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "We write calorie entries to Health so your nutrition data stays in sync across apps.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pasa reads meals and active energy from Apple Health so today's number includes them.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Pasa saves the meals you log to Apple Health.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -348,8 +348,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Pasa;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "To read and validate saved calorie counts";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "We write calorie entries to Health so your nutrition data stays in sync across apps.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pasa reads meals and active energy from Apple Health so today's number includes them.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Pasa saves the meals you log to Apple Health.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;

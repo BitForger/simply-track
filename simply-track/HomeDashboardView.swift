@@ -2,7 +2,6 @@ import SwiftUI
 import SwiftData
 
 struct HomeDashboardView: View {
-    @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Query private var profiles: [UserProfile]
@@ -12,6 +11,7 @@ struct HomeDashboardView: View {
     @State private var displayedDay: Date?
     @State private var isOnScreen = false
     @State private var strokeAnimation: Animation?
+    @AppStorage(FirstUseDay.defaultsKey) private var firstUseDay: Double = 0
 
     let entries: [FoodEntry]
     let includeActiveCaloriesInMax: Bool
@@ -25,17 +25,21 @@ struct HomeDashboardView: View {
     let lastSyncError: String?
     let hasCompletedQuickStart: Bool
     let onOpenQuickStart: () -> Void
+    let onAddEntry: () -> Void
     let onSyncNow: () async -> Void
     let onAllowHealthAccess: () async -> Void
 
+    /// The stand-in is never saved; it only covers the moment before a profile exists.
     private var profile: UserProfile {
-        if let existing = profiles.first {
-            return existing
-        }
+        ProfileStore.best(in: profiles) ?? UserProfile(
+            dailyCalorieTarget: ProfileStore.startingDailyTarget,
+            weeklyCalorieTarget: ProfileStore.startingWeeklyTarget,
+            useHealthSync: false
+        )
+    }
 
-        let fallbackProfile = UserProfile()
-        modelContext.insert(fallbackProfile)
-        return fallbackProfile
+    private var firstTrackedIndex: Int {
+        FirstUseDay.trackedIndex(firstUseDay: firstUseDay)
     }
 
     private var todayCalories: Double {
@@ -94,7 +98,8 @@ struct HomeDashboardView: View {
             todayIndex: week.todayIndex,
             dailyTarget: baseDailyTarget,
             weeklyTarget: baseWeeklyTarget,
-            dayBonuses: dayBonuses
+            dayBonuses: dayBonuses,
+            firstTrackedIndex: firstTrackedIndex
         )
     }
 
@@ -149,33 +154,35 @@ struct HomeDashboardView: View {
                 adjustedMaxFooter
             }
 
-            Section("Sync") {
-                NavigationLink {
-                    SyncDetailsView(
-                        phase: syncPhase,
-                        lastSyncedAt: lastSyncedAt,
-                        lastError: lastSyncError,
-                        entries: entries,
-                        includeActiveCaloriesInMax: includeActiveCaloriesInMax,
-                        dailyActiveCaloriesBurned: dailyActiveCaloriesBurned,
-                        weeklyActiveCaloriesBurned: weeklyActiveCaloriesBurned,
-                        activeCaloriesFallbackMessage: activeCaloriesFallbackMessage,
-                        onSyncNow: onSyncNow,
-                        onAllowHealthAccess: onAllowHealthAccess
-                    )
-                } label: {
-                    LabeledContent {
-                        Text(SyncStatusFormatter.homeValue(for: syncPhase, now: .now))
-                            .foregroundStyle(.secondary)
+            if HealthKitService.isHealthDataAvailable {
+                Section("Sync") {
+                    NavigationLink {
+                        SyncDetailsView(
+                            phase: syncPhase,
+                            lastSyncedAt: lastSyncedAt,
+                            lastError: lastSyncError,
+                            entries: entries,
+                            includeActiveCaloriesInMax: includeActiveCaloriesInMax,
+                            dailyActiveCaloriesBurned: dailyActiveCaloriesBurned,
+                            weeklyActiveCaloriesBurned: weeklyActiveCaloriesBurned,
+                            activeCaloriesFallbackMessage: activeCaloriesFallbackMessage,
+                            onSyncNow: onSyncNow,
+                            onAllowHealthAccess: onAllowHealthAccess
+                        )
                     } label: {
-                        Label {
-                            Text("Apple Health")
-                        } icon: {
-                            SyncPhaseIcon(phase: syncPhase)
+                        LabeledContent {
+                            Text(SyncStatusFormatter.homeValue(for: syncPhase, now: .now))
+                                .foregroundStyle(.secondary)
+                        } label: {
+                            Label {
+                                Text("Apple Health")
+                            } icon: {
+                                SyncPhaseIcon(phase: syncPhase)
+                            }
                         }
                     }
+                    .pasaRowBackground()
                 }
-                .pasaRowBackground()
             }
         }
         .pasaListBackground()
@@ -255,6 +262,10 @@ struct HomeDashboardView: View {
                 Text("Not logged: \(notLoggedNames(summary.notLoggedDays))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+            if entries.isEmpty {
+                Button("Log a Meal", action: onAddEntry)
+                    .buttonStyle(.bordered)
             }
         }
     }
@@ -350,7 +361,8 @@ struct HomeDashboardView: View {
             todayTotal: shown,
             dailyLimits: dayBonuses.map { baseDailyTarget + $0 },
             loggedDays: week.loggedDays,
-            todayIndex: week.todayIndex
+            todayIndex: week.todayIndex,
+            firstTrackedIndex: firstTrackedIndex
         )
         if reduceMotion {
             // A new id swaps the view, so the stroke fades to its new height instead of growing.
@@ -410,7 +422,7 @@ struct HomeDashboardView: View {
     @ViewBuilder
     private var metabolismRows: some View {
         LabeledContent {
-            Text("\(Int(profile.estimatedBMR()).formatted()) cal/day")
+            Text("\(Int(profile.estimatedBMR().rounded()).formatted()) cal/day")
         } label: {
             Label {
                 Text("Estimated BMR")
@@ -422,7 +434,7 @@ struct HomeDashboardView: View {
         .pasaRowBackground()
 
         LabeledContent {
-            Text("\(Int(profile.estimatedTDEE()).formatted()) cal/day")
+            Text("\(Int(profile.estimatedTDEE().rounded()).formatted()) cal/day")
         } label: {
             Label {
                 Text("Estimated TDEE")

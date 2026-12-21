@@ -12,6 +12,7 @@ struct TargetsSettingsView: View {
     @State private var weeklyTargetInput = ""
     @FocusState private var focusedTargetField: TargetField?
     @ScaledMetric(relativeTo: .body) private var targetFieldWidth: CGFloat = 100
+    @AppStorage(BodyUnits.defaultsKey) private var storedUnits = ""
 
     private enum TargetField {
         case daily, weekly
@@ -93,7 +94,7 @@ struct TargetsSettingsView: View {
                         )
                     ) {
                         ForEach(WeightLossPace.allCases) { pace in
-                            Text(pace.title).tag(pace)
+                            Text(pace.title(for: BodyUnits.resolve(storedUnits))).tag(pace)
                         }
                     }
                 }

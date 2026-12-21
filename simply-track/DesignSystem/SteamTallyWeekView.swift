@@ -20,13 +20,16 @@ struct SteamTallyWeekView: View, Animatable {
     /// Days with at least one entry. A finished day that isn't in here draws as a dot, like a future day.
     let loggedDays: Set<Int>
     let todayIndex: Int
+    /// Days before this one with nothing logged draw nothing: Pasa wasn't in use yet.
+    let firstTrackedIndex: Int
 
     init(
         dailyTotals: [Double?],
         todayTotal: Double? = nil,
         dailyLimits: [Double],
         loggedDays: Set<Int>,
-        todayIndex: Int
+        todayIndex: Int,
+        firstTrackedIndex: Int = 0
     ) {
         self.dailyTotals = dailyTotals
         let fallback = dailyTotals.indices.contains(todayIndex) ? (dailyTotals[todayIndex] ?? 0) : 0
@@ -34,6 +37,7 @@ struct SteamTallyWeekView: View, Animatable {
         self.dailyLimits = dailyLimits
         self.loggedDays = loggedDays
         self.todayIndex = todayIndex
+        self.firstTrackedIndex = firstTrackedIndex
     }
 
     private func limit(for index: Int) -> Double {
@@ -202,6 +206,8 @@ struct SteamTallyWeekView: View, Animatable {
         let style = StrokeStyle(lineWidth: Self.strokeWidth, lineCap: .round)
         let faint = Color.primary.opacity(0.12)
 
+        if index < firstTrackedIndex, !loggedDays.contains(index) { return }
+
         let total: Double
         if index == todayIndex {
             total = todayTotal
@@ -246,7 +252,8 @@ struct SteamTallyWeekView: View, Animatable {
             dailyTotals: dailyTotals,
             dailyLimits: dailyLimits,
             loggedDays: loggedDays,
-            todayIndex: todayIndex
+            todayIndex: todayIndex,
+            firstTrackedIndex: firstTrackedIndex
         )
     }
 
@@ -256,10 +263,12 @@ struct SteamTallyWeekView: View, Animatable {
         dailyLimits: [Double],
         loggedDays: Set<Int>,
         todayIndex: Int,
+        firstTrackedIndex: Int = 0,
         weekdayNames: [String] = Calendar.gregorianSundayStartWeekdayNames
     ) -> String {
         let descriptions: [String] = (0..<dayCount).compactMap { index in
             guard index < dailyTotals.count, let total = dailyTotals[index] else { return nil }
+            if index < firstTrackedIndex, !loggedDays.contains(index) { return nil }
             if index < todayIndex, !loggedDays.contains(index) {
                 return "\(weekdayNames[index]) not logged"
             }

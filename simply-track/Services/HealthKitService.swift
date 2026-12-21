@@ -63,6 +63,24 @@ final class HealthKitService {
 #endif
     }
 
+    static var isHealthDataAvailable: Bool {
+#if canImport(HealthKit)
+        return HKHealthStore.isHealthDataAvailable()
+#else
+        return false
+#endif
+    }
+
+    /// True once the user has turned down saving meals. iOS won't show the Health sheet again.
+    func isSharingDenied() -> Bool {
+#if canImport(HealthKit)
+        guard HKHealthStore.isHealthDataAvailable(), let dietaryType else { return false }
+        return store.authorizationStatus(for: dietaryType) == .sharingDenied
+#else
+        return false
+#endif
+    }
+
     func hasCurrentAuthorization() -> Bool {
 #if canImport(HealthKit)
         guard HKHealthStore.isHealthDataAvailable(),
