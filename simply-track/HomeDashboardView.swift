@@ -241,18 +241,10 @@ struct HomeDashboardView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            if showsStartingTarget {
-                Label("Starting target", systemImage: "info.circle")
-                    .font(.caption)
-                    .foregroundStyle(Color.pasaBelow)
-            }
             if remaining >= 0 {
-                // Until the first meal, a starting target says more than what's left of it.
-                if !showsStartingTarget || todayCalories > 0 {
-                    Text("\(Int(remaining).formatted()) left today")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Text("\(Int(remaining).formatted()) left today")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             } else {
                 Text("\(Int(-remaining).formatted()) over today")
                     .font(.caption)
@@ -270,6 +262,9 @@ struct HomeDashboardView: View {
                     .buttonStyle(.bordered)
             }
             if showsStartingTarget {
+                Text("\(Int(baseDailyTarget).formatted()) is a placeholder until you set your own.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Button("Personalize Target", action: onPersonalizeTarget)
                     .buttonStyle(.bordered)
             }

@@ -191,7 +191,7 @@ Important behavior:
 - `OnboardingGate.evaluate` runs in `PasaApp.init`, before any view can write. Setup shows only on an install with no trace of earlier use: no `onboarding.v1.done`, no finished profile, no profile, catalog item, entry or earlier-build UserDefaults key. A store that can't be read skips setup. `onboarding.v1.pending` brings back a setup that was cut short.
 - `RootView` stages: setup, restoring, app. `ContentView` isn't mounted during setup, so nothing is created or requested early.
 - Four steps (`Onboarding/`): Welcome, About You, Your Target, Optional (Apple Health, reminder, iCloud). Permissions are only requested from their buttons.
-- `OnboardingFlowModel` holds the answers and writes them only at the end. Skip writes 2,000 / 14,000 and Home shows "Starting target" with "Personalize Target" until they change. `OnboardingCompletion` never overwrites a profile that already holds entered data.
+- `OnboardingFlowModel` holds the answers and writes them only at the end. Skip writes 2,000 / 14,000 and Home says the target is a placeholder, above "Personalize Target", until they change. `OnboardingCompletion` never overwrites a profile that already holds entered data.
 - The same flow runs from Settings (Run Setup Again) and Home (Personalize Target: About You, then Your Target). Cancel writes no answers; Health and reminder buttons take effect when tapped. Targets are written only if the shown number changed.
 - Restore: `ICloudRestoreDetector` looks for the SwiftData CloudKit zone (3 s limit). Restore switches the container in place, waits in `RestoreWaitingView`, and creates no profile and no Suggested foods during that launch.
 
@@ -225,7 +225,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 - The Sync section is one row, "Apple Health", with a phase icon and short value (`SyncPhaseIcon`, `SyncStatusFormatter.homeValue`). It opens `SyncDetailsView` (status, last synced, error text, Health entries today, active calories, Sync Now / Allow Health Access, iCloud state). `ContentView.syncNow()` is the Sync Now action.
 - The daily target is the headline. Order: Today, Week, Consistency, Targets, Sync. The Sync section is hidden where HealthKit isn't available.
-- With no entries at all the Today card offers "Log a Meal". After a skipped setup it also shows "Starting target" and "Personalize Target", and BMR/TDEE read "Not set".
+- With no entries at all the Today card offers "Log a Meal". After a skipped setup it also shows "2,000 is a placeholder until you set your own." above "Personalize Target", and BMR/TDEE read "Not set".
   - **Today** card: totals, progress, "N left today" or "N over today", then the steam tally bowl, then "2 of 3 days on target this week" (forest; secondary gray when the count is 0, "First day of the week" on Sunday, "No full days logged yet" with no finished logged day) and "Not logged: Tuesday".
   - **Week** section: a "This week" total row with "N left · Dec 20 – Dec 26". It stays quiet unless the week is `.headingOver` ("Heading over weekly target" + "About 1,880 a day fits the rest of the week.", or "About 1,200 fits today." on Saturday) or `.above` ("Above weekly target" + "1,300 over this week."), both terracotta.
   - **Consistency** section: "On target this week" (hidden with no finished logged day), Current streak, Logged this week.
