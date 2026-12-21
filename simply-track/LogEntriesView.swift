@@ -12,7 +12,7 @@ struct LogEntriesView: View {
     @Environment(\.editMode) private var editMode
     @State private var entryBeingEdited: FoodEntry?
     @State private var selectedEntryIDs = Set<UUID>()
-    @ScaledMetric(relativeTo: .largeTitle) private var glyphSize: CGFloat = 44
+    @ScaledMetric(relativeTo: .largeTitle) private var markHeight: CGFloat = 52
 
     let entries: [FoodEntry]
     let useHealthSync: Bool
@@ -176,8 +176,8 @@ struct LogEntriesView: View {
             Label {
                 Text("No Meals Yet")
             } icon: {
-                SteamTallyGlyph()
-                    .frame(width: glyphSize, height: glyphSize)
+                PasaMark()
+                    .frame(height: markHeight)
             }
         } description: {
             Text(useHealthSync

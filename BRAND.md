@@ -50,9 +50,9 @@ The app icon uses terracotta `#E85D3D` and ochre `#B7832A`. Those are fills, not
 
 `PasaMark` (`simply-track/DesignSystem/PasaMark.swift`) is the app icon's artwork drawn in code: three round-capped strokes with the middle one tallest, a terracotta tally strike across them, a half-circle bowl and a darker pill rim. Its numbers match the icon that ships, `simply-track/AppIcon.icon`. Forest strokes and bowl on light, cream on dark.
 
-- Use it where Pasa introduces itself: first-launch setup and the iCloud restore screen.
+- Use it where Pasa introduces itself and in empty states: first-launch setup, the iCloud restore screen and the empty Log.
 - Don't redraw, recolor or rearrange it. If the icon artwork changes, change `PasaMark` with it.
-- `SteamTallyGlyph` (empty states) and the week bowl are data-style drawings, not the mark.
+- The week bowl is a data drawing, not the mark.
 
 ## Shapes and visuals
 

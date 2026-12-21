@@ -200,14 +200,13 @@ Important behavior:
 See `BRAND.md` for the full palette, contrast values, type and voice.
 
 
-- Build on iOS defaults: system `List`/`Form`, default Dynamic Type styles, system controls, Liquid Glass. Custom UI is limited to the palette, `PasaMark`, `SteamTallyWeekView` and its small sibling `SteamTallyGlyph`.
+- Build on iOS defaults: system `List`/`Form`, default Dynamic Type styles, system controls, Liquid Glass. Custom UI is limited to the palette, `PasaMark` and `SteamTallyWeekView`.
 - Colors live in `Assets.xcassets` as color sets with light/dark values; Xcode generates `Color.pasaDaily`, `.pasaWeekly`, `.pasaAbove`, `.pasaBelow`, `.pasaBackground`, `.pasaCard`, `.pasaBowl`, `.pasaBowlRim`, `.pasaBowlLabel`, `.pasaStrike`, `.pasaOnAccent`. `AccentColor` is forest green.
 - Status colors: on track `.pasaDaily`, above target `.pasaAbove`, below target `.pasaBelow`. Don't use stock `.green`/`.orange`/`.red`/`.blue`.
 - `ContentView` applies `.tint(.accentColor)` at the root and on its sheets, so system switches and pickers use forest.
 - `PasaProminentLabel.swift`: `.pasaProminentLabel()` goes on the label of every `.borderedProminent` / `.glassProminent` button so it stays readable in dark mode. Not on toolbar buttons.
 - `PasaListStyle.swift`: `.pasaListBackground()` on lists/forms, `.pasaRowBackground()` on rows.
-- `PasaMark`: the app icon's mark in code (three strokes, the strike, bowl and rim), for setup and the restore screen. Its geometry is the icon artwork's; see `BRAND.md`.
-- `SteamTallyGlyph`: the bowl and three steam strokes drawn with `Canvas`, for empty states. Square, sized by the caller (use `@ScaledMetric`).
+- `PasaMark`: the app icon's mark in code (three strokes, the strike, bowl and rim), for setup, the restore screen and the empty Log. Its geometry is the icon artwork's; see `BRAND.md`.
 - `SteamTallyWeekView`: the Week section visual (one steam stroke per day over a bowl). `SteamTallyWeekView.dailyTotals(from:now:)` builds its data from entries using the Sunday-start week and also returns `loggedDays`. The view takes `dailyLimits` (each day's target plus its burn bonus) and `loggedDays`: a stroke is forest within its own day's limit, a finished day with no entries draws as a dot, and the dashed line and stroke scale follow today's limit.
 
 ## UI Layer Responsibilities
@@ -241,7 +240,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Entries from other apps via Apple Health show a `heart.fill` (`pasaAbove`) before the time and read "From Apple Health" to VoiceOver.
 - Supports edit and delete operations.
 - A leading swipe offers "Log Again", which copies the entry at the current time.
-- When both days are empty the sections are hidden and a `ContentUnavailableView` ("No Meals Yet", `SteamTallyGlyph`, Add Entry button) is overlaid; the Edit button is hidden. If only one day is empty its section shows "Nothing logged today." / "Nothing logged yesterday." and no total. `useHealthSync` (from `ContentView`) picks the description and, on iOS < 26, adds an Open in Health action.
+- When both days are empty the sections are hidden and a `ContentUnavailableView` ("No Meals Yet", `PasaMark`, Add Entry button) is overlaid; the Edit button is hidden. If only one day is empty its section shows "Nothing logged today." / "Nothing logged yesterday." and no total. `useHealthSync` (from `ContentView`) picks the description and, on iOS < 26, adds an Open in Health action.
 - Provides Health app jump action for history on supported iOS versions.
 - `#Preview` states cover both empty, Today empty and Yesterday empty.
 
