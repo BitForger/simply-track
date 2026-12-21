@@ -177,15 +177,6 @@ struct SteamTallyWeekView: View, Animatable {
 
     private func drawSteam(in context: inout GraphicsContext, size: CGSize) {
         let geometry = Geometry(size: size, isAccessibilitySize: isAccessibilitySize)
-        let rimWidth = geometry.bowlWidth + 12
-        let rimRect = CGRect(
-            x: (size.width - rimWidth) / 2,
-            y: geometry.rimY - Self.rimHeight / 2,
-            width: rimWidth,
-            height: Self.rimHeight
-        )
-        context.fill(Path(roundedRect: rimRect, cornerRadius: Self.rimHeight / 2), with: .color(.pasaBowlRim))
-
         let targetY = geometry.baseY - geometry.maxHeight * Self.targetFraction
         var targetLine = Path()
         targetLine.move(to: CGPoint(x: geometry.strokeLeft - 8, y: targetY))
@@ -199,6 +190,16 @@ struct SteamTallyWeekView: View, Animatable {
         for index in 0..<Self.dayCount {
             drawDay(index, in: &context, geometry: geometry, targetY: targetY)
         }
+
+        // Last, so the strokes rise from behind the rim.
+        let rimWidth = geometry.bowlWidth + 12
+        let rimRect = CGRect(
+            x: (size.width - rimWidth) / 2,
+            y: geometry.rimY - Self.rimHeight / 2,
+            width: rimWidth,
+            height: Self.rimHeight
+        )
+        context.fill(Path(roundedRect: rimRect, cornerRadius: Self.rimHeight / 2), with: .color(.pasaBowlRim))
     }
 
     private func drawDay(_ index: Int, in context: inout GraphicsContext, geometry: Geometry, targetY: CGFloat) {
@@ -214,19 +215,20 @@ struct SteamTallyWeekView: View, Animatable {
         } else if index < dailyTotals.count, let past = dailyTotals[index], loggedDays.contains(index) {
             total = past
         } else {
-            let dot = CGRect(x: positionX - 3, y: geometry.baseY - 3, width: 6, height: 6)
+            // Raised a point so most of the dot shows above the rim.
+            let dot = CGRect(x: positionX - 3, y: geometry.baseY - 4, width: 6, height: 6)
             context.fill(Path(ellipseIn: dot), with: .color(faint))
             return
         }
 
         if index == todayIndex {
-            context.stroke(strokePath(x: positionX, baseY: geometry.baseY, topY: targetY), with: .color(faint), style: style)
+            context.stroke(strokePath(x: positionX, baseY: geometry.rimY, topY: targetY), with: .color(faint), style: style)
         }
 
         let height = Self.strokeHeight(total: total, target: scaleTarget, maxHeight: geometry.maxHeight)
         let color: Color = total <= limit(for: index) ? .pasaDaily : .pasaAbove
         context.stroke(
-            strokePath(x: positionX, baseY: geometry.baseY, topY: geometry.baseY - height),
+            strokePath(x: positionX, baseY: geometry.rimY, topY: geometry.baseY - height),
             with: .color(color),
             style: style
         )
