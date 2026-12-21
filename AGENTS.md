@@ -199,11 +199,12 @@ Important behavior:
 See `BRAND.md` for the full palette, contrast values, type and voice.
 
 
-- Build on iOS defaults: system `List`/`Form`, default Dynamic Type styles, system controls, Liquid Glass. Custom UI is limited to the palette, `SteamTallyWeekView` and its small sibling `SteamTallyGlyph`.
-- Colors live in `Assets.xcassets` as color sets with light/dark values; Xcode generates `Color.pasaDaily`, `.pasaWeekly`, `.pasaAbove`, `.pasaBelow`, `.pasaBackground`, `.pasaCard`, `.pasaBowl`, `.pasaBowlRim`, `.pasaBowlLabel`. `AccentColor` is forest green.
+- Build on iOS defaults: system `List`/`Form`, default Dynamic Type styles, system controls, Liquid Glass. Custom UI is limited to the palette, `PasaMark`, `SteamTallyWeekView` and its small sibling `SteamTallyGlyph`.
+- Colors live in `Assets.xcassets` as color sets with light/dark values; Xcode generates `Color.pasaDaily`, `.pasaWeekly`, `.pasaAbove`, `.pasaBelow`, `.pasaBackground`, `.pasaCard`, `.pasaBowl`, `.pasaBowlRim`, `.pasaBowlLabel`, `.pasaStrike`. `AccentColor` is forest green.
 - Status colors: on track `.pasaDaily`, above target `.pasaAbove`, below target `.pasaBelow`. Don't use stock `.green`/`.orange`/`.red`/`.blue`.
 - `ContentView` applies `.tint(.accentColor)` at the root and on its sheets, so system switches and pickers use forest.
 - `PasaListStyle.swift`: `.pasaListBackground()` on lists/forms, `.pasaRowBackground()` on rows.
+- `PasaMark`: the app icon's mark in code (three strokes, the strike, bowl and rim), for setup and the restore screen. Its geometry is the icon artwork's; see `BRAND.md`.
 - `SteamTallyGlyph`: the bowl and three steam strokes drawn with `Canvas`, for empty states. Square, sized by the caller (use `@ScaledMetric`).
 - `SteamTallyWeekView`: the Week section visual (one steam stroke per day over a bowl). `SteamTallyWeekView.dailyTotals(from:now:)` builds its data from entries using the Sunday-start week and also returns `loggedDays`. The view takes `dailyLimits` (each day's target plus its burn bonus) and `loggedDays`: a stroke is forest within its own day's limit, a finished day with no entries draws as a dot, and the dashed line and stroke scale follow today's limit.
 

@@ -6,7 +6,7 @@ struct WelcomeStepView: View {
     let onStart: () -> Void
     let onRestore: () -> Void
 
-    @ScaledMetric(relativeTo: .largeTitle) private var glyphSize: CGFloat = 64
+    @ScaledMetric(relativeTo: .largeTitle) private var markHeight: CGFloat = 88
 
     private var isChecking: Bool { model.mode == .firstRun && model.hasICloudData == nil }
     private var offersRestore: Bool { model.mode == .firstRun && model.hasICloudData == true }
@@ -15,8 +15,8 @@ struct WelcomeStepView: View {
         Form {
             Section {
                 VStack(spacing: 8) {
-                    SteamTallyGlyph()
-                        .frame(width: glyphSize, height: glyphSize)
+                    PasaMark()
+                        .frame(height: markHeight)
                     Text("Welcome to Pasa")
                         .font(.largeTitle.bold())
                         .accessibilityAddTraits(.isHeader)

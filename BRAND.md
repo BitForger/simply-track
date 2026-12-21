@@ -17,7 +17,8 @@ Colors live in `simply-track/Assets.xcassets` as color sets with light and dark 
 | Cream | `PasaBackground` | `#F6EEE0` | — | Light list background |
 | Card | `PasaCard` | `#FFFDF8` | `#2A2723` | List rows and cards |
 | Charcoal | `PasaBackground` | — | `#1C1B18` | Dark list background |
-| Bowl | `PasaBowl`, `PasaBowlRim`, `PasaBowlLabel` | forest bowl, cream labels | cream bowl, charcoal labels | Steam tally week only |
+| Bowl | `PasaBowl`, `PasaBowlRim`, `PasaBowlLabel` | forest bowl, cream labels | cream bowl, charcoal labels | Brand mark, steam tally week and glyph |
+| Strike | `PasaStrike` | `#E85D3D` | `#E85D3D` | The brand mark's tally strike, a fill and never text |
 
 ### Icon colors and app colors
 
@@ -43,10 +44,18 @@ The app icon uses terracotta `#E85D3D` and ochre `#B7832A`. Those are fills, not
 - Calorie numbers use `.fontDesign(.rounded)` to match the round-capped strokes in the icon. Use `.monospacedDigit()` where numbers line up in a column.
 - Totals read as `consumed / target cal`, with the target in `.secondary`.
 
+## Brand mark
+
+`PasaMark` (`simply-track/DesignSystem/PasaMark.swift`) is the app icon's artwork drawn in code: three round-capped strokes with the middle one tallest, a terracotta tally strike across them, a half-circle bowl and a darker pill rim. Its numbers come from `IconAssets/TallyBowl`. Forest strokes and bowl on light, cream on dark.
+
+- Use it where Pasa introduces itself: first-launch setup and the iCloud restore screen.
+- Don't redraw, recolor or rearrange it. If the icon artwork changes, change `PasaMark` with it.
+- `SteamTallyGlyph` (empty states) and the week bowl are data-style drawings, not the mark.
+
 ## Shapes and visuals
 
 - Strokes are solid with round caps. No gradients, blur or drop shadows.
-- The steam tally week (`SteamTallyWeekView`) is the only custom visual. Each day is a steam stroke over the bowl: forest when within that day's limit (the daily target plus that day's burn bonus) and terracotta when over. A finished day with nothing logged is a small gray dot, like a day that hasn't happened. Days before Pasa was first used show nothing. The dashed line marks today's limit. The bowl sits in the Today card, under today's number.
+- Besides the brand mark, the steam tally week (`SteamTallyWeekView`) is the only custom visual. Each day is a steam stroke over the bowl: forest when within that day's limit (the daily target plus that day's burn bonus) and terracotta when over. A finished day with nothing logged is a small gray dot, like a day that hasn't happened. Days before Pasa was first used show nothing. The dashed line marks today's limit. The bowl sits in the Today card, under today's number.
 - Motion is small and calm: today's stroke grows over half a second when a meal is logged, and cross-fades instead when Reduce Motion is on. Saving plays the system success haptic.
 - At accessibility text sizes the bowl gets wider and shallower and the day letters move to a row under it, so nothing overlaps. The bowl stays 132 pt tall.
 - Everything else is a system `List` or `Form` with `.pasaListBackground()` and `.pasaRowBackground()`, system controls and Liquid Glass.
