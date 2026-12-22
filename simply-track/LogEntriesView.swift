@@ -120,9 +120,15 @@ struct LogEntriesView: View {
             .tint(.accentColor)
         }
         .sheet(item: $entryBeingEdited) { entry in
-            EditFoodEntrySheet(entry: entry) { updatedValues in
-                onEditEntry(entry, updatedValues)
-            }
+            FoodEntrySheet(
+                editing: entry,
+                foodCatalog: foodCatalog,
+                recentFoods: recentFoods,
+                todayTotal: CalorieSummaryCalculator.dailyTotal(from: entries.filter { $0.id != entry.id }, on: .now),
+                dailyLimit: dailyLimit,
+                onSave: { onEditEntry(entry, $0) }
+            )
+            .tint(.accentColor)
         }
         .toolbar {
 #if os(iOS)
@@ -449,90 +455,6 @@ struct EditableFoodEntryValues {
     let amountDescription: String
     let calories: Double
     let consumedAt: Date
-}
-
-private struct EditFoodEntrySheet: View {
-    @Environment(\.dismiss) private var dismiss
-
-    let entry: FoodEntry
-    let onSave: (EditableFoodEntryValues) -> Void
-
-    @State private var foodName: String
-    @State private var amountDescription: String
-    @State private var caloriesText: String
-    @State private var consumedAt: Date
-
-    init(entry: FoodEntry, onSave: @escaping (EditableFoodEntryValues) -> Void) {
-        self.entry = entry
-        self.onSave = onSave
-        _foodName = State(initialValue: entry.foodName)
-        _amountDescription = State(initialValue: entry.amountDescription)
-        _caloriesText = State(initialValue: String(Int(entry.calories.rounded())))
-        _consumedAt = State(initialValue: entry.consumedAt)
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Food name", text: $foodName)
-                    TextField("Amount", text: $amountDescription)
-                    TextField("Calories", text: $caloriesText)
-#if os(iOS)
-                        .keyboardType(.decimalPad)
-#endif
-                    if let message = validation.caloriesMessage {
-                        Text(message)
-                            .font(.caption)
-                            .foregroundStyle(Color.pasaAbove)
-                    }
-                    DatePicker("Time", selection: $consumedAt)
-                } footer: {
-                    if let message = validation.missingFieldsMessage {
-                        Text(message)
-                    }
-                }
-                .pasaRowBackground()
-            }
-            .pasaListBackground()
-            .navigationTitle("Edit Entry")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        dismiss()
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        save()
-                    }
-                    .disabled(!validation.isValid)
-                }
-            }
-        }
-    }
-
-    private var validation: FoodEntryFormValidation {
-        FoodEntryFormValidation(
-            name: foodName,
-            amount: amountDescription,
-            caloriesText: caloriesText,
-            allowsBlankHint: true
-        )
-    }
-
-    private func save() {
-        guard let calories = validation.validCalories else { return }
-        onSave(
-            EditableFoodEntryValues(
-                foodName: foodName.trimmingCharacters(in: .whitespacesAndNewlines),
-                amountDescription: amountDescription.trimmingCharacters(in: .whitespacesAndNewlines),
-                calories: calories,
-                consumedAt: consumedAt
-            )
-        )
-        dismiss()
-    }
 }
 
 // MARK: - Previews

@@ -1,6 +1,7 @@
 import SwiftUI
 
-struct AddFoodEntrySheet: View {
+/// The Add Entry sheet, and the Edit Entry sheet when it's made with `init(editing:)`.
+struct FoodEntrySheet: View {
     private enum AllFoodsChoice {
         case food(FoodSuggestion)
         case newFood(String)
@@ -9,6 +10,7 @@ struct AddFoodEntrySheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    private let isEditing: Bool
     let foodCatalog: [FoodCatalogItem]
     // Plain lets, so the footer stays current when a recent is logged with its plus button.
     let todayTotal: Double
@@ -41,6 +43,7 @@ struct AddFoodEntrySheet: View {
         onQuickLog: @escaping (AddFoodEntryPayload) -> UUID,
         onUndoQuickLog: @escaping (UUID) -> Void
     ) {
+        isEditing = false
         self.foodCatalog = foodCatalog
         self.todayTotal = todayTotal
         self.dailyLimit = dailyLimit
@@ -52,13 +55,48 @@ struct AddFoodEntrySheet: View {
         _saveToCatalog = State(initialValue: initialSaveToCatalog)
     }
 
+    /// Edits an entry that's already logged. `todayTotal` must leave that entry out.
+    init(
+        editing entry: FoodEntry,
+        foodCatalog: [FoodCatalogItem],
+        recentFoods: [FoodSuggestion],
+        todayTotal: Double,
+        dailyLimit: Double?,
+        onSave: @escaping (EditableFoodEntryValues) -> Void
+    ) {
+        isEditing = true
+        self.foodCatalog = foodCatalog
+        self.todayTotal = todayTotal
+        self.dailyLimit = dailyLimit
+        self.onSave = { payload in
+            onSave(
+                EditableFoodEntryValues(
+                    foodName: payload.foodName,
+                    amountDescription: payload.amountDescription,
+                    calories: payload.calories,
+                    consumedAt: payload.consumedAt
+                )
+            )
+        }
+        // Editing has no Recent section, so nothing can be logged with one tap.
+        onQuickLog = { _ in UUID() }
+        onUndoQuickLog = { _ in }
+        quickLogSavesToCatalog = false
+        _recentFoods = State(initialValue: recentFoods)
+        _foodName = State(initialValue: entry.foodName)
+        _amountDescription = State(initialValue: entry.amountDescription)
+        _caloriesText = State(initialValue: String(Int(entry.calories.rounded())))
+        _consumedAt = State(initialValue: entry.consumedAt)
+        _saveToCatalog = State(initialValue: false)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
                 Form {
                     formSection
 
-                    if !recentFoods.isEmpty {
+                    if !isEditing && !recentFoods.isEmpty {
                         Section("Recent") {
                             ForEach(recentFoods) { food in
                                 recentRow(food, proxy: proxy)
@@ -81,7 +119,7 @@ struct AddFoodEntrySheet: View {
                     .tint(.accentColor)
                 }
             }
-            .navigationTitle("Add Entry")
+            .navigationTitle(isEditing ? "Edit Entry" : "Add Entry")
 #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
 #endif
@@ -198,7 +236,7 @@ struct AddFoodEntrySheet: View {
                     .font(.caption)
                     .foregroundStyle(Color.pasaAbove)
             }
-            if isNewFood {
+            if !isEditing && isNewFood {
                 Toggle("Save to Your Foods", isOn: $saveToCatalog)
             }
             DatePicker("Time", selection: $consumedAt)
@@ -238,7 +276,7 @@ struct AddFoodEntrySheet: View {
     }
 
     private var validation: FoodEntryFormValidation {
-        FoodEntryFormValidation(name: foodName, amount: amountDescription, caloriesText: caloriesText)
+        FoodEntryFormValidation(name: foodName, amount: amountDescription, caloriesText: caloriesText, allowsBlankHint: isEditing)
     }
 
     private func fill(with food: FoodSuggestion) {
@@ -315,7 +353,7 @@ private enum AddSheetPreviewData {
 
 private func addSheetPreview(recents: [FoodSuggestion], catalog: [FoodCatalogItem]) -> some View {
     Color.clear.sheet(isPresented: .constant(true)) {
-        AddFoodEntrySheet(
+        FoodEntrySheet(
             foodCatalog: catalog,
             recentFoods: recents,
             initialSaveToCatalog: true,
@@ -330,6 +368,19 @@ private func addSheetPreview(recents: [FoodSuggestion], catalog: [FoodCatalogIte
 
 #Preview("Recents and catalog") {
     addSheetPreview(recents: AddSheetPreviewData.recents, catalog: AddSheetPreviewData.catalog)
+}
+
+#Preview("Editing") {
+    Color.clear.sheet(isPresented: .constant(true)) {
+        FoodEntrySheet(
+            editing: FoodEntry(foodName: "Turon", amountDescription: "2 pieces", calories: 380, consumedAt: .now),
+            foodCatalog: AddSheetPreviewData.catalog,
+            recentFoods: AddSheetPreviewData.recents,
+            todayTotal: 650,
+            dailyLimit: 2_000,
+            onSave: { _ in }
+        )
+    }
 }
 
 #Preview("No recents or catalog") {

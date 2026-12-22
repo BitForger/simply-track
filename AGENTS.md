@@ -21,7 +21,7 @@ pasa/
 ├── HomeDashboardView.swift
 ├── LogEntriesView.swift
 ├── SettingsView.swift
-├── AddFoodEntrySheet.swift
+├── FoodEntrySheet.swift
 ├── AllFoodsSheet.swift
 ├── LogEntryForm.swift
 ├── EntryFormRows.swift
@@ -264,7 +264,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Provides Health app jump action for history on supported iOS versions.
 - `#Preview` states cover both empty, Today empty and Yesterday empty.
 
-### AddFoodEntrySheet
+### FoodEntrySheet
 
 - Opened from Home (the "Log a Meal" chip in the quick log row); the Log tab has its own inline form instead.
 - The form comes first. Inline title "Add Entry", Cancel (Done after a quick log) and Save. One headerless section: name row (`EntryNameRow`: field, Clear when any food field has text, All Foods button when the catalog isn't empty), up to 3 suggestions while the name is focused, Amount | Calories (`EntryAmountCaloriesRow`), calories error, "Save to Your Foods" for a new name, Time, then `EntryFormFooter`. Clear keeps the time. Below it, the Recent section.
@@ -273,7 +273,8 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Detents `.medium` and `.large` with a selection the sheet owns. It opens at medium (large at accessibility Dynamic Type sizes), nothing is focused on open, and focusing any field switches to large. `.scrollDismissesKeyboard(.interactively)`.
 - All Foods is a nested sheet with its own detents, applied on dismiss: a food fills the form; a new food sets the name, clears Amount and Calories and focuses Amount.
 - Takes `todayTotal: Double` and `dailyLimit: Double?` from `ContentView` as plain lets (not state), so they stay live when a recent is logged with its plus button.
-- `#Preview` states: with recents and catalog, and with neither.
+- Edit Entry (the Edit swipe in Log) is the same sheet, made with `init(editing:...)`: the entry's values filled in, no Recent section and no "Save to Your Foods". Its `todayTotal` leaves out the entry being edited, so the footer counts it once.
+- `#Preview` states: with recents and catalog, editing, and with neither.
 
 ### Add and Edit Entry validation
 

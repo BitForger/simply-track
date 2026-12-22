@@ -125,7 +125,7 @@ struct ContentView: View {
         // Plays for Save, one-tap logging (while the Add sheet is still up), Log Again and Edit.
         .sensoryFeedback(.success, trigger: savedEntryCount)
         .sheet(isPresented: $showingAddEntrySheet) {
-            AddFoodEntrySheet(
+            FoodEntrySheet(
                 foodCatalog: foodCatalog,
                 recentFoods: FoodSuggestionService.recents(from: entries, now: .now),
                 initialSaveToCatalog: profile?.autoSaveToCatalog ?? true,

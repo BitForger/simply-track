@@ -34,7 +34,7 @@ pasa/
 ├── HomeDashboardView.swift              # Daily/weekly cards, streaks, metabolism summary
 ├── LogEntriesView.swift                 # Entry list, edit/delete flows, history shortcuts
 ├── SettingsView.swift                   # Profile, targets, sync toggles, Health import
-├── AddFoodEntrySheet.swift              # Manual add-entry form
+├── FoodEntrySheet.swift                 # Add Entry and Edit Entry sheet
 ├── Onboarding/                          # First-launch setup steps
 ├── TDEEEquationSettingsView.swift       # TDEE equation + lean body mass config
 ├── Services/
