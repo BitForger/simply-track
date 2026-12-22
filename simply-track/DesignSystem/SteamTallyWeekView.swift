@@ -109,7 +109,8 @@ struct SteamTallyWeekView: View, Animatable {
         let maxHeight: CGFloat
 
         init(size: CGSize, isAccessibilitySize: Bool = false) {
-            bowlWidth = size.width * (isAccessibilitySize ? 0.90 : 0.52)
+            // Capped so a wide card (iPad, landscape) can't push the rim above the 132 pt canvas.
+            bowlWidth = min(size.width * (isAccessibilitySize ? 0.90 : 0.52), isAccessibilitySize ? 400 : 224)
             bowlRadius = bowlWidth / 2
             bowlLeft = (size.width - bowlWidth) / 2
             if isAccessibilitySize {
