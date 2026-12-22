@@ -9,6 +9,7 @@ struct PrivacySyncSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(SettingsSaveController.self) private var saveController
 
     let profile: UserProfile
@@ -17,6 +18,7 @@ struct PrivacySyncSettingsView: View {
     let onRequestHealthKit: () async -> Void
 
     @AppStorage("useCloudKitPersistence") private var useCloudKitPersistence = false
+    @AppStorage(ReminderSchedule.defaultsKey) private var reminderScheduleData: Data?
     @State private var isUpdatingReminderPreference = false
     @State private var reminderPermissionMessage: String?
     @State private var reminderPermission: ReminderManager.Permission?
@@ -80,7 +82,7 @@ struct PrivacySyncSettingsView: View {
                 .pasaRowBackground()
             }
 
-            Section("Reminders") {
+            Section {
                 Toggle(isOn: Binding(
                     get: { profile.enableReminders },
                     set: { newValue in
@@ -98,7 +100,7 @@ struct PrivacySyncSettingsView: View {
                 }
                 if profile.enableReminders, reminderPermission == .notAsked {
                     // On, but from another device: iOS hasn't been asked on this one.
-                    Text("Allow notifications to get this reminder on this device.")
+                    Text("Allow notifications to get reminders on this device.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
@@ -115,6 +117,19 @@ struct PrivacySyncSettingsView: View {
                         openNotificationSettings()
                     }
                     .font(.caption)
+                }
+                if profile.enableReminders {
+                    ForEach(ReminderMeal.allCases) { meal in
+                        reminderRow(meal)
+                    }
+                }
+            } header: {
+                Text("Reminders")
+            } footer: {
+                if profile.enableReminders {
+                    Text(reminderSchedule.enabledMeals.isEmpty
+                         ? "No reminders are set. Turn on the meals you want a reminder for."
+                         : "Turn on the meals you want a reminder for. Times are set on each device.")
                 }
             }
             .pasaRowBackground()
@@ -141,9 +156,72 @@ struct PrivacySyncSettingsView: View {
         }
     }
 
+    private var reminderSchedule: ReminderSchedule {
+        ReminderSchedule(data: reminderScheduleData)
+    }
+
+    /// Name, time and switch in one row. At accessibility text sizes the time goes under the name.
+    @ViewBuilder
+    private func reminderRow(_ meal: ReminderMeal) -> some View {
+        let isOn = reminderSchedule.isOn(meal)
+
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading) {
+                Toggle(meal.title, isOn: reminderIsOn(meal))
+                if isOn { reminderTimePicker(meal) }
+            }
+        } else {
+            HStack {
+                Text(meal.title)
+                    .accessibilityHidden(true)
+                Spacer()
+                if isOn { reminderTimePicker(meal) }
+                Toggle(meal.title, isOn: reminderIsOn(meal))
+                    .labelsHidden()
+            }
+        }
+    }
+
+    private func reminderTimePicker(_ meal: ReminderMeal) -> some View {
+        DatePicker("\(meal.title) time", selection: reminderTime(meal), displayedComponents: .hourAndMinute)
+            .labelsHidden()
+    }
+
+    private func reminderIsOn(_ meal: ReminderMeal) -> Binding<Bool> {
+        Binding(
+            get: { reminderSchedule.isOn(meal) },
+            set: { isOn in changeSchedule { $0.setOn(isOn, for: meal) } }
+        )
+    }
+
+    private func reminderTime(_ meal: ReminderMeal) -> Binding<Date> {
+        Binding(
+            get: { reminderSchedule.time(for: meal) },
+            set: { time in changeSchedule { $0.setTime(time, for: meal) } }
+        )
+    }
+
+    private func changeSchedule(_ change: (inout ReminderSchedule) -> Void) {
+        var schedule = reminderSchedule
+        change(&schedule)
+        reminderScheduleData = schedule.data
+
+        Task {
+            let status = await reminderManager.updateReminderSchedule(
+                enabled: profile.enableReminders,
+                promptIfNeeded: false
+            )
+            if case .error(let error) = status {
+                reminderPermissionMessage = "Reminder setup failed: \(error.localizedDescription)"
+            } else {
+                reminderPermissionMessage = nil
+            }
+        }
+    }
+
     private var reminderMessage: String? {
         if profile.enableReminders, reminderPermission == .off {
-            return "Notifications are off. Turn them on in Settings to get your reminder."
+            return "Notifications are off. Turn them on in Settings to get your reminders."
         }
         return reminderPermissionMessage
     }
@@ -173,6 +251,10 @@ struct PrivacySyncSettingsView: View {
             saveController.commitNow(modelContext)
             return
         }
+
+        var schedule = reminderSchedule
+        schedule.ensureOneIsOn()
+        reminderScheduleData = schedule.data
 
         let status = await reminderManager.updateReminderSchedule(enabled: true)
         switch status {

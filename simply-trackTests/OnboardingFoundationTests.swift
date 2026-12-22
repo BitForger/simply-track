@@ -166,7 +166,7 @@ final class OnboardingFoundationTests: XCTestCase {
     }
 
     func testReminderTimeFollowsTheLocale() {
-        XCTAssertEqual(ReminderManager.reminderTimeText(locale: Locale(identifier: "de_DE")), "20:00")
-        XCTAssertTrue(ReminderManager.reminderTimeText(locale: posix).hasPrefix("8:00"))
+        XCTAssertEqual(ReminderSchedule().timesText(locale: Locale(identifier: "de_DE")), "20:00")
+        XCTAssertTrue(ReminderSchedule().timesText(locale: posix).hasPrefix("8:00"))
     }
 }

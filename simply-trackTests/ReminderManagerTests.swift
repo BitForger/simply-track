@@ -7,7 +7,9 @@ final class ReminderManagerTests: XCTestCase {
         var status: UNAuthorizationStatus
         var answer = true
         private(set) var prompts = 0
-        private(set) var pending: [String] = []
+        var addError: Error?
+        private(set) var requests: [UNNotificationRequest] = []
+        var pending: [String] { requests.map(\.identifier) }
 
         init(_ status: UNAuthorizationStatus) {
             self.status = status
@@ -22,18 +24,19 @@ final class ReminderManagerTests: XCTestCase {
         }
 
         func add(_ request: UNNotificationRequest) async throws {
-            pending.append(request.identifier)
+            if let addError, !requests.isEmpty { throw addError }
+            requests.append(request)
         }
 
         func removePending(identifier: String) {
-            pending.removeAll { $0 == identifier }
+            requests.removeAll { $0.identifier == identifier }
         }
     }
 
     func testARestoredReminderIsScheduledWhenNotificationsAreAlreadyAllowed() async {
         let center = FakeCenter(.authorized)
 
-        let status = await ReminderManager(center: center)
+        let status = await ReminderManager(center: center, loadSchedule: { ReminderSchedule() })
             .updateReminderSchedule(enabled: true, promptIfNeeded: false)
 
         guard case .scheduled = status else { return XCTFail("\(status)") }
@@ -43,7 +46,7 @@ final class ReminderManagerTests: XCTestCase {
 
     func testARestoredReminderNeverPromptsOnADeviceThatWasNotAsked() async {
         let center = FakeCenter(.notDetermined)
-        let manager = ReminderManager(center: center)
+        let manager = ReminderManager(center: center, loadSchedule: { ReminderSchedule() })
 
         let status = await manager.updateReminderSchedule(enabled: true, promptIfNeeded: false)
 
@@ -57,7 +60,7 @@ final class ReminderManagerTests: XCTestCase {
     func testDeniedNotificationsScheduleNothingAndDoNotPrompt() async {
         let center = FakeCenter(.denied)
 
-        let status = await ReminderManager(center: center)
+        let status = await ReminderManager(center: center, loadSchedule: { ReminderSchedule() })
             .updateReminderSchedule(enabled: true, promptIfNeeded: false)
 
         guard case .denied = status else { return XCTFail("\(status)") }
@@ -67,7 +70,7 @@ final class ReminderManagerTests: XCTestCase {
 
     func testTheReminderSchedulesOnceNotificationsAreAllowedLater() async {
         let center = FakeCenter(.denied)
-        let manager = ReminderManager(center: center)
+        let manager = ReminderManager(center: center, loadSchedule: { ReminderSchedule() })
         _ = await manager.updateReminderSchedule(enabled: true, promptIfNeeded: false)
 
         center.status = .authorized
@@ -80,7 +83,7 @@ final class ReminderManagerTests: XCTestCase {
     func testAskingPromptsAndSchedules() async {
         let center = FakeCenter(.notDetermined)
 
-        let status = await ReminderManager(center: center).updateReminderSchedule(enabled: true)
+        let status = await ReminderManager(center: center, loadSchedule: { ReminderSchedule() }).updateReminderSchedule(enabled: true)
 
         guard case .scheduled = status else { return XCTFail("\(status)") }
         XCTAssertEqual(center.prompts, 1)
@@ -89,12 +92,108 @@ final class ReminderManagerTests: XCTestCase {
 
     func testTurningTheReminderOffClearsItWithoutPrompting() async {
         let center = FakeCenter(.authorized)
-        let manager = ReminderManager(center: center)
+        let manager = ReminderManager(center: center, loadSchedule: { ReminderSchedule() })
         _ = await manager.updateReminderSchedule(enabled: true, promptIfNeeded: false)
 
         _ = await manager.updateReminderSchedule(enabled: false, promptIfNeeded: false)
 
         XCTAssertTrue(center.pending.isEmpty)
         XCTAssertEqual(center.prompts, 0)
+    }
+
+    func testEachMealThatIsOnIsScheduledAtItsTime() async throws {
+        let center = FakeCenter(.authorized)
+        var schedule = ReminderSchedule()
+        schedule.setOn(true, for: .lunch)
+        schedule.setTime(try time(13, 5), for: .lunch)
+        let saved = schedule
+
+        _ = await ReminderManager(center: center, loadSchedule: { saved }).updateReminderSchedule(enabled: true)
+
+        let times = center.requests.map { ($0.trigger as? UNCalendarNotificationTrigger)?.dateComponents }
+        XCTAssertEqual(center.pending, ["daily-calorie-log-reminder-lunch", "daily-calorie-log-reminder"])
+        XCTAssertEqual(times.map { $0?.hour }, [13, 20])
+        XCTAssertEqual(times.map { $0?.minute }, [5, 0])
+    }
+
+    func testAMealTurnedOffIsRemoved() async throws {
+        let center = FakeCenter(.authorized)
+        let defaults = try makeDefaults()
+        let suite = suiteName
+        let manager = ReminderManager(center: center, loadSchedule: {
+            .load(from: UserDefaults(suiteName: suite) ?? .standard)
+        })
+        var schedule = ReminderSchedule()
+        schedule.setOn(true, for: .breakfast)
+        schedule.save(to: defaults)
+        _ = await manager.updateReminderSchedule(enabled: true)
+        XCTAssertEqual(center.pending.count, 2)
+
+        schedule.setOn(false, for: .evening)
+        schedule.save(to: defaults)
+        _ = await manager.updateReminderSchedule(enabled: true)
+
+        XCTAssertEqual(center.pending, ["daily-calorie-log-reminder-breakfast"])
+    }
+
+    func testAFailureLeavesNothingScheduled() async {
+        let center = FakeCenter(.authorized)
+        center.addError = CocoaError(.featureUnsupported)
+        var schedule = ReminderSchedule()
+        schedule.setOn(true, for: .lunch)
+        let saved = schedule
+
+        let status = await ReminderManager(center: center, loadSchedule: { saved })
+            .updateReminderSchedule(enabled: true)
+
+        guard case .error = status else { return XCTFail("\(status)") }
+        XCTAssertTrue(center.pending.isEmpty)
+    }
+
+    // MARK: - Schedule
+
+    func testScheduleStartsWithOnlyEveningAtEight() throws {
+        let schedule = ReminderSchedule.load(from: try makeDefaults())
+
+        XCTAssertEqual(schedule.enabledMeals, [.evening])
+        XCTAssertEqual(schedule.minutes(for: .evening), 20 * 60)
+        XCTAssertEqual(ReminderSchedule(data: Data("junk".utf8)), ReminderSchedule())
+    }
+
+    func testScheduleIsSavedAndKeepsTheTimeOfAMealThatIsOff() throws {
+        let defaults = try makeDefaults()
+        var schedule = ReminderSchedule()
+        schedule.setTime(try time(21, 15), for: .evening)
+        schedule.setOn(false, for: .evening)
+        schedule.save(to: defaults)
+
+        var loaded = ReminderSchedule.load(from: defaults)
+        XCTAssertEqual(loaded.enabledMeals, [])
+        loaded.ensureOneIsOn()
+        XCTAssertEqual(loaded.enabledMeals, [.evening])
+        XCTAssertEqual(loaded.minutes(for: .evening), 21 * 60 + 15)
+        XCTAssertEqual(loaded.time(for: .evening), try time(21, 15))
+    }
+
+    func testTimesTextIsInTimeOrder() throws {
+        var schedule = ReminderSchedule()
+        schedule.setOn(true, for: .lunch)
+        schedule.setTime(try time(7, 0), for: .evening)
+
+        XCTAssertEqual(schedule.timesText(locale: Locale(identifier: "en_GB")), "7:00 and 12:30")
+    }
+
+    private let suiteName = "ReminderManagerTests"
+
+    private func makeDefaults() throws -> UserDefaults {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        return defaults
+    }
+
+    private func time(_ hour: Int, _ minute: Int) throws -> Date {
+        try XCTUnwrap(Calendar.current.date(
+            bySettingHour: hour, minute: minute, second: 0, of: Date(timeIntervalSinceReferenceDate: 0)
+        ))
     }
 }

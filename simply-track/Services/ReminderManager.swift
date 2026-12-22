@@ -35,7 +35,7 @@ nonisolated struct SystemNotificationCenter: ReminderNotificationCenter {
     }
 }
 
-/// Schedules the evening reminder. It never changes the preference: `UserProfile.enableReminders` is
+/// Schedules the reminders in `ReminderSchedule`. It never changes the preference: `UserProfile.enableReminders` is
 /// shared between devices, while permission to notify belongs to each one.
 actor ReminderManager {
     enum ReminderUpdateStatus {
@@ -47,7 +47,7 @@ actor ReminderManager {
         case error(Error)
     }
 
-    /// Whether this device can deliver the reminder.
+    /// Whether this device can deliver reminders.
     enum Permission {
         case allowed
         /// iOS hasn't been asked on this device.
@@ -55,22 +55,16 @@ actor ReminderManager {
         case off
     }
 
-    static let reminderHour = 20
-
-    /// "20:00" or "8:00 PM", as the locale writes it.
-    nonisolated static func reminderTimeText(locale: Locale = .current, calendar: Calendar = .current) -> String {
-        let time = calendar.date(bySettingHour: 20, minute: 0, second: 0, of: .now) ?? .now
-        var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale)
-        style.calendar = calendar
-        style.timeZone = calendar.timeZone
-        return time.formatted(style)
-    }
-
-    private let reminderIdentifier = "daily-calorie-log-reminder"
     private let center: any ReminderNotificationCenter
 
-    init(center: any ReminderNotificationCenter = SystemNotificationCenter()) {
+    private let loadSchedule: @Sendable () -> ReminderSchedule
+
+    init(
+        center: any ReminderNotificationCenter = SystemNotificationCenter(),
+        loadSchedule: @escaping @Sendable () -> ReminderSchedule = { .load() }
+    ) {
         self.center = center
+        self.loadSchedule = loadSchedule
     }
 
     /// Never shows a prompt.
@@ -85,7 +79,7 @@ actor ReminderManager {
     /// Pass `promptIfNeeded: false` anywhere the user didn't just ask for a reminder.
     func updateReminderSchedule(enabled: Bool, promptIfNeeded: Bool = true) async -> ReminderUpdateStatus {
         guard enabled else {
-            disableReminder()
+            removeAll()
             return .disabled
         }
 
@@ -103,28 +97,36 @@ actor ReminderManager {
             }
         }
 
+        for meal in ReminderMeal.allCases {
+            center.removePending(identifier: meal.notificationIdentifier)
+            // Read for each meal: the schedule can change while an earlier one is being added.
+            let schedule = loadSchedule()
+            guard schedule.isOn(meal) else { continue }
+            do {
+                try await center.add(Self.request(for: meal, minutes: schedule.minutes(for: meal)))
+            } catch {
+                // All or nothing, so a failed setup leaves no reminder behind.
+                removeAll()
+                return .error(error)
+            }
+        }
+        return .scheduled
+    }
+
+    private static func request(for meal: ReminderMeal, minutes: Int) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
-        content.title = "Log today's meals"
+        content.title = meal.notificationTitle
         content.body = "A quick log keeps today's number right."
         content.sound = .default
 
-        var components = DateComponents()
-        components.hour = Self.reminderHour
-        components.minute = 0
-
+        let components = DateComponents(hour: minutes / 60, minute: minutes % 60)
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
-        let request = UNNotificationRequest(identifier: reminderIdentifier, content: content, trigger: trigger)
-
-        center.removePending(identifier: reminderIdentifier)
-        do {
-            try await center.add(request)
-            return .scheduled
-        } catch {
-            return .error(error)
-        }
+        return UNNotificationRequest(identifier: meal.notificationIdentifier, content: content, trigger: trigger)
     }
 
-    private func disableReminder() {
-        center.removePending(identifier: reminderIdentifier)
+    private func removeAll() {
+        for meal in ReminderMeal.allCases {
+            center.removePending(identifier: meal.notificationIdentifier)
+        }
     }
 }

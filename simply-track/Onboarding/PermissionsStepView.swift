@@ -16,7 +16,6 @@ struct PermissionsStepView: View {
 
     private let healthKitService = HealthKitService()
     private let reminderManager = ReminderManager()
-    private let reminderTime = ReminderManager.reminderTimeText()
 
     var body: some View {
         Form {
@@ -31,8 +30,12 @@ struct PermissionsStepView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             // A reminder that is on elsewhere still needs permission here, so offer the button.
-            if model.reminder == .on, await reminderManager.permission() != .allowed {
-                model.reminder = .undecided
+            // So does one with every meal off, which would never arrive.
+            if model.reminder == .on {
+                let isAllowed = await reminderManager.permission() == .allowed
+                if !isAllowed || ReminderSchedule.load().enabledMeals.isEmpty {
+                    model.reminder = .undecided
+                }
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -94,10 +97,17 @@ struct PermissionsStepView: View {
 
     // MARK: - Reminder
 
+    /// What turning reminders on here gives: Evening at 20:00, or the times already chosen in Settings.
+    private var reminderSchedule: ReminderSchedule {
+        var schedule = ReminderSchedule.load()
+        schedule.ensureOneIsOn()
+        return schedule
+    }
+
     private var reminderSection: some View {
         Section {
             rowTitle("Reminder", systemImage: "bell", color: .pasaBelow)
-            Text("One reminder each evening at \(reminderTime).")
+            Text("Reminds you every day at \(reminderSchedule.timesText()). Change the times in Settings › Privacy & Sync.")
 
             switch model.reminder {
             case .undecided:
@@ -109,7 +119,7 @@ struct PermissionsStepView: View {
                 Button("Not Now") { model.reminder = .notNow }
                     .disabled(isAsking)
             case .on:
-                connectedRow("On at \(reminderTime)")
+                connectedRow("On at \(reminderSchedule.timesText())")
             case .notNow:
                 note("You can turn it on later in Settings › Privacy & Sync.")
             case .refused(let message):
@@ -128,6 +138,7 @@ struct PermissionsStepView: View {
         isAsking = true
         defer { isAsking = false }
 
+        reminderSchedule.save()
         switch await reminderManager.updateReminderSchedule(enabled: true) {
         case .scheduled:
             model.reminder = .on

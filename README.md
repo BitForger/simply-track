@@ -42,6 +42,7 @@ pasa/
 │   ├── HealthKitService.swift
 │   ├── HealthKitSyncCoordinator.swift
 │   ├── ReminderManager.swift
+│   ├── ReminderSchedule.swift
 │   └── StreakCalculator.swift
 ├── Models/
 │   ├── EntryPayloads.swift
