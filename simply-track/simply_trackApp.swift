@@ -12,6 +12,9 @@ import SQLite3
 // MARK: - Persistence Status Tracking
 /// Tracks the current data persistence mode and any associated errors.
 @Observable final class PersistenceStatus {
+    // See "Main-actor classes" in AGENTS.md.
+    nonisolated deinit {}
+
     enum Mode: Equatable {
         case cloudKitBacked
         case localOnly
@@ -66,6 +69,9 @@ import SQLite3
 @MainActor
 @Observable
 final class AppPersistence {
+    // See "Main-actor classes" in AGENTS.md.
+    nonisolated deinit {}
+
     let status = PersistenceStatus()
     private(set) var container: ModelContainer
     private(set) var generation = 0

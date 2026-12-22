@@ -20,6 +20,9 @@ struct HealthImportCandidate: Identifiable {
 @MainActor
 @Observable
 final class HealthFoodImportModel {
+    // See "Main-actor classes" in AGENTS.md.
+    nonisolated deinit {}
+
     var showingSheet = false
     private(set) var isLoading = false
     private(set) var statusMessage: String?

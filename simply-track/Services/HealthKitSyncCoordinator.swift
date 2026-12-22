@@ -20,6 +20,9 @@ enum HealthSyncPhase: Equatable {
 
 @MainActor
 final class HealthKitSyncCoordinator: ObservableObject {
+    // See "Main-actor classes" in AGENTS.md.
+    nonisolated deinit {}
+
     @Published private(set) var lastSuccessfulSyncAt: Date?
     @Published private(set) var lastErrorDescription: String?
     @Published private(set) var activeOperationCount = 0

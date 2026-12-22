@@ -11,6 +11,9 @@ import HealthKit
 #endif
 
 final class HealthKitService {
+    // See "Main-actor classes" in AGENTS.md.
+    nonisolated deinit {}
+
 #if canImport(HealthKit)
     private let store = HKHealthStore()
     private let dietaryType = HKObjectType.quantityType(forIdentifier: .dietaryEnergyConsumed)

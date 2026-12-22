@@ -346,10 +346,11 @@ Other files:
 - `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
 - `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun and Cancel write.
 
-Most recent run in this workspace context: 161 passed, 0 failed (iOS 26.5 simulator). On the iOS 26.2 simulator the test host crashes in `OnboardingFlowTests`, `SyncStatusTests` and one `QuickLogUndoTests` test (malloc "pointer being freed was not allocated"), with or without the Log form.
+Most recent run in this workspace context: 161 passed, 0 failed on the iOS 18.6, 26.2 and 26.5 simulators.
 
 ## Operational Notes
 
+- Main-actor classes: give every (non-`@Model`) class a `nonisolated deinit {}`. The project defaults to `MainActor`, and the Swift runtime in iOS 18.6 and 26.2 can crash ("pointer being freed was not allocated") when one main-actor object is released inside another's isolated deinit.
 - Keep all week-based calculations aligned to `CalorieSummaryCalculator.weekRange(...)`.
 - Keep burn-adjusted max logic symmetric between daily and weekly UI.
 - Avoid duplicating nutrition math in views; prefer model/service methods.

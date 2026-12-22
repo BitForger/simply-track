@@ -6,6 +6,9 @@ import Observation
 @MainActor
 @Observable
 final class OnboardingFlowModel: Identifiable {
+    // See "Main-actor classes" in AGENTS.md.
+    nonisolated deinit {}
+
     enum Mode: Equatable {
         /// First launch on a new install.
         case firstRun

@@ -3,6 +3,9 @@ import Foundation
 /// Runs the Health work that follows local changes one step at a time, and remembers deletions
 /// so a sync that started earlier can't bring a deleted entry back (for example after Undo).
 final class FoodEntryHealthQueue {
+    // See "Main-actor classes" in AGENTS.md.
+    nonisolated deinit {}
+
     private var lastTask: Task<Void, Never>?
     private var deletedIDs = Set<UUID>()
 

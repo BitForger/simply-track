@@ -7,6 +7,9 @@ import SwiftData
 @MainActor
 @Observable
 final class SettingsSaveController {
+    // See "Main-actor classes" in AGENTS.md.
+    nonisolated deinit {}
+
     var showingSaveError = false
     private(set) var saveErrorMessage: String?
 
