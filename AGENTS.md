@@ -24,6 +24,7 @@ pasa/
 ├── AddFoodEntrySheet.swift
 ├── AllFoodsSheet.swift
 ├── LogEntryForm.swift
+├── EntryFormFooter.swift
 ├── Onboarding/
 │   ├── OnboardingFlowView.swift
 │   ├── WelcomeStepView.swift
@@ -248,7 +249,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
   - Open (name focused or draft not blank): up to 3 suggestions, Amount | Calories, error, "Save to Your Foods" for a new name, then a time control ("Now" or a compact date picker) and a capsule Add. The form closes when focus leaves a blank draft with no custom time.
   - After a log from here one row offers Undo (`onUndoLog`). It stays until the next log, Undo, leaving the tab, or the entry disappearing. VoiceOver gets "Logged …" / "Removed …".
   - All Foods (`AllFoodsSheet.swift`, shared with the Add sheet) fills the draft on dismiss; "Add as New Food" focuses Amount.
-  - `LogEntriesView` takes `dailyLimit: Double?` (from `ContentView`, nil without a profile). While the form is open and the calories are valid, its footer says "640 left today after this" (secondary) or "160 over today after this" (`pasaAbove`) above the missing-fields message, via `CalorieSummaryCalculator.remainingAfterMeal` using the draft's time (or now). It is hidden for another day's time.
+  - `LogEntriesView` takes `dailyLimit: Double?` (from `ContentView`, nil without a profile). While the form is open and the calories are valid, its footer (`EntryFormFooter`, shared with the Add Entry sheet) says "640 left today after this" (secondary) or "160 over today after this" (`pasaAbove`) above the missing-fields message, via `CalorieSummaryCalculator.remainingAfterMeal` using the draft's time (or now). It is hidden for another day's time.
   - The floating Previous History button is hidden while a field is focused and in Edit mode.
 - Displays Today + Yesterday sections. Each header shows the day's total (same number as Home) when the day has entries.
 - Entries from other apps via Apple Health show a `heart.fill` (`pasaAbove`) before the time and read "From Apple Health" to VoiceOver.
@@ -264,6 +265,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Sections: Time (applies to everything logged from the sheet), Recent, All Foods, Details.
 - Tapping a recent fills the form; its plus button logs at once and keeps the sheet open, with Undo.
 - All Foods is a nested searchable sheet. Typing a name shows up to 3 inline suggestions.
+- Takes `todayTotal: Double` and `dailyLimit: Double?` from `ContentView` as plain lets (not state), so they stay live when a recent is logged with its plus button. The Details footer is `EntryFormFooter` (same "N left today after this" / "N over today after this" line as the Log form, using the sheet's Time, above the missing-fields message).
 
 ### Add and Edit Entry validation
 

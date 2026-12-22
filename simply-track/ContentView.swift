@@ -126,6 +126,8 @@ struct ContentView: View {
                 foodCatalog: foodCatalog,
                 recentFoods: FoodSuggestionService.recents(from: entries, now: .now),
                 initialSaveToCatalog: profile?.autoSaveToCatalog ?? true,
+                todayTotal: CalorieSummaryCalculator.dailyTotal(from: entries, on: .now),
+                dailyLimit: dailyLimit,
                 onSave: { addEntry($0) },
                 onQuickLog: { addEntry($0) },
                 onUndoQuickLog: { deleteEntries(ids: [$0]) }

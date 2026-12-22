@@ -13,6 +13,9 @@ struct AddFoodEntrySheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let foodCatalog: [FoodCatalogItem]
+    // Plain lets, so the footer stays current when a recent is logged with its plus button.
+    let todayTotal: Double
+    let dailyLimit: Double?
     let onSave: (AddFoodEntryPayload) -> Void
     let onQuickLog: (AddFoodEntryPayload) -> UUID
     let onUndoQuickLog: (UUID) -> Void
@@ -34,11 +37,15 @@ struct AddFoodEntrySheet: View {
         foodCatalog: [FoodCatalogItem],
         recentFoods: [FoodSuggestion],
         initialSaveToCatalog: Bool,
+        todayTotal: Double,
+        dailyLimit: Double?,
         onSave: @escaping (AddFoodEntryPayload) -> Void,
         onQuickLog: @escaping (AddFoodEntryPayload) -> UUID,
         onUndoQuickLog: @escaping (UUID) -> Void
     ) {
         self.foodCatalog = foodCatalog
+        self.todayTotal = todayTotal
+        self.dailyLimit = dailyLimit
         self.onSave = onSave
         self.onQuickLog = onQuickLog
         self.onUndoQuickLog = onUndoQuickLog
@@ -213,9 +220,12 @@ struct AddFoodEntrySheet: View {
         } header: {
             Text("Details")
         } footer: {
-            if let message = validation.missingFieldsMessage {
-                Text(message)
-            }
+            EntryFormFooter(
+                validation: validation,
+                consumedAt: consumedAt,
+                todayTotal: todayTotal,
+                dailyLimit: dailyLimit
+            )
         }
         .id("details")
         .pasaRowBackground()

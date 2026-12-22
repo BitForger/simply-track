@@ -60,7 +60,12 @@ struct LogEntryForm: View {
             }
         } footer: {
             if isOpen {
-                footer
+                EntryFormFooter(
+                    validation: draft.validation,
+                    consumedAt: draft.consumedAt ?? .now,
+                    todayTotal: todayTotal,
+                    dailyLimit: dailyLimit
+                )
             }
         }
         .pasaRowBackground()
@@ -83,41 +88,6 @@ struct LogEntryForm: View {
             }
             .listSectionSpacing(sectionSpacing)
         }
-    }
-
-    // MARK: Footer
-
-    /// What's left of today after this meal, above what's still missing.
-    @ViewBuilder
-    private var footer: some View {
-        let remaining = CalorieSummaryCalculator.remainingAfterMeal(
-            calories: draft.validation.validCalories,
-            consumedAt: draft.consumedAt ?? .now,
-            now: .now,
-            todayTotal: todayTotal,
-            dailyLimit: dailyLimit
-        )
-        let missing = draft.validation.missingFieldsMessage
-        if remaining != nil || missing != nil {
-            VStack(alignment: .leading, spacing: 4) {
-                if let remaining {
-                    remainingText(remaining)
-                }
-                if let missing {
-                    Text(missing)
-                }
-            }
-        }
-    }
-
-    private func remainingText(_ remaining: Double) -> some View {
-        let isOver = remaining < 0
-        let number = Int(abs(remaining)).formatted()
-        return Text(isOver ? "\(number) over today after this" : "\(number) left today after this")
-            .fontDesign(.rounded)
-            .monospacedDigit()
-            .foregroundStyle(isOver ? Color.pasaAbove : Color.secondary)
-            .contentTransition(.numericText(value: remaining))
     }
 
     // MARK: Rows
