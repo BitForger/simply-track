@@ -1,19 +1,14 @@
 import SwiftUI
 
-enum LogEntryField: Hashable {
-    case name, amount, calories
-}
-
 /// The one-line entry form at the top of the Log list. Returns list sections, so it belongs inside a `List`.
 struct LogEntryForm: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private let rowOverlap = QuickLogLayout.rowOverlap
     private let sectionSpacing = QuickLogLayout.sectionSpacing
 
     @Binding var draft: FoodEntryDraft
     let isOpen: Bool
-    var focus: FocusState<LogEntryField?>.Binding
+    var focus: FocusState<EntryFormField?>.Binding
     let recents: [FoodSuggestion]
     let catalog: [FoodCatalogItem]
     let savesByDefault: Bool
@@ -81,63 +76,18 @@ struct LogEntryForm: View {
     // MARK: Rows
 
     private var nameRow: some View {
-        HStack(spacing: 4) {
-            TextField("What did you eat?", text: $draft.name)
-                .focused(focus, equals: .name)
-                .submitLabel(.next)
-                .onSubmit { focus.wrappedValue = .amount }
-
-            if isOpen {
-                Button(action: onClear) {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Color.secondary)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .padding(.vertical, -rowOverlap)
-                .accessibilityLabel("Clear")
-            }
-
-            if !catalog.isEmpty {
-                Button(action: onShowAllFoods) {
-                    Image(systemName: "magnifyingglass")
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .padding(.vertical, -rowOverlap)
-                .padding(.trailing, -rowOverlap)
-                .accessibilityLabel("All Foods")
-            }
-        }
+        EntryNameRow(
+            name: $draft.name,
+            focus: focus,
+            showsClear: isOpen,
+            hasCatalog: !catalog.isEmpty,
+            onClear: onClear,
+            onShowAllFoods: onShowAllFoods
+        )
     }
 
-    @ViewBuilder
     private var amountAndCaloriesRow: some View {
-        let amount = TextField("Amount", text: $draft.amount)
-            .focused(focus, equals: .amount)
-            .submitLabel(.next)
-            .onSubmit { focus.wrappedValue = .calories }
-        let calories = TextField("Calories", text: $draft.caloriesText)
-#if os(iOS)
-            .keyboardType(.decimalPad)
-#endif
-            .focused(focus, equals: .calories)
-
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading) {
-                amount
-                Divider()
-                calories
-            }
-        } else {
-            HStack {
-                amount
-                Divider()
-                calories
-            }
-        }
+        EntryAmountCaloriesRow(amount: $draft.amount, caloriesText: $draft.caloriesText, focus: focus)
     }
 
     @ViewBuilder

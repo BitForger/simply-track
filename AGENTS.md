@@ -24,6 +24,7 @@ pasa/
 ├── AddFoodEntrySheet.swift
 ├── AllFoodsSheet.swift
 ├── LogEntryForm.swift
+├── EntryFormRows.swift
 ├── QuickLogRow.swift
 ├── EntryFormFooter.swift
 ├── Onboarding/
@@ -264,10 +265,13 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 ### AddFoodEntrySheet
 
 - Opened from Home (the "Log a Meal" chip in the quick log row); the Log tab has its own inline form instead.
-- Sections: Time (applies to everything logged from the sheet), Recent, All Foods, Details.
-- Tapping a recent fills the form; its plus button logs at once and keeps the sheet open, with Undo.
-- All Foods is a nested searchable sheet. Typing a name shows up to 3 inline suggestions.
-- Takes `todayTotal: Double` and `dailyLimit: Double?` from `ContentView` as plain lets (not state), so they stay live when a recent is logged with its plus button. The Details footer is `EntryFormFooter` (same "N left today after this" / "N over today after this" line as the Log form, using the sheet's Time, above the missing-fields message).
+- The form comes first. Inline title "Add Entry", Cancel (Done after a quick log) and Save. One headerless section: name row (`EntryNameRow`: field, Clear when any food field has text, All Foods button when the catalog isn't empty), up to 3 suggestions while the name is focused, Amount | Calories (`EntryAmountCaloriesRow`), calories error, "Save to Your Foods" for a new name, Time, then `EntryFormFooter`. Clear keeps the time. Below it, the Recent section.
+- `EntryFormRows.swift` holds `EntryFormField` (name, amount, calories) and the two shared rows, used by this sheet and `LogEntryForm`. Submit goes name → amount → calories.
+- Tapping a recent fills the form, clears focus and scrolls to the top of the form; its plus button logs at once and keeps the sheet open, with Undo.
+- Detents `.medium` and `.large` with a selection the sheet owns. It opens at medium (large at accessibility Dynamic Type sizes), nothing is focused on open, and focusing any field switches to large. `.scrollDismissesKeyboard(.interactively)`.
+- All Foods is a nested sheet with its own detents, applied on dismiss: a food fills the form; a new food sets the name, clears Amount and Calories and focuses Amount.
+- Takes `todayTotal: Double` and `dailyLimit: Double?` from `ContentView` as plain lets (not state), so they stay live when a recent is logged with its plus button.
+- `#Preview` states: with recents and catalog, and with neither.
 
 ### Add and Edit Entry validation
 
@@ -342,7 +346,7 @@ Other files:
 - `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
 - `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun and Cancel write.
 
-Most recent run in this workspace context: 160 passed, 0 failed (iOS 26.5 simulator). On the iOS 26.2 simulator the test host crashes in `OnboardingFlowTests`, `SyncStatusTests` and one `QuickLogUndoTests` test (malloc "pointer being freed was not allocated"), with or without the Log form.
+Most recent run in this workspace context: 161 passed, 0 failed (iOS 26.5 simulator). On the iOS 26.2 simulator the test host crashes in `OnboardingFlowTests`, `SyncStatusTests` and one `QuickLogUndoTests` test (malloc "pointer being freed was not allocated"), with or without the Log form.
 
 ## Operational Notes
 

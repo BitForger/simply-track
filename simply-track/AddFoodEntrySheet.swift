@@ -1,16 +1,13 @@
 import SwiftUI
 
 struct AddFoodEntrySheet: View {
-    private enum Field {
-        case name, amount, calories
-    }
-
     private enum AllFoodsChoice {
         case food(FoodSuggestion)
         case newFood(String)
     }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let foodCatalog: [FoodCatalogItem]
     // Plain lets, so the footer stays current when a recent is logged with its plus button.
@@ -31,7 +28,8 @@ struct AddFoodEntrySheet: View {
     @State private var quickLogs = QuickLogSession()
     @State private var showingAllFoods = false
     @State private var allFoodsChoice: AllFoodsChoice?
-    @FocusState private var focus: Field?
+    @State private var detent: PresentationDetent = .medium
+    @FocusState private var focus: EntryFormField?
 
     init(
         foodCatalog: [FoodCatalogItem],
@@ -58,10 +56,7 @@ struct AddFoodEntrySheet: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 Form {
-                    Section {
-                        DatePicker("Time", selection: $consumedAt)
-                    }
-                    .pasaRowBackground()
+                    formSection
 
                     if !recentFoods.isEmpty {
                         Section("Recent") {
@@ -71,22 +66,11 @@ struct AddFoodEntrySheet: View {
                         }
                         .pasaRowBackground()
                     }
-
-                    if !foodCatalog.isEmpty {
-                        Section {
-                            allFoodsRow
-                        }
-                        .pasaRowBackground()
-                    }
-
-                    detailsSection
                 }
                 .pasaListBackground()
-                .onChange(of: suggestions.isEmpty) { _, isEmpty in
-                    guard !isEmpty else { return }
-                    withAnimation { proxy.scrollTo("name", anchor: .top) }
-                }
-                .sheet(isPresented: $showingAllFoods, onDismiss: { applyAllFoodsChoice(proxy: proxy) }) {
+                .contentMargins(.top, 8, for: .scrollContent)
+                .scrollDismissesKeyboard(.interactively)
+                .sheet(isPresented: $showingAllFoods, onDismiss: applyAllFoodsChoice) {
                     AllFoodsSheet(
                         catalog: foodCatalog,
                         onPick: { allFoodsChoice = .food(FoodSuggestionService.suggestion(for: $0, origin: .suggested)) },
@@ -98,6 +82,9 @@ struct AddFoodEntrySheet: View {
                 }
             }
             .navigationTitle("Add Entry")
+#if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+#endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     // Entries logged with one tap stay logged, so leaving isn't cancelling.
@@ -111,6 +98,14 @@ struct AddFoodEntrySheet: View {
                 }
             }
         }
+        .presentationDetents([.medium, .large], selection: $detent)
+        .presentationDragIndicator(.visible)
+        .onAppear {
+            if dynamicTypeSize.isAccessibilitySize { detent = .large }
+        }
+        .onChange(of: focus) { _, field in
+            if field != nil { detent = .large }
+        }
     }
 
     private func recentRow(_ food: FoodSuggestion, proxy: ScrollViewProxy) -> some View {
@@ -120,7 +115,8 @@ struct AddFoodEntrySheet: View {
         return HStack(spacing: 8) {
             Button {
                 fill(with: food)
-                scrollToDetails(proxy)
+                focus = nil
+                scrollToForm(proxy)
             } label: {
                 VStack(alignment: .leading) {
                     Text(food.name)
@@ -175,25 +171,19 @@ struct AddFoodEntrySheet: View {
         }
     }
 
-    private var allFoodsRow: some View {
-        Button {
-            focus = nil
-            showingAllFoods = true
-        } label: {
-            LabeledContent {
-                Text("\(foodCatalog.count)")
-            } label: {
-                Label("All Foods", systemImage: "magnifyingglass")
-            }
-        }
-        .accessibilityLabel("All Foods, \(foodCatalog.count) foods")
-    }
-
-    private var detailsSection: some View {
+    private var formSection: some View {
         Section {
-            TextField("Food name", text: $foodName)
-                .focused($focus, equals: .name)
-                .id("name")
+            EntryNameRow(
+                name: $foodName,
+                focus: $focus,
+                showsClear: hasFoodText,
+                hasCatalog: !foodCatalog.isEmpty,
+                onClear: clearFood,
+                onShowAllFoods: {
+                    focus = nil
+                    showingAllFoods = true
+                }
+            )
             ForEach(suggestions) { food in
                 Button {
                     fill(with: food)
@@ -202,13 +192,7 @@ struct AddFoodEntrySheet: View {
                 }
                 .foregroundStyle(.primary)
             }
-            TextField("Amount", text: $amountDescription)
-                .focused($focus, equals: .amount)
-            TextField("Calories", text: $caloriesText)
-#if os(iOS)
-                .keyboardType(.decimalPad)
-#endif
-                .focused($focus, equals: .calories)
+            EntryAmountCaloriesRow(amount: $amountDescription, caloriesText: $caloriesText, focus: $focus)
             if let message = validation.caloriesMessage {
                 Text(message)
                     .font(.caption)
@@ -217,8 +201,7 @@ struct AddFoodEntrySheet: View {
             if isNewFood {
                 Toggle("Save to Your Foods", isOn: $saveToCatalog)
             }
-        } header: {
-            Text("Details")
+            DatePicker("Time", selection: $consumedAt)
         } footer: {
             EntryFormFooter(
                 validation: validation,
@@ -227,7 +210,7 @@ struct AddFoodEntrySheet: View {
                 dailyLimit: dailyLimit
             )
         }
-        .id("details")
+        .id("form")
         .pasaRowBackground()
     }
 
@@ -240,6 +223,10 @@ struct AddFoodEntrySheet: View {
             amount: amountDescription,
             calories: validation.parsedCalories
         )
+    }
+
+    private var hasFoodText: Bool {
+        !foodName.isEmpty || !amountDescription.isEmpty || !caloriesText.isEmpty
     }
 
     private var isNewFood: Bool {
@@ -261,11 +248,17 @@ struct AddFoodEntrySheet: View {
         focus = nil
     }
 
-    private func scrollToDetails(_ proxy: ScrollViewProxy) {
-        withAnimation { proxy.scrollTo("details", anchor: .top) }
+    private func clearFood() {
+        foodName = ""
+        amountDescription = ""
+        caloriesText = ""
     }
 
-    private func applyAllFoodsChoice(proxy: ScrollViewProxy) {
+    private func scrollToForm(_ proxy: ScrollViewProxy) {
+        withAnimation { proxy.scrollTo("form", anchor: .top) }
+    }
+
+    private func applyAllFoodsChoice() {
         guard let choice = allFoodsChoice else { return }
         allFoodsChoice = nil
 
@@ -277,11 +270,6 @@ struct AddFoodEntrySheet: View {
             amountDescription = ""
             caloriesText = ""
             focus = .amount
-        }
-        // SwiftUI drops a scroll requested while the sheet is closing and the keyboard is coming up.
-        Task {
-            try? await Task.sleep(for: .milliseconds(400))
-            scrollToDetails(proxy)
         }
     }
 
@@ -311,3 +299,40 @@ struct AddFoodEntrySheet: View {
         dismiss()
     }
 }
+
+#if DEBUG
+private enum AddSheetPreviewData {
+    static let recents = [
+        FoodSuggestion(name: "Pandesal", amountDescription: "1 piece", calories: 240, origin: .recent),
+        FoodSuggestion(name: "Chicken adobo", amountDescription: "1 cup", calories: 410, origin: .recent)
+    ]
+
+    static let catalog = [
+        FoodCatalogItem(name: "Pandesal", defaultAmountDescription: "1 piece", caloriesPerDefaultAmount: 240, isUserAdded: true),
+        FoodCatalogItem(name: "Turon", defaultAmountDescription: "2 pieces", caloriesPerDefaultAmount: 380)
+    ]
+}
+
+private func addSheetPreview(recents: [FoodSuggestion], catalog: [FoodCatalogItem]) -> some View {
+    Color.clear.sheet(isPresented: .constant(true)) {
+        AddFoodEntrySheet(
+            foodCatalog: catalog,
+            recentFoods: recents,
+            initialSaveToCatalog: true,
+            todayTotal: 650,
+            dailyLimit: 2_000,
+            onSave: { _ in },
+            onQuickLog: { _ in UUID() },
+            onUndoQuickLog: { _ in }
+        )
+    }
+}
+
+#Preview("Recents and catalog") {
+    addSheetPreview(recents: AddSheetPreviewData.recents, catalog: AddSheetPreviewData.catalog)
+}
+
+#Preview("No recents or catalog") {
+    addSheetPreview(recents: [], catalog: [])
+}
+#endif

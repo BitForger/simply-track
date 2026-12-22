@@ -29,7 +29,7 @@ struct LogEntriesView: View {
     @State private var recentFoods: [FoodSuggestion] = []
     @State private var showingAllFoods = false
     @State private var allFoodsChoice: AllFoodsChoice?
-    @FocusState private var focus: LogEntryField?
+    @FocusState private var focus: EntryFormField?
 
     let entries: [FoodEntry]
     let useHealthSync: Bool
