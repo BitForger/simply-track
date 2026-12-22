@@ -119,6 +119,13 @@ enum FoodSuggestionService {
         return (matches.filter(\.isUserAdded), matches.filter { !$0.isUserAdded })
     }
 
+    /// A name that isn't in the catalog yet, so saving it would add something.
+    static func isNewFood(_ name: String, catalog: [FoodCatalogItem]) -> Bool {
+        let name = trimmed(name)
+        guard !name.isEmpty else { return false }
+        return !catalog.contains { trimmed($0.name).caseInsensitiveCompare(name) == .orderedSame }
+    }
+
     static func suggestion(for item: FoodCatalogItem, origin: FoodSuggestion.Origin) -> FoodSuggestion {
         FoodSuggestion(
             name: trimmed(item.name),

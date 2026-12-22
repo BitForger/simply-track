@@ -75,7 +75,10 @@ struct ContentView: View {
                 LogEntriesView(
                     entries: entries,
                     useHealthSync: useHealthSync,
-                    onAddEntry: { showingAddEntrySheet = true },
+                    foodCatalog: foodCatalog,
+                    savesNewFoodsByDefault: profile?.autoSaveToCatalog ?? true,
+                    onLog: { addEntry($0) },
+                    onUndoLog: { deleteEntries(ids: [$0]) },
                     onDeleteEntries: deleteEntries,
                     onEditEntry: updateEntry,
                     onLogAgain: logAgain

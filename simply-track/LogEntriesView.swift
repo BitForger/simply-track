@@ -9,14 +9,34 @@ import SwiftUI
 
 struct LogEntriesView: View {
     @Environment(\.openURL) private var openURL
-    @Environment(\.editMode) private var editMode
+    @Environment(\.scenePhase) private var scenePhase
+    // Owned here: the environment's value above this view doesn't change when its Edit button is tapped.
+    @State private var editMode: EditMode = .inactive
     @State private var entryBeingEdited: FoodEntry?
     @State private var selectedEntryIDs = Set<UUID>()
     @ScaledMetric(relativeTo: .largeTitle) private var markHeight: CGFloat = 52
 
+    private enum AllFoodsChoice {
+        case food(FoodSuggestion)
+        case newFood(String)
+    }
+
+    // The draft outlives Edit mode, which hides the form.
+    @State private var draft = FoodEntryDraft()
+    @State private var isFormOpen = false
+    @State private var lastLogged: LoggedEntryNotice?
+    // A snapshot, so the chips don't reorder under the user's finger as they log.
+    @State private var recentFoods: [FoodSuggestion] = []
+    @State private var showingAllFoods = false
+    @State private var allFoodsChoice: AllFoodsChoice?
+    @FocusState private var focus: LogEntryField?
+
     let entries: [FoodEntry]
     let useHealthSync: Bool
-    let onAddEntry: () -> Void
+    let foodCatalog: [FoodCatalogItem]
+    let savesNewFoodsByDefault: Bool
+    let onLog: (AddFoodEntryPayload) -> UUID
+    let onUndoLog: (UUID) -> Void
     let onDeleteEntries: (IndexSet) -> Void
     let onEditEntry: (FoodEntry, EditableFoodEntryValues) -> Void
     let onLogAgain: (FoodEntry) -> Void
@@ -54,24 +74,25 @@ struct LogEntriesView: View {
     }
 
     private var isEditing: Bool {
-        editMode?.wrappedValue.isEditing == true
+        editMode.isEditing
     }
 
     var body: some View {
         List(selection: $selectedEntryIDs) {
-            if !hasNoEntries {
+            if !isEditing {
+                entryForm
+            }
+            if hasNoEntries {
+                emptyStateSection
+            } else {
                 daySections
             }
         }
         .pasaListBackground()
-        .overlay {
-            if hasNoEntries {
-                emptyState
-            }
-        }
+        .scrollDismissesKeyboard(.interactively)
 #if os(iOS)
         .overlay(alignment: .bottomTrailing) {
-            if #available(iOS 26.0, *) {
+            if #available(iOS 26.0, *), focus == nil, !isEditing {
                 Button {
                     openHealthDietaryHistory()
                 } label: {
@@ -86,6 +107,16 @@ struct LogEntriesView: View {
         }
 #endif
         .navigationTitle("Log")
+        .sheet(isPresented: $showingAllFoods, onDismiss: applyAllFoodsChoice) {
+            AllFoodsSheet(
+                catalog: foodCatalog,
+                onPick: { allFoodsChoice = .food(FoodSuggestionService.suggestion(for: $0, origin: .suggested)) },
+                onNewFood: { allFoodsChoice = .newFood($0) }
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .tint(.accentColor)
+        }
         .sheet(item: $entryBeingEdited) { entry in
             EditFoodEntrySheet(entry: entry) { updatedValues in
                 onEditEntry(entry, updatedValues)
@@ -110,17 +141,70 @@ struct LogEntriesView: View {
                 }
             }
 #endif
-            ToolbarItem {
-                Button(action: onAddEntry) {
-                    Label("Add Entry", systemImage: "plus")
-                }
+        }
+        .onAppear(perform: refreshRecents)
+        .onDisappear { lastLogged = nil }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refreshRecents() }
+        }
+        .onChange(of: entries.count) { _, _ in
+            if recentFoods.isEmpty { refreshRecents() }
+            if let lastLogged, !entries.contains(where: { $0.id == lastLogged.entryID }) {
+                self.lastLogged = nil
             }
         }
+        .onChange(of: focus) { _, field in
+            if field != nil {
+                setFormOpen(true)
+            } else if draft.isBlank && draft.consumedAt == nil {
+                setFormOpen(false)
+            }
+        }
+#if os(iOS)
+        // The tab bar would cover Delete Selected.
+        .toolbar(isEditing ? .hidden : .automatic, for: .tabBar)
+#endif
+        .environment(\.editMode, $editMode)
         .onChange(of: isEditing) { _, editing in
-            if !editing {
+            if editing {
+                focus = nil
+            } else {
                 selectedEntryIDs.removeAll()
             }
         }
+        // The Edit button goes away with the last entry, so it can't be left on.
+        .onChange(of: hasNoEntries) { _, isEmpty in
+            if isEmpty { editMode = .inactive }
+        }
+    }
+
+    private var entryForm: some View {
+        LogEntryForm(
+            draft: $draft,
+            isOpen: isFormOpen,
+            focus: $focus,
+            recents: recentFoods,
+            catalog: foodCatalog,
+            savesByDefault: savesNewFoodsByDefault,
+            notice: lastLogged,
+            onAdd: addDraft,
+            onLogRecent: logRecent,
+            onPick: { food in
+                draft.fill(with: food)
+                focus = nil
+                setFormOpen(true)
+            },
+            onShowAllFoods: {
+                focus = nil
+                showingAllFoods = true
+            },
+            onClear: {
+                draft = FoodEntryDraft()
+                focus = nil
+                setFormOpen(false)
+            },
+            onUndo: undoLastLog
+        )
     }
 
     @ViewBuilder
@@ -170,30 +254,29 @@ struct LogEntriesView: View {
         }
     }
 
-    /// Shown when neither Today nor Yesterday has an entry.
-    private var emptyState: some View {
-        ContentUnavailableView {
-            Label {
-                Text("No Meals Yet")
-            } icon: {
-                PasaMark()
-                    .frame(height: markHeight)
-            }
-        } description: {
-            Text(useHealthSync
-                 ? "Meals you log today and yesterday show up here. Earlier days are in the Health app."
-                 : "Meals you log today and yesterday show up here.")
-        } actions: {
-            Button(action: onAddEntry) {
-                Text("Add Entry")
-                    .pasaProminentLabel()
-            }
-            .buttonStyle(.borderedProminent)
+    /// Shown below the form when neither Today nor Yesterday has an entry.
+    private var emptyStateSection: some View {
+        Section {
+            ContentUnavailableView {
+                Label {
+                    Text("No Meals Yet")
+                } icon: {
+                    PasaMark()
+                        .frame(height: markHeight)
+                }
+            } description: {
+                Text(useHealthSync
+                     ? "Meals you log today and yesterday show up here. Earlier days are in the Health app."
+                     : "Meals you log today and yesterday show up here.")
+            } actions: {
 #if os(iOS)
-            if useHealthSync, #unavailable(iOS 26.0) {
-                Button("Open in Health", action: openHealthDietaryHistory)
-            }
+                if useHealthSync, #unavailable(iOS 26.0) {
+                    Button("Open in Health", action: openHealthDietaryHistory)
+                }
 #endif
+            }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
     }
 
@@ -267,6 +350,67 @@ struct LogEntriesView: View {
         }
         .tag(entry.id)
         .pasaRowBackground()
+    }
+
+    private func setFormOpen(_ open: Bool) {
+        guard isFormOpen != open else { return }
+        withAnimation { isFormOpen = open }
+    }
+
+    private func refreshRecents() {
+        recentFoods = FoodSuggestionService.recents(from: entries, now: .now)
+    }
+
+    private func addDraft() {
+        guard let payload = draft.payload(now: .now, savesByDefault: savesNewFoodsByDefault) else { return }
+        record(payload)
+        draft = FoodEntryDraft()
+        focus = nil
+        setFormOpen(false)
+    }
+
+    private func logRecent(_ food: FoodSuggestion) {
+        record(
+            AddFoodEntryPayload(
+                foodName: food.name,
+                amountDescription: food.amountDescription,
+                calories: food.calories,
+                consumedAt: .now,
+                saveToCatalog: savesNewFoodsByDefault
+            )
+        )
+    }
+
+    private func record(_ payload: AddFoodEntryPayload) {
+        let id = onLog(payload)
+        withAnimation {
+            lastLogged = LoggedEntryNotice(entryID: id, name: payload.foodName, calories: payload.calories)
+        }
+        AccessibilityNotification.Announcement("Logged \(payload.foodName), \(Int(payload.calories)) calories").post()
+    }
+
+    private func undoLastLog() {
+        guard let notice = lastLogged else { return }
+        onUndoLog(notice.entryID)
+        withAnimation { lastLogged = nil }
+        AccessibilityNotification.Announcement("Removed \(notice.name)").post()
+    }
+
+    private func applyAllFoodsChoice() {
+        guard let choice = allFoodsChoice else { return }
+        allFoodsChoice = nil
+
+        switch choice {
+        case .food(let food):
+            draft.fill(with: food)
+            setFormOpen(true)
+        case .newFood(let name):
+            draft.name = name
+            draft.amount = ""
+            draft.caloriesText = ""
+            setFormOpen(true)
+            focus = .amount
+        }
     }
 
     private func openHealthDietaryHistory() {
@@ -421,6 +565,11 @@ private enum LogPreviewData {
         entry("Chicken adobo", "1 cup", 410, hour: 12, minute: 30)
     ]
 
+    static let catalog = [
+        FoodCatalogItem(name: "Pandesal", defaultAmountDescription: "1 piece", caloriesPerDefaultAmount: 240, isUserAdded: true),
+        FoodCatalogItem(name: "Turon", defaultAmountDescription: "2 pieces", caloriesPerDefaultAmount: 380)
+    ]
+
     static let yesterday = [
         entry("Champorado", "1 bowl", 320, hour: 7, minute: 40, daysAgo: 1),
         entry("Turon", "2 pieces", 380, hour: 15, minute: 30, daysAgo: 1)
@@ -432,7 +581,10 @@ private func logPreview(_ entries: [FoodEntry], useHealthSync: Bool) -> some Vie
         LogEntriesView(
             entries: entries,
             useHealthSync: useHealthSync,
-            onAddEntry: {},
+            foodCatalog: LogPreviewData.catalog,
+            savesNewFoodsByDefault: true,
+            onLog: { _ in UUID() },
+            onUndoLog: { _ in },
             onDeleteEntries: { _ in },
             onEditEntry: { _, _ in },
             onLogAgain: { _ in }

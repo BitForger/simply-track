@@ -7,7 +7,7 @@ This document describes the current architecture and major data flows for Pasa.
 Pasa is a SwiftUI + SwiftData app with three primary user surfaces:
 
 - `HomeDashboardView` for the day's progress, the week's consistency and weekly guardrail.
-- `LogEntriesView` for entry CRUD.
+- `LogEntriesView` for entry CRUD, with the inline entry form at the top.
 - `SettingsView` for profile, targets, sync, reminders, and catalog tools.
 
 `ContentView` orchestrates these surfaces, coordinating persistence and HealthKit-related refresh actions. `RootView` shows first-launch setup on a new install and `ContentView` otherwise.
@@ -22,6 +22,8 @@ pasa/
 ├── LogEntriesView.swift
 ├── SettingsView.swift
 ├── AddFoodEntrySheet.swift
+├── AllFoodsSheet.swift
+├── LogEntryForm.swift
 ├── Onboarding/
 │   ├── OnboardingFlowView.swift
 │   ├── WelcomeStepView.swift
@@ -68,6 +70,7 @@ pasa/
 │   ├── BodyUnits.swift
 │   ├── EntryPayloads.swift
 │   ├── FoodCatalogSeed.swift
+│   ├── FoodEntryDraft.swift
 │   ├── FoodEntryFormValidation.swift
 │   ├── NutritionGoal.swift
 │   ├── TDEEEquation.swift
@@ -145,6 +148,7 @@ Important behavior:
 ### FoodSuggestionService (`Services/FoodSuggestionService.swift`)
 
 - `recents(from:now:calendar:days:limit:)`: most often logged name + amount pairs of the last 30 days; values come from the newest entry. Placeholder Health samples ("Health Entry" / "Imported") are left out.
+- `isNewFood(_:catalog:)`: a trimmed, case-insensitive name that isn't in the catalog yet (blank is false). Gates "Save to Your Foods" in the sheet and the Log form.
 - `inlineMatches(query:recents:catalog:amount:calories:limit:)`: name matches for the Add Entry field, recents first, then Your Foods, then Suggested.
 - `catalogSections(_:query:)`: the filtered All Foods list.
 
@@ -225,6 +229,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 - The Sync section is one row, "Apple Health", with a phase icon and short value (`SyncPhaseIcon`, `SyncStatusFormatter.homeValue`). It opens `SyncDetailsView` (status, last synced, error text, Health entries today, active calories, Sync Now / Allow Health Access, iCloud state). `ContentView.syncNow()` is the Sync Now action.
 - The daily target is the headline. Order: Today, Week, Consistency, Targets, Sync. The Sync section is hidden where HealthKit isn't available.
+- A toolbar + ("Add Entry") opens the Add Entry sheet.
 - With no entries at all the Today card offers "Log a Meal". After a skipped setup it also shows "2,000 is a placeholder until you set your own." above "Personalize Target", and BMR/TDEE read "Not set".
   - **Today** card: totals, progress, "N left today" or "N over today", then the steam tally bowl, then "2 of 3 days on target this week" (forest; secondary gray when the count is 0, "First day of the week" on Sunday, "No full days logged yet" with no finished logged day) and "Not logged: Tuesday".
   - **Week** section: a "This week" total row with "N left · Dec 20 – Dec 26". It stays quiet unless the week is `.headingOver` ("Heading over weekly target" + "About 1,880 a day fits the rest of the week.", or "About 1,200 fits today." on Saturday) or `.above` ("Above weekly target" + "1,300 over this week."), both terracotta.
@@ -236,16 +241,23 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 ### LogEntriesView
 
+- The list starts with `LogEntryForm` (hidden in Edit mode), one line that opens. `FoodEntryDraft` (`Models/`) holds what's typed: `consumedAt` nil means "now" and is resolved at the moment of logging, `saveToCatalog` nil means the profile default. `LogEntriesView` owns the draft, `isFormOpen` (so hiding the form in Edit mode keeps the draft) and the `@FocusState`.
+  - Closed: the name field with a magnifying-glass All Foods button, then a row of recent chips ("Pandesal 240 +") that log at the current time with one tap. Recents are a snapshot (`FoodSuggestionService.recents`) refreshed on appear, when the app becomes active, and when entries change while it's empty, so chips don't move under the finger.
+  - Open (name focused or draft not blank): up to 3 suggestions, Amount | Calories, error, "Save to Your Foods" for a new name, then a time control ("Now" or a compact date picker) and a capsule Add. The form closes when focus leaves a blank draft with no custom time.
+  - After a log from here one row offers Undo (`onUndoLog`). It stays until the next log, Undo, leaving the tab, or the entry disappearing. VoiceOver gets "Logged …" / "Removed …".
+  - All Foods (`AllFoodsSheet.swift`, shared with the Add sheet) fills the draft on dismiss; "Add as New Food" focuses Amount.
+  - The floating Previous History button is hidden while a field is focused and in Edit mode.
 - Displays Today + Yesterday sections. Each header shows the day's total (same number as Home) when the day has entries.
 - Entries from other apps via Apple Health show a `heart.fill` (`pasaAbove`) before the time and read "From Apple Health" to VoiceOver.
-- Supports edit and delete operations.
+- Supports edit and delete operations. The view owns its `editMode`; while editing, the form and tab bar are hidden and Delete Selected sits in the bottom bar.
 - A leading swipe offers "Log Again", which copies the entry at the current time.
-- When both days are empty the sections are hidden and a `ContentUnavailableView` ("No Meals Yet", `PasaMark`, Add Entry button) is overlaid; the Edit button is hidden. If only one day is empty its section shows "Nothing logged today." / "Nothing logged yesterday." and no total. `useHealthSync` (from `ContentView`) picks the description and, on iOS < 26, adds an Open in Health action.
+- When both days are empty the day sections are hidden and a `ContentUnavailableView` ("No Meals Yet", `PasaMark`) sits in a clear list row below the form; the Edit button is hidden. There is no Add Entry button since the field is right above. If only one day is empty its section shows "Nothing logged today." / "Nothing logged yesterday." and no total. `useHealthSync` (from `ContentView`) picks the description and, on iOS < 26, adds an Open in Health action.
 - Provides Health app jump action for history on supported iOS versions.
 - `#Preview` states cover both empty, Today empty and Yesterday empty.
 
 ### AddFoodEntrySheet
 
+- Opened from Home (toolbar + and "Log a Meal"); the Log tab has its own inline form instead.
 - Sections: Time (applies to everything logged from the sheet), Recent, All Foods, Details.
 - Tapping a recent fills the form; its plus button logs at once and keeps the sheet open, with Undo.
 - All Foods is a nested searchable sheet. Typing a name shows up to 3 inline suggestions.
@@ -307,6 +319,7 @@ Tests live in `simply-trackTests/`. `simply_trackTests.swift` covers:
 Other files:
 
 - `FoodSuggestionServiceTests.swift`: recents ranking, inline matching, All Foods filtering.
+- `FoodEntryDraftTests.swift`: blank check, fill keeps the chosen time, payload time/trim/validity/save default, `isNewFood`.
 - `QuickLogUndoTests.swift`: quick-log session, delete by ID, Health write ordering.
 - `FoodEntryFormValidationTests.swift`: Save messages, calorie limits, import block reasons.
 - `SyncStatusTests.swift`: phase precedence, persisted last sync/error, Home and Sync details text.
@@ -321,7 +334,7 @@ Other files:
 - `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
 - `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun and Cancel write.
 
-Most recent run in this workspace context: 144 passed, 0 failed.
+Most recent run in this workspace context: 152 passed, 0 failed (iOS 26.5 simulator). On the iOS 26.2 simulator the test host crashes in `OnboardingFlowTests`, `SyncStatusTests` and one `QuickLogUndoTests` test (malloc "pointer being freed was not allocated"), with or without the Log form.
 
 ## Operational Notes
 

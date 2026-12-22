@@ -181,6 +181,13 @@ struct HomeDashboardView: View {
         }
         .pasaListBackground()
         .navigationTitle("Pasa")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button(action: onAddEntry) {
+                    Label("Add Entry", systemImage: "plus")
+                }
+            }
+        }
         .onAppear {
             isOnScreen = true
             syncDisplayedToday()
