@@ -33,7 +33,7 @@ struct TargetsSettingsView: View {
     }
 
     private var burnAdjustmentMultiplier: Double {
-        profile.nutritionGoal == .loseWeight ? 0.8 : 1.0
+        profile.nutritionGoal.burnMultiplier
     }
 
     private var burnAdjustmentSummary: String {

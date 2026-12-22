@@ -19,4 +19,9 @@ enum NutritionGoal: String, CaseIterable, Identifiable {
         case .loseWeight: return "Lose Weight"
         }
     }
+
+    /// The share of active calories burned that is added to the daily and weekly limit.
+    var burnMultiplier: Double {
+        self == .loseWeight ? 0.8 : 1.0
+    }
 }

@@ -123,6 +123,8 @@ pasa/
 - `weekRange(for:calendar:)`
 - `weeklyTotal(from:around:calendar:)`
 - `remainingWeeklyCalories(total:target:)`
+- `dailyLimit(target:goal:activeCalories:includesActiveCalories:)`: the target plus `goal.burnMultiplier` (`NutritionGoal`: 0.8 for lose weight, else 1.0) × active calories when Adjusted max is on. Home and the Log form both use it, so they can't disagree.
+- `remainingAfterMeal(calories:consumedAt:now:todayTotal:dailyLimit:calendar:)`: limit − today's total − the meal, negative when over. Nil without calories, without a limit (nil or ≤ 0), or when the meal isn't on today's date.
 
 Important behavior:
 
@@ -229,8 +231,8 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 - The Sync section is one row, "Apple Health", with a phase icon and short value (`SyncPhaseIcon`, `SyncStatusFormatter.homeValue`). It opens `SyncDetailsView` (status, last synced, error text, Health entries today, active calories, Sync Now / Allow Health Access, iCloud state). `ContentView.syncNow()` is the Sync Now action.
 - The daily target is the headline. Order: Today, Week, Consistency, Targets, Sync. The Sync section is hidden where HealthKit isn't available.
-- A toolbar + ("Add Entry") opens the Add Entry sheet.
-- With no entries at all the Today card offers "Log a Meal". After a skipped setup it also shows "2,000 is a placeholder until you set your own." above "Personalize Target", and BMR/TDEE read "Not set".
+- A floating "Log a Meal" button (`safeAreaInset` at the bottom trailing, always shown) opens the Add Entry sheet; there is no toolbar + and no button in the Today card.
+- After a skipped setup the Today card shows "2,000 is a placeholder until you set your own." above "Personalize Target", and BMR/TDEE read "Not set".
   - **Today** card: totals, progress, "N left today" or "N over today", then the steam tally bowl, then "2 of 3 days on target this week" (forest; secondary gray when the count is 0, "First day of the week" on Sunday, "No full days logged yet" with no finished logged day) and "Not logged: Tuesday".
   - **Week** section: a "This week" total row with "N left · Dec 20 – Dec 26". It stays quiet unless the week is `.headingOver` ("Heading over weekly target" + "About 1,880 a day fits the rest of the week.", or "About 1,200 fits today." on Saturday) or `.above` ("Above weekly target" + "1,300 over this week."), both terracotta.
   - **Consistency** section: "On target this week" (hidden with no finished logged day), Current streak, Logged this week.
@@ -246,6 +248,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
   - Open (name focused or draft not blank): up to 3 suggestions, Amount | Calories, error, "Save to Your Foods" for a new name, then a time control ("Now" or a compact date picker) and a capsule Add. The form closes when focus leaves a blank draft with no custom time.
   - After a log from here one row offers Undo (`onUndoLog`). It stays until the next log, Undo, leaving the tab, or the entry disappearing. VoiceOver gets "Logged …" / "Removed …".
   - All Foods (`AllFoodsSheet.swift`, shared with the Add sheet) fills the draft on dismiss; "Add as New Food" focuses Amount.
+  - `LogEntriesView` takes `dailyLimit: Double?` (from `ContentView`, nil without a profile). While the form is open and the calories are valid, its footer says "640 left today after this" (secondary) or "160 over today after this" (`pasaAbove`) above the missing-fields message, via `CalorieSummaryCalculator.remainingAfterMeal` using the draft's time (or now). It is hidden for another day's time.
   - The floating Previous History button is hidden while a field is focused and in Edit mode.
 - Displays Today + Yesterday sections. Each header shows the day's total (same number as Home) when the day has entries.
 - Entries from other apps via Apple Health show a `heart.fill` (`pasaAbove`) before the time and read "From Apple Health" to VoiceOver.
@@ -257,7 +260,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 ### AddFoodEntrySheet
 
-- Opened from Home (toolbar + and "Log a Meal"); the Log tab has its own inline form instead.
+- Opened from Home (the floating "Log a Meal" button); the Log tab has its own inline form instead.
 - Sections: Time (applies to everything logged from the sheet), Recent, All Foods, Details.
 - Tapping a recent fills the form; its plus button logs at once and keeps the sheet open, with Undo.
 - All Foods is a nested searchable sheet. Typing a name shows up to 3 inline suggestions.
@@ -324,6 +327,7 @@ Other files:
 - `FoodEntryFormValidationTests.swift`: Save messages, calorie limits, import block reasons.
 - `SyncStatusTests.swift`: phase precedence, persisted last sync/error, Home and Sync details text.
 - `SteamTallyGeometryTests.swift`: default vs accessibility bowl geometry, stroke spacing and containment, stroke height.
+- `DailyLimitTests.swift`: `burnMultiplier`, `dailyLimit` with and without active calories, `remainingAfterMeal` (left, over, other day, no limit, zero limit, no calories).
 - `WeekConsistencyTests.swift`: the worked examples (Sunday, normal midweek, forgotten day, heavy start, Saturday party, burn bonus, weekly target ≠ 7 × daily), band and boundary cases, zero/negative target guards, and the bowl's VoiceOver text ("Tuesday not logged").
 - `SettingsSummaryTests.swift`: root values, target clamping, debounced/immediate/flush saves.
 - `TodayStrokeAnimationTests.swift`: none / grow / cross-fade planning.
@@ -334,7 +338,7 @@ Other files:
 - `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
 - `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun and Cancel write.
 
-Most recent run in this workspace context: 152 passed, 0 failed (iOS 26.5 simulator). On the iOS 26.2 simulator the test host crashes in `OnboardingFlowTests`, `SyncStatusTests` and one `QuickLogUndoTests` test (malloc "pointer being freed was not allocated"), with or without the Log form.
+Most recent run in this workspace context: 160 passed, 0 failed (iOS 26.5 simulator). On the iOS 26.2 simulator the test host crashes in `OnboardingFlowTests`, `SyncStatusTests` and one `QuickLogUndoTests` test (malloc "pointer being freed was not allocated"), with or without the Log form.
 
 ## Operational Notes
 

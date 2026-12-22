@@ -47,6 +47,17 @@ struct ContentView: View {
     private var useHealthSync: Bool { profile?.useHealthSync ?? false }
     private var includeActiveCaloriesInMax: Bool { profile?.includeActiveCaloriesInMax ?? false }
 
+    /// Today's limit as Home shows it. Nil without a profile.
+    private var dailyLimit: Double? {
+        guard let profile else { return nil }
+        return CalorieSummaryCalculator.dailyLimit(
+            target: profile.dailyCalorieTarget,
+            goal: profile.nutritionGoal,
+            activeCalories: dailyActiveCaloriesBurned,
+            includesActiveCalories: includeActiveCaloriesInMax
+        )
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             TabView {
@@ -77,6 +88,7 @@ struct ContentView: View {
                     useHealthSync: useHealthSync,
                     foodCatalog: foodCatalog,
                     savesNewFoodsByDefault: profile?.autoSaveToCatalog ?? true,
+                    dailyLimit: dailyLimit,
                     onLog: { addEntry($0) },
                     onUndoLog: { deleteEntries(ids: [$0]) },
                     onDeleteEntries: deleteEntries,

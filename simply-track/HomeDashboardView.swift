@@ -58,7 +58,7 @@ struct HomeDashboardView: View {
     }
 
     private var burnAdjustmentMultiplier: Double {
-        profile.nutritionGoal == .loseWeight ? 0.8 : 1.0
+        profile.nutritionGoal.burnMultiplier
     }
 
     private var baseDailyTarget: Double {
@@ -70,7 +70,7 @@ struct HomeDashboardView: View {
     }
 
     private var adjustedDailyBonus: Double {
-        includeActiveCaloriesInMax ? (dailyActiveCaloriesBurned * burnAdjustmentMultiplier) : 0
+        dailyTarget - baseDailyTarget
     }
 
     private var adjustedWeeklyBonus: Double {
@@ -78,7 +78,12 @@ struct HomeDashboardView: View {
     }
 
     private var dailyTarget: Double {
-        baseDailyTarget + adjustedDailyBonus
+        CalorieSummaryCalculator.dailyLimit(
+            target: baseDailyTarget,
+            goal: profile.nutritionGoal,
+            activeCalories: dailyActiveCaloriesBurned,
+            includesActiveCalories: includeActiveCaloriesInMax
+        )
     }
 
     private var weeklyTarget: Double {
@@ -181,12 +186,10 @@ struct HomeDashboardView: View {
         }
         .pasaListBackground()
         .navigationTitle("Pasa")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button(action: onAddEntry) {
-                    Label("Add Entry", systemImage: "plus")
-                }
-            }
+        .safeAreaInset(edge: .bottom, alignment: .trailing) {
+            logMealButton
+                .padding(.trailing, 16)
+                .padding(.bottom, 12)
         }
         .onAppear {
             isOnScreen = true
@@ -196,6 +199,24 @@ struct HomeDashboardView: View {
         .onChange(of: todayCalories) { _, _ in
             // Off screen, keep the old value so the stroke grows the next time Home appears.
             if isOnScreen { syncDisplayedToday() }
+        }
+    }
+
+    @ViewBuilder
+    private var logMealButton: some View {
+        let button = Button(action: onAddEntry) {
+            Label("Log a Meal", systemImage: "plus")
+                .pasaProminentLabel()
+        }
+        if #available(iOS 26.0, *) {
+            button
+                .buttonStyle(.glassProminent)
+                .tint(.pasaDaily)
+        } else {
+            button
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .tint(.pasaDaily)
         }
     }
 
@@ -263,10 +284,6 @@ struct HomeDashboardView: View {
                 Text("Not logged: \(notLoggedNames(summary.notLoggedDays))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-            }
-            if entries.isEmpty {
-                Button("Log a Meal", action: onAddEntry)
-                    .buttonStyle(.bordered)
             }
             if showsStartingTarget {
                 Text("\(Int(baseDailyTarget).formatted()) is a placeholder until you set your own.")

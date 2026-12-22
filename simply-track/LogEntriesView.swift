@@ -35,6 +35,8 @@ struct LogEntriesView: View {
     let useHealthSync: Bool
     let foodCatalog: [FoodCatalogItem]
     let savesNewFoodsByDefault: Bool
+    /// Today's limit with any burn bonus, or nil when there's no profile.
+    let dailyLimit: Double?
     let onLog: (AddFoodEntryPayload) -> UUID
     let onUndoLog: (UUID) -> Void
     let onDeleteEntries: (IndexSet) -> Void
@@ -186,6 +188,8 @@ struct LogEntriesView: View {
             recents: recentFoods,
             catalog: foodCatalog,
             savesByDefault: savesNewFoodsByDefault,
+            todayTotal: todayCalories,
+            dailyLimit: dailyLimit,
             notice: lastLogged,
             onAdd: addDraft,
             onLogRecent: logRecent,
@@ -576,13 +580,14 @@ private enum LogPreviewData {
     ]
 }
 
-private func logPreview(_ entries: [FoodEntry], useHealthSync: Bool) -> some View {
+private func logPreview(_ entries: [FoodEntry], useHealthSync: Bool, dailyLimit: Double? = 2_000) -> some View {
     NavigationStack {
         LogEntriesView(
             entries: entries,
             useHealthSync: useHealthSync,
             foodCatalog: LogPreviewData.catalog,
             savesNewFoodsByDefault: true,
+            dailyLimit: dailyLimit,
             onLog: { _ in UUID() },
             onUndoLog: { _ in },
             onDeleteEntries: { _ in },

@@ -25,6 +25,8 @@ struct LogEntryForm: View {
     let recents: [FoodSuggestion]
     let catalog: [FoodCatalogItem]
     let savesByDefault: Bool
+    let todayTotal: Double
+    let dailyLimit: Double?
     let notice: LoggedEntryNotice?
     let onAdd: () -> Void
     let onLogRecent: (FoodSuggestion) -> Void
@@ -57,8 +59,8 @@ struct LogEntryForm: View {
                 actionRow
             }
         } footer: {
-            if isOpen, let message = draft.validation.missingFieldsMessage {
-                Text(message)
+            if isOpen {
+                footer
             }
         }
         .pasaRowBackground()
@@ -81,6 +83,41 @@ struct LogEntryForm: View {
             }
             .listSectionSpacing(sectionSpacing)
         }
+    }
+
+    // MARK: Footer
+
+    /// What's left of today after this meal, above what's still missing.
+    @ViewBuilder
+    private var footer: some View {
+        let remaining = CalorieSummaryCalculator.remainingAfterMeal(
+            calories: draft.validation.validCalories,
+            consumedAt: draft.consumedAt ?? .now,
+            now: .now,
+            todayTotal: todayTotal,
+            dailyLimit: dailyLimit
+        )
+        let missing = draft.validation.missingFieldsMessage
+        if remaining != nil || missing != nil {
+            VStack(alignment: .leading, spacing: 4) {
+                if let remaining {
+                    remainingText(remaining)
+                }
+                if let missing {
+                    Text(missing)
+                }
+            }
+        }
+    }
+
+    private func remainingText(_ remaining: Double) -> some View {
+        let isOver = remaining < 0
+        let number = Int(abs(remaining)).formatted()
+        return Text(isOver ? "\(number) over today after this" : "\(number) left today after this")
+            .fontDesign(.rounded)
+            .monospacedDigit()
+            .foregroundStyle(isOver ? Color.pasaAbove : Color.secondary)
+            .contentTransition(.numericText(value: remaining))
     }
 
     // MARK: Rows
