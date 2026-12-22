@@ -47,6 +47,18 @@ final class FoodSuggestionServiceTests: XCTestCase {
         )
     }
 
+    func testPayloadCarriesTheFoodAndTheChosenTimeAndSaveFlag() {
+        let food = FoodSuggestion(name: "Turon", amountDescription: "1 piece", calories: 180, origin: .recent)
+        let payload = food.payload(consumedAt: now, saveToCatalog: false)
+        XCTAssertEqual(payload, AddFoodEntryPayload(
+            foodName: "Turon",
+            amountDescription: "1 piece",
+            calories: 180,
+            consumedAt: now,
+            saveToCatalog: false
+        ))
+    }
+
     func testRecentsExcludeHealthPlaceholders() {
         let placeholders = (0..<10).map { _ in entry("Health Entry", "Imported") }
         XCTAssertEqual(recents(placeholders + [entry("Banana")]).map(\.name), ["Banana"])

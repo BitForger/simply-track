@@ -74,6 +74,9 @@ struct ContentView: View {
                     lastSyncError: syncCoordinator.lastErrorDescription,
                     onPersonalizeTarget: { openSetup(.personalize) },
                     onAddEntry: { showingAddEntrySheet = true },
+                    savesNewFoodsByDefault: profile?.autoSaveToCatalog ?? true,
+                    onLog: { addEntry($0) },
+                    onUndoLog: { deleteEntries(ids: [$0]) },
                     onSyncNow: syncNow,
                     onAllowHealthAccess: { _ = await authorizeAndSyncHealthKit() }
                 )

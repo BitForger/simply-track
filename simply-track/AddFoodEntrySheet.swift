@@ -286,15 +286,7 @@ struct AddFoodEntrySheet: View {
     }
 
     private func quickLog(_ food: FoodSuggestion) {
-        let entryID = onQuickLog(
-            AddFoodEntryPayload(
-                foodName: food.name,
-                amountDescription: food.amountDescription,
-                calories: food.calories,
-                consumedAt: consumedAt,
-                saveToCatalog: quickLogSavesToCatalog
-            )
-        )
+        let entryID = onQuickLog(food.payload(consumedAt: consumedAt, saveToCatalog: quickLogSavesToCatalog))
         quickLogs.record(food.id, entryID: entryID, consumedAt: consumedAt)
         AccessibilityNotification.Announcement("Logged \(food.name), \(Int(food.calories)) calories").post()
     }

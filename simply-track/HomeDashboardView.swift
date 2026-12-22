@@ -4,6 +4,7 @@ import SwiftData
 struct HomeDashboardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
     @Query private var profiles: [UserProfile]
 
     /// What the bowl last drew for today, so a new total can grow from it when Home is next on screen.
@@ -11,6 +12,9 @@ struct HomeDashboardView: View {
     @State private var displayedDay: Date?
     @State private var isOnScreen = false
     @State private var strokeAnimation: Animation?
+    /// A snapshot, refreshed on appear, when the app becomes active and when entries change while it's empty.
+    @State private var recentFoods: [FoodSuggestion] = []
+    @State private var lastLogged: LoggedEntryNotice?
     @AppStorage(FirstUseDay.defaultsKey) private var firstUseDay: Double = 0
     @AppStorage(OnboardingGate.startingTargetKey) private var skippedSetup = false
 
@@ -26,6 +30,9 @@ struct HomeDashboardView: View {
     let lastSyncError: String?
     let onPersonalizeTarget: () -> Void
     let onAddEntry: () -> Void
+    let savesNewFoodsByDefault: Bool
+    let onLog: (AddFoodEntryPayload) -> UUID
+    let onUndoLog: (UUID) -> Void
     let onSyncNow: () async -> Void
     let onAllowHealthAccess: () async -> Void
 
@@ -132,6 +139,19 @@ struct HomeDashboardView: View {
                 dailyCard(week: week, summary: summary)
                     .pasaRowBackground()
             }
+            .listSectionSpacing(QuickLogLayout.sectionSpacing)
+
+            Section {
+                RecentFoodChips(recents: recentFoods, onLog: logRecent, onLogMeal: onAddEntry)
+            }
+            .listSectionSpacing(QuickLogLayout.sectionSpacing)
+
+            if let lastLogged {
+                Section {
+                    LoggedEntryRow(notice: lastLogged, onUndo: undoLastLog)
+                }
+                .listSectionSpacing(QuickLogLayout.sectionSpacing)
+            }
 
             Section("Week") {
                 weekRows(summary: summary, todayIndex: week.todayIndex)
@@ -186,38 +206,48 @@ struct HomeDashboardView: View {
         }
         .pasaListBackground()
         .navigationTitle("Pasa")
-        .safeAreaInset(edge: .bottom, alignment: .trailing) {
-            logMealButton
-                .padding(.trailing, 16)
-                .padding(.bottom, 12)
-        }
         .onAppear {
             isOnScreen = true
             syncDisplayedToday()
+            refreshRecents()
         }
-        .onDisappear { isOnScreen = false }
+        .onDisappear {
+            isOnScreen = false
+            lastLogged = nil
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refreshRecents() }
+        }
+        .onChange(of: entries.count) { _, _ in
+            if recentFoods.isEmpty { refreshRecents() }
+            if let lastLogged, !entries.contains(where: { $0.id == lastLogged.entryID }) {
+                self.lastLogged = nil
+            }
+        }
         .onChange(of: todayCalories) { _, _ in
             // Off screen, keep the old value so the stroke grows the next time Home appears.
             if isOnScreen { syncDisplayedToday() }
         }
     }
 
-    @ViewBuilder
-    private var logMealButton: some View {
-        let button = Button(action: onAddEntry) {
-            Label("Log a Meal", systemImage: "plus")
-                .pasaProminentLabel()
+    private func refreshRecents() {
+        recentFoods = FoodSuggestionService.recents(from: entries, now: .now)
+    }
+
+    private func logRecent(_ food: FoodSuggestion) {
+        let payload = food.payload(consumedAt: .now, saveToCatalog: savesNewFoodsByDefault)
+        let id = onLog(payload)
+        withAnimation {
+            lastLogged = LoggedEntryNotice(entryID: id, name: payload.foodName, calories: payload.calories)
         }
-        if #available(iOS 26.0, *) {
-            button
-                .buttonStyle(.glassProminent)
-                .tint(.pasaDaily)
-        } else {
-            button
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .tint(.pasaDaily)
-        }
+        AccessibilityNotification.Announcement("Logged \(payload.foodName), \(Int(payload.calories)) calories").post()
+    }
+
+    private func undoLastLog() {
+        guard let notice = lastLogged else { return }
+        onUndoLog(notice.entryID)
+        withAnimation { lastLogged = nil }
+        AccessibilityNotification.Announcement("Removed \(notice.name)").post()
     }
 
     /// Moves the bowl's today stroke to today's real total, with the motion `TodayStrokeAnimation` picks.

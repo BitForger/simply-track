@@ -24,6 +24,7 @@ pasa/
 ├── AddFoodEntrySheet.swift
 ├── AllFoodsSheet.swift
 ├── LogEntryForm.swift
+├── QuickLogRow.swift
 ├── EntryFormFooter.swift
 ├── Onboarding/
 │   ├── OnboardingFlowView.swift
@@ -232,7 +233,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 - The Sync section is one row, "Apple Health", with a phase icon and short value (`SyncPhaseIcon`, `SyncStatusFormatter.homeValue`). It opens `SyncDetailsView` (status, last synced, error text, Health entries today, active calories, Sync Now / Allow Health Access, iCloud state). `ContentView.syncNow()` is the Sync Now action.
 - The daily target is the headline. Order: Today, Week, Consistency, Targets, Sync. The Sync section is hidden where HealthKit isn't available.
-- A floating "Log a Meal" button (`safeAreaInset` at the bottom trailing, always shown) opens the Add Entry sheet; there is no toolbar + and no button in the Today card.
+- A quick log row sits right under the Today card (`QuickLogRow.swift`, always shown): `RecentFoodChips` with a filled "Log a Meal" chip first (opens the Add Entry sheet), then the recent foods. Tapping a recent logs it at the current time (`FoodSuggestion.payload(consumedAt:saveToCatalog:)`, `savesNewFoodsByDefault`) and a `LoggedEntryRow` with Undo appears under it until the next log, Undo, leaving Home or the entry disappearing. Recents are a snapshot refreshed on appear, when the app becomes active and when entries change while it's empty. There is no floating button, toolbar + or button in the Today card.
 - After a skipped setup the Today card shows "2,000 is a placeholder until you set your own." above "Personalize Target", and BMR/TDEE read "Not set".
   - **Today** card: totals, progress, "N left today" or "N over today", then the steam tally bowl, then "2 of 3 days on target this week" (forest; secondary gray when the count is 0, "First day of the week" on Sunday, "No full days logged yet" with no finished logged day) and "Not logged: Tuesday".
   - **Week** section: a "This week" total row with "N left · Dec 20 – Dec 26". It stays quiet unless the week is `.headingOver` ("Heading over weekly target" + "About 1,880 a day fits the rest of the week.", or "About 1,200 fits today." on Saturday) or `.above` ("Above weekly target" + "1,300 over this week."), both terracotta.
@@ -251,6 +252,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
   - All Foods (`AllFoodsSheet.swift`, shared with the Add sheet) fills the draft on dismiss; "Add as New Food" focuses Amount.
   - `LogEntriesView` takes `dailyLimit: Double?` (from `ContentView`, nil without a profile). While the form is open and the calories are valid, its footer (`EntryFormFooter`, shared with the Add Entry sheet) says "640 left today after this" (secondary) or "160 over today after this" (`pasaAbove`) above the missing-fields message, via `CalorieSummaryCalculator.remainingAfterMeal` using the draft's time (or now). It is hidden for another day's time.
   - The floating Previous History button is hidden while a field is focused and in Edit mode.
+- The recent chips and the "Logged … / Undo" row are `RecentFoodChips` and `LoggedEntryRow` from `QuickLogRow.swift`, shared with Home.
 - Displays Today + Yesterday sections. Each header shows the day's total (same number as Home) when the day has entries.
 - Entries from other apps via Apple Health show a `heart.fill` (`pasaAbove`) before the time and read "From Apple Health" to VoiceOver.
 - Supports edit and delete operations. The view owns its `editMode`; while editing, the form and tab bar are hidden and Delete Selected sits in the bottom bar.
@@ -261,7 +263,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 ### AddFoodEntrySheet
 
-- Opened from Home (the floating "Log a Meal" button); the Log tab has its own inline form instead.
+- Opened from Home (the "Log a Meal" chip in the quick log row); the Log tab has its own inline form instead.
 - Sections: Time (applies to everything logged from the sheet), Recent, All Foods, Details.
 - Tapping a recent fills the form; its plus button logs at once and keeps the sheet open, with Undo.
 - All Foods is a nested searchable sheet. Typing a name shows up to 3 inline suggestions.

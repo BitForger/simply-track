@@ -15,6 +15,17 @@ struct FoodSuggestion: Identifiable, Hashable {
     var caloriesText: String {
         calories == calories.rounded() ? String(Int(calories)) : String(calories)
     }
+
+    /// What logging this food in one tap adds.
+    func payload(consumedAt: Date, saveToCatalog: Bool) -> AddFoodEntryPayload {
+        AddFoodEntryPayload(
+            foodName: name,
+            amountDescription: amountDescription,
+            calories: calories,
+            consumedAt: consumedAt,
+            saveToCatalog: saveToCatalog
+        )
+    }
 }
 
 /// Ranking and matching rules for the Add Entry sheet.

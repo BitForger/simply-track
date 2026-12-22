@@ -4,20 +4,12 @@ enum LogEntryField: Hashable {
     case name, amount, calories
 }
 
-/// What the last log from the Log tab was, so one row can offer to undo it.
-struct LoggedEntryNotice: Equatable {
-    let entryID: UUID
-    let name: String
-    let calories: Double
-}
-
 /// The one-line entry form at the top of the Log list. Returns list sections, so it belongs inside a `List`.
 struct LogEntryForm: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// Lets the 44 pt icon buttons reach into the row's own padding, so the row keeps its normal height.
-    private let rowOverlap: CGFloat = 11
-    private let sectionSpacing: CGFloat = 12
+    private let rowOverlap = QuickLogLayout.rowOverlap
+    private let sectionSpacing = QuickLogLayout.sectionSpacing
 
     @Binding var draft: FoodEntryDraft
     let isOpen: Bool
@@ -73,18 +65,14 @@ struct LogEntryForm: View {
 
         if !isOpen && !recents.isEmpty {
             Section {
-                recentChips
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets())
+                RecentFoodChips(recents: recents, onLog: onLogRecent)
             }
             .listSectionSpacing(sectionSpacing)
         }
 
         if let notice {
             Section {
-                loggedRow(notice)
-                    .pasaRowBackground()
+                LoggedEntryRow(notice: notice, onUndo: onUndo)
             }
             .listSectionSpacing(sectionSpacing)
         }
@@ -204,61 +192,6 @@ struct LogEntryForm: View {
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Use current time")
             }
-        }
-    }
-
-    private var recentChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(recents) { food in
-                    chip(food)
-                }
-            }
-        }
-        .scrollClipDisabled()
-    }
-
-    private func chip(_ food: FoodSuggestion) -> some View {
-        let calories = Int(food.calories).formatted()
-
-        return Button {
-            onLogRecent(food)
-        } label: {
-            HStack(spacing: 6) {
-                Text(food.name)
-                Text(calories)
-                    .font(.subheadline)
-                    .fontDesign(.rounded)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                Image(systemName: "plus")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.pasaDaily)
-            }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 44)
-            .background(Color.pasaCard, in: Capsule())
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Log \(food.name), \(food.amountDescription), \(calories) calories")
-    }
-
-    private func loggedRow(_ notice: LoggedEntryNotice) -> some View {
-        HStack {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(Color.pasaDaily)
-                .accessibilityHidden(true)
-            Text("Logged \(notice.name)")
-            Spacer()
-            Button(action: onUndo) {
-                Text("Undo")
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.borderless)
-            .padding(.vertical, -rowOverlap)
-            .accessibilityLabel("Undo \(notice.name)")
         }
     }
 

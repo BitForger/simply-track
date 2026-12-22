@@ -374,15 +374,7 @@ struct LogEntriesView: View {
     }
 
     private func logRecent(_ food: FoodSuggestion) {
-        record(
-            AddFoodEntryPayload(
-                foodName: food.name,
-                amountDescription: food.amountDescription,
-                calories: food.calories,
-                consumedAt: .now,
-                saveToCatalog: savesNewFoodsByDefault
-            )
-        )
+        record(food.payload(consumedAt: .now, saveToCatalog: savesNewFoodsByDefault))
     }
 
     private func record(_ payload: AddFoodEntryPayload) {
