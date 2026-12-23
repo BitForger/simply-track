@@ -28,6 +28,7 @@ pasa/
 ├── QuickLogRow.swift
 ├── WaterCard.swift
 ├── WaterAmountSheet.swift
+├── WaterDayView.swift
 ├── EntryFormFooter.swift
 ├── Onboarding/
 │   ├── OnboardingFlowView.swift
@@ -284,6 +285,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Displays Today + Yesterday sections. Each header shows the day's total (same number as Home) when the day has entries.
 - Entries from other apps via Apple Health show a `heart.fill` (`pasaAbove`) before the time and read "From Apple Health" to VoiceOver.
 - Supports edit and delete operations. The view owns its `editMode`; while editing, the form and tab bar are hidden and Delete Selected sits in the bottom bar.
+- While water is tracked, each day with water ends in one `WaterDayRow` ("Water, 4 times, 1,250 mL"), hidden in Edit mode. It opens `WaterDayView`: the day's drinks, newest first, to edit (`WaterAmountSheet(editing:)`) or delete. A day with only water shows no "Nothing logged" line, and its header has no calorie total.
 - A leading swipe offers "Log Again", which copies the entry at the current time.
 - When both days are empty the day sections are hidden and a `ContentUnavailableView` ("No Meals Yet", `PasaMark`) sits in a clear list row below the form; the Edit button is hidden. There is no Add Entry button since the field is right above. If only one day is empty its section shows "Nothing logged today." / "Nothing logged yesterday." and no total. `useHealthSync` (from `ContentView`) picks the description and, on iOS < 26, adds an Open in Health action.
 - Provides Health app jump action for history on supported iOS versions.

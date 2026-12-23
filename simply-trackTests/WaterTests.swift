@@ -220,4 +220,18 @@ final class WaterSchemaMigrationTests: XCTestCase {
         try context.save()
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<WaterEntry>()), 1)
     }
+
+    func testDayEntriesAreThatDaysNewestFirst() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let day = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 23)))
+        func entry(_ milliliters: Double, hour: Double) -> WaterEntry {
+            WaterEntry(milliliters: milliliters, consumedAt: day.addingTimeInterval(hour * 3_600))
+        }
+        let entries = [entry(250, hour: 8), entry(500, hour: -1), entry(300, hour: 13), entry(400, hour: 24)]
+
+        let result = WaterTargetCalculator.entries(entries, on: day, calendar: calendar)
+
+        XCTAssertEqual(result.map(\.milliliters), [300, 250])
+    }
 }

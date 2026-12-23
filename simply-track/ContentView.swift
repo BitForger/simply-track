@@ -34,7 +34,7 @@ struct ContentView: View {
     /// False right after a restore, so nothing is made that would compete with what is still arriving.
     var createsMissingData = true
 
-    /// Only today's water is shown. The lower bound only gets older as the app stays open, so it never
+    /// Home shows today's water and Log also yesterday's. The lower bound only gets older as the app stays open, so it never
     /// cuts off a later day.
     private static var recentWater: FetchDescriptor<WaterEntry> {
         let calendar = Calendar.current
@@ -119,7 +119,10 @@ struct ContentView: View {
                     onUndoLog: { deleteEntries(ids: [$0]) },
                     onDeleteEntries: deleteEntries,
                     onEditEntry: updateEntry,
-                    onLogAgain: logAgain
+                    onLogAgain: logAgain,
+                    waterEntries: profile?.tracksWater == true ? waterEntries : [],
+                    onEditWater: updateWater,
+                    onDeleteWater: { deleteWater(id: $0) }
                 )
             }
             .tabItem {
@@ -333,6 +336,13 @@ struct ContentView: View {
         }
         savedEntryCount += 1
         return entry.id
+    }
+
+    @MainActor private func updateWater(_ entry: WaterEntry, milliliters: Double, consumedAt: Date) {
+        entry.milliliters = milliliters
+        entry.consumedAt = consumedAt
+        entry.updatedAt = .now
+        savedEntryCount += 1
     }
 
     @MainActor private func deleteWater(id: UUID) {
