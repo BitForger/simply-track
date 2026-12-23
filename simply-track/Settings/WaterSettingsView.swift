@@ -49,6 +49,7 @@ struct WaterSettingsView: View {
                     breakdownSection
                 }
                 adjustSection
+                WaterReminderSection()
                 customSection
             }
         }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Logs an amount of water other than the one-tap ones, now or earlier.
+/// Logs an amount of water other than the one-tap ones, now or earlier, or edits one already logged.
 struct WaterAmountSheet: View {
     private static let allowedMilliliters = 1.0...3_000.0
 
@@ -10,8 +10,26 @@ struct WaterAmountSheet: View {
     /// Millilitres and when it was drunk.
     let onSave: (Double, Date) -> Void
 
-    @State private var amountText = ""
-    @State private var consumedAt = Date()
+    @State private var amountText: String
+    @State private var consumedAt: Date
+    private let original: (milliliters: Double, text: String)?
+
+    init(units: BodyUnits, onSave: @escaping (Double, Date) -> Void) {
+        self.units = units
+        self.onSave = onSave
+        original = nil
+        _amountText = State(initialValue: "")
+        _consumedAt = State(initialValue: .now)
+    }
+
+    init(editing entry: WaterEntry, units: BodyUnits, onSave: @escaping (Double, Date) -> Void) {
+        self.units = units
+        self.onSave = onSave
+        let text = String(WaterVolume.displayValue(milliliters: entry.milliliters, units: units))
+        original = (entry.milliliters, text)
+        _amountText = State(initialValue: text)
+        _consumedAt = State(initialValue: entry.consumedAt)
+    }
 
     private var amountBinding: Binding<String> {
         Binding(
@@ -21,6 +39,8 @@ struct WaterAmountSheet: View {
     }
 
     private var validMilliliters: Double? {
+        // An untouched amount isn't converted back, which would nudge it in fluid ounces.
+        if let original, original.text == amountText { return original.milliliters }
         guard let value = Double(amountText) else { return nil }
         let milliliters = WaterVolume.milliliters(fromDisplayValue: value, units: units)
         return Self.allowedMilliliters.contains(milliliters) ? milliliters : nil
@@ -45,7 +65,7 @@ struct WaterAmountSheet: View {
                 .pasaRowBackground()
             }
             .pasaListBackground()
-            .navigationTitle("Log Water")
+            .navigationTitle(original == nil ? "Log Water" : "Edit Water")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

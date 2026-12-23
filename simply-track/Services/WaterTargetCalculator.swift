@@ -88,9 +88,14 @@ struct WaterTargetCalculator {
     }
 
     static func dailyTotal(from entries: [WaterEntry], on day: Date, calendar: Calendar = .current) -> Double {
+        self.entries(entries, on: day, calendar: calendar).reduce(0) { $0 + $1.milliliters }
+    }
+
+    /// The day's drinks, newest first.
+    static func entries(_ entries: [WaterEntry], on day: Date, calendar: Calendar = .current) -> [WaterEntry] {
         entries
             .filter { calendar.isDate($0.consumedAt, inSameDayAs: day) }
-            .reduce(0) { $0 + $1.milliliters }
+            .sorted { $0.consumedAt > $1.consumedAt }
     }
 
     private static func roundedToStep(_ milliliters: Double) -> Double {

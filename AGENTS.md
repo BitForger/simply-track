@@ -28,6 +28,8 @@ pasa/
 ├── QuickLogRow.swift
 ├── WaterCard.swift
 ├── WaterAmountSheet.swift
+├── WaterDayView.swift
+├── WaterReminderRefresher.swift
 ├── EntryFormFooter.swift
 ├── Onboarding/
 │   ├── OnboardingFlowView.swift
@@ -42,9 +44,11 @@ pasa/
 ├── Settings/
 │   ├── HealthFoodImportModel.swift
 │   ├── PrivacySyncSettingsView.swift
+│   ├── NotificationPermissionNotice.swift
 │   ├── ProfileSettingsView.swift
 │   ├── TargetsSettingsView.swift
 │   ├── WaterSettingsView.swift
+│   ├── WaterReminderSection.swift
 │   └── YourFoodsSettingsView.swift
 ├── Services/
 │   ├── CalorieSummaryCalculator.swift
@@ -70,6 +74,11 @@ pasa/
 │   ├── SyncStatusFormatter.swift
 │   ├── TargetInput.swift
 │   ├── TodayStrokeAnimation.swift
+│   ├── WaterNotificationDelegate.swift
+│   ├── WaterReminderManager.swift
+│   ├── WaterReminderPlanner.swift
+│   ├── WaterReminderRefresh.swift
+│   ├── WaterReminderSchedule.swift
 │   ├── WaterTargetCalculator.swift
 │   ├── WaterWidgetSync.swift
 │   └── WeekConsistencyCalculator.swift
@@ -248,6 +257,14 @@ The `PasaWidgets` extension (`dev.bitforger.simplytrack.widgets`) has one "Water
 - A widget log reaches SwiftData, and so other devices, only when Pasa next opens.
 - Widget colors are copies of `PasaWater`, `PasaCard` and `PasaOnAccent` in `PasaWidgets/Assets.xcassets`; change both together. Tinted and vibrant modes draw the glass in the system foreground with translucent buttons.
 
+### Water reminders (`Services/WaterReminder*.swift`)
+
+- Only when behind. `WaterReminderSchedule` (UserDefaults `waterReminderSchedule`, per device): off, 9:00 to 20:00, at most 4 a day (2–6), window at least 2 hours. `checkpoints` are evenly spaced strictly inside the window, rounded to 5 minutes.
+- `WaterReminderPlanner.plan(...)` is pure. Today keeps a future checkpoint only if the total is more than 250 mL under `target × elapsed share of the window`; the body names that gap, at most 500 mL (16 fl oz). The next 2 days get every checkpoint, so reminders stop if the app isn't opened. After 1,000 mL within an hour, checkpoints wait until an hour after it. One-shot calendar triggers, IDs `water-reminder-<yyyyMMdd>-<index>`.
+- `WaterReminderManager.shared` makes the pending `water-reminder-` requests match the plan, never touching meal ones. Updates run one at a time and the newest wins. It removes them all with water or reminders off or without permission, and prompts only with `promptIfNeeded`.
+- `WaterReminderRefresh` builds the input from the store (today's active energy is remembered for launches that read no Health data) and handles the "Log 250 mL" / "Log 500 mL" (8 / 16 fl oz) buttons, whose identifiers carry the mL. `WaterNotificationDelegate` is installed in `PasaApp.init` so a background launch gets the tap; it saves to the main context and reschedules. Nothing is shown while the app is open.
+- `WaterReminderRefresher`, a modifier on `ContentView`, reschedules on launch, on becoming active and when today's water, the target, tracking, units or the day change.
+
 ## First-launch setup
 
 - `OnboardingGate.evaluate` runs in `PasaApp.init`, before any view can write. Setup shows only on an install with no trace of earlier use: no `onboarding.v1.done`, no finished profile, no profile, catalog item, entry, water entry or earlier-build UserDefaults key. A store that can't be read skips setup. `onboarding.v1.pending` brings back a setup that was cut short.
@@ -313,6 +330,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Displays Today + Yesterday sections. Each header shows the day's total (same number as Home) when the day has entries.
 - Entries from other apps via Apple Health show a `heart.fill` (`pasaAbove`) before the time and read "From Apple Health" to VoiceOver.
 - Supports edit and delete operations. The view owns its `editMode`; while editing, the form and tab bar are hidden and Delete Selected sits in the bottom bar.
+- While water is tracked, each day with water ends in one `WaterDayRow` ("Water, 4 times, 1,250 mL"), hidden in Edit mode. It opens `WaterDayView`: the day's drinks, newest first, to edit (`WaterAmountSheet(editing:)`) or delete. A day with only water shows no "Nothing logged" line, and its header has no calorie total.
 - A leading swipe offers "Log Again", which copies the entry at the current time.
 - When both days are empty the day sections are hidden and a `ContentUnavailableView` ("No Meals Yet", `PasaMark`) sits in a clear list row below the form; the Edit button is hidden. There is no Add Entry button since the field is right above. If only one day is empty its section shows "Nothing logged today." / "Nothing logged yesterday." and no total. `useHealthSync` (from `ContentView`) picks the description and, on iOS < 26, adds an Open in Health action.
 - Provides Health app jump action for history on supported iOS versions.
@@ -341,6 +359,7 @@ The root is a short list: five links with a value each (Profile, Targets, Water,
 - `ProfileSettingsView`: Body (units, sex, age, height, weight wheels, activity level; the footer shows the activity multiplier) and Metabolism (TDEE equation link, BMR, TDEE).
 - `TargetsSettingsView`: Your Targets (daily and weekly fields, "Done" while one is focused), Goal, Recommendations, Active Calories. Field text is clamped by `TargetInput` (800–6,000 and 5,600–42,000). Leaving the page with a field focused commits the text before the save is flushed. Field widths scale with Dynamic Type.
 - `WaterSettingsView`: Track water; then, only when on, today's total, How It Adds Up (hidden with an own number), Adjust For (climate, sweat, Active days, which needs Health sync) and Use my own number, with the estimate disclaimer and source link.
+- `WaterReminderSection` (between Adjust For and Use my own number): Remind me when I'm behind, From, Until, At most. Turning it on asks for notification permission and stays off if refused. It shares `NotificationPermissionNotice` with Privacy & Sync.
 - `PrivacySyncSettingsView`: iCloud, Apple Health (the Health toggle with its reason or Allow Health Access row right under it), Reminders (permission-aware message, then a switch and time per meal while reminders are on), Setup (Run Setup Again).
 - `YourFoodsSettingsView`: Saving (auto-save toggle), Apple Health import (reason rows from `ImportBlockReason`), the saved foods with swipe to delete and Edit. The import sheet is presented from this page.
 - `SettingsSaveController` (`@Observable`, owned by the root and passed to each destination with `.environment`; pushed pages don't inherit environment set inside the list) owns the debounced save, the immediate save, the flush on `onDisappear` and the "Couldn't Save Settings" alert state. Every page attaches `.onChange` save hooks for its own fields and its own alert.
@@ -399,6 +418,7 @@ Other files:
 - `SettingsSummaryTests.swift`: root values, target clamping, debounced/immediate/flush saves.
 - `TodayStrokeAnimationTests.swift`: none / grow / cross-fade planning.
 - `ReminderManagerTests.swift`: scheduling without prompting, turning off, per-meal times, and the saved schedule.
+- `WaterReminderTests.swift`: schedule defaults and clamping, planner (pace, slack, hour pause, future days, amount cap, DST), manager (meal requests untouched, removal, prompting, overlap) and the notification actions.
 - `HealthSourceTests.swift`: sample-to-payload source mapping, merge keeping `manual`, launch repair, import candidate filtering.
 - `WaterTests.swift`: turnover and target (paper and plan examples, heat, sweat, activity, cap, own number), volume text and conversion, daily total boundaries, and an on-disk V7 store opening as V8.
 - `WaterWidgetTests.swift`: inbox round trip, two appends and a corrupt file; snapshot round trip; intent logging off and on; no group container; `displayTotal` with a just-imported log and across midnight; import (same ID and time, twice adds nothing, failed save keeps the files, water off); publish only on change; the store staying out of the App Group.
@@ -407,7 +427,7 @@ Other files:
 - `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
 - `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun and Cancel write.
 
-Most recent run in this workspace context: 201 passed, 0 failed on the iOS 18.6 simulator.
+Most recent run in this workspace context: 231 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
 
 ## Operational Notes
 
