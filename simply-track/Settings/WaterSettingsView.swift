@@ -172,7 +172,7 @@ struct WaterSettingsView: View {
         Section("Adjust For") {
             WaterWeatherToggle(profile: profile)
 
-            Picker(WaterWeather.shared.isOn(profile) ? "Climate when weather isn't available" : "Climate", selection: Binding(
+            Picker(WaterWeather.shared.isOn(profile) ? "Backup climate" : "Climate", selection: Binding(
                 get: { profile.waterClimate },
                 set: { profile.waterClimate = $0 }
             )) {
