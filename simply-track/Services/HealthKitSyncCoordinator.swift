@@ -114,9 +114,9 @@ final class HealthKitSyncCoordinator: ObservableObject {
         defaults.set(liveStatus, forKey: Self.hasHealthKitAccessKey)
     }
 
-    func requestAuthorization(includeActiveCalories: Bool) async -> Bool {
+    func requestAuthorization(includeActiveCalories: Bool, includeWater: Bool = false) async -> Bool {
         do {
-            try await healthKitService.requestAuthorization(includeActiveCalories: includeActiveCalories)
+            try await healthKitService.requestAuthorization(includeActiveCalories: includeActiveCalories, includeWater: includeWater)
             refreshAuthorizationStatus()
             return true
         } catch {

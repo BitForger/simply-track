@@ -221,6 +221,14 @@ Important behavior:
 - Saves/deletes diet entries in HealthKit.
 - Performs read-first sync merge logic using `updatedAt` precedence.
 
+### Water (`Services/WaterHealthStore.swift`, `Services/WaterHealthSync.swift`)
+
+- `.dietaryWater`, read and write, in mL, only while `useHealthSync` and `tracksWater` are both on. Water has its own access (`WaterHealthAccess`); `hasCurrentAuthorization()`, `isSharingDenied()` and `HealthSyncPhase` are about meals only, and a denied water permission changes neither them nor `useHealthSync`.
+- Asked only from a user action: Track water with Health sync on, Allow Health Access in Settings › Water (`Settings/WaterHealthAccessRow.swift`), or turning on Health sync / Allow Health Access while water is tracked (one sheet with meals). Never on launch or when a profile arrives from iCloud.
+- `WaterHealthSync.sync` is the one entry point: pull (2 days, same as meals), merge by ID (newer `updatedAt` wins; `localEntryID` marks Pasa's own), then push own entries of the last 14 days, and edited ones, that lack an up-to-date sample. `.waterHealthSync` runs it on launch, foreground and any change to recent water, so widget and reminder logs need nothing of their own. The reminder action doesn't touch Health.
+- Writes run in order through its own queue, and a deleted ID can't be merged back. Deleting removes Pasa's sample whenever access is granted.
+- Another app's water (`source` healthKit) shows the heart, can be edited and deleted like imported meals, and is never written back. As with meals, deleting it in Health leaves it in Pasa, and deleting it in Pasa lets the next pull bring it back.
+
 ### FoodEntrySourceRepair (`Services/FoodEntrySourceRepair.swift`)
 
 - Run by `ContentView.task` on every launch. Relabels entries that are `healthKit` but whose ID differs from their sample ID: those are Pasa's own entries that older builds mislabeled. Real Health entries always have ID == sample ID. Idempotent, local fields only.
@@ -425,6 +433,7 @@ Other files:
 - `OnboardingGateTests.swift`: who sees setup, including every kind of earlier use.
 - `ProfileStoreTests.swift`: scoring, redundant-only deletion, a finished profile arriving beside a default one.
 - `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
+- `WaterHealthTests.swift`: sample mapping, merge, what needs pushing, deleted water not returning, switches, access and when it's asked for.
 - `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun and Cancel write.
 
 Most recent run in this workspace context: 231 passed, 0 failed on the iOS 18.6 and 26.5 simulators.

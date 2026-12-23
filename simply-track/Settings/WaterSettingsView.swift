@@ -10,6 +10,7 @@ struct WaterSettingsView: View {
     let todayActiveCalories: Double
 
     @State private var customInput = ""
+    @State private var healthAccess = WaterHealthAccessModel()
     @FocusState private var isCustomFocused: Bool
     @ScaledMetric(relativeTo: .body) private var targetFieldWidth: CGFloat = 100
     @AppStorage(BodyUnits.defaultsKey) private var storedUnits = ""
@@ -36,8 +37,12 @@ struct WaterSettingsView: View {
             Section {
                 Toggle("Track water", isOn: Binding(
                     get: { profile.tracksWater },
-                    set: { profile.tracksWater = $0 }
+                    set: { isOn in
+                        profile.tracksWater = isOn
+                        Task { await healthAccess.requestIfNeeded(useHealthSync: profile.useHealthSync, tracksWater: isOn) }
+                    }
                 ))
+                WaterHealthAccessRow(model: healthAccess, profile: profile)
             } footer: {
                 Text("Adds water to Home. Turning this off keeps what you've logged.")
             }

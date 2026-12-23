@@ -140,6 +140,12 @@ struct HomeDashboardView: View {
         StreakCalculator.currentDailyLoggingStreak(entries: entries)
     }
 
+    /// Nil while water isn't tracked, which hides the row in Sync details.
+    private var healthWaterToday: Int? {
+        guard profile.tracksWater else { return nil }
+        return waterEntries.filter { $0.source == FoodEntrySource.healthKit && Calendar.current.isDateInToday($0.consumedAt) }.count
+    }
+
     var body: some View {
         List {
             let week = weekData
@@ -200,7 +206,8 @@ struct HomeDashboardView: View {
                             weeklyActiveCaloriesBurned: weeklyActiveCaloriesBurned,
                             activeCaloriesFallbackMessage: activeCaloriesFallbackMessage,
                             onSyncNow: onSyncNow,
-                            onAllowHealthAccess: onAllowHealthAccess
+                            onAllowHealthAccess: onAllowHealthAccess,
+                            healthWaterToday: healthWaterToday
                         )
                     } label: {
                         LabeledContent {
