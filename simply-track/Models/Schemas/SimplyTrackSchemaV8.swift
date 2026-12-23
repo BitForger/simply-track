@@ -93,6 +93,7 @@ enum SimplyTrackSchemaV8: VersionedSchema {
         var waterClimateRawValue: String = "mild"
         var sweatLevelRawValue: String = "typical"
         var adjustsWaterForActivity: Bool = false
+        var adjustsWaterForWeather: Bool = false
 
         init(
             id: UUID = UUID(),
@@ -116,7 +117,8 @@ enum SimplyTrackSchemaV8: VersionedSchema {
             customWaterTargetMl: Double? = nil,
             waterClimateRawValue: String = WaterClimate.mild.rawValue,
             sweatLevelRawValue: String = SweatLevel.typical.rawValue,
-            adjustsWaterForActivity: Bool = false
+            adjustsWaterForActivity: Bool = false,
+            adjustsWaterForWeather: Bool = false
         ) {
             self.id = id
             self.age = age
@@ -140,6 +142,7 @@ enum SimplyTrackSchemaV8: VersionedSchema {
             self.waterClimateRawValue = waterClimateRawValue
             self.sweatLevelRawValue = sweatLevelRawValue
             self.adjustsWaterForActivity = adjustsWaterForActivity
+            self.adjustsWaterForWeather = adjustsWaterForWeather
 
             let defaultDailyTarget = estimatedTDEE()
             self.dailyCalorieTarget = dailyCalorieTarget ?? defaultDailyTarget

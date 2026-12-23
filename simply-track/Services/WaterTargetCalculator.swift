@@ -38,22 +38,31 @@ struct WaterTargetCalculator {
         return turnover - 713.1
     }
 
-    static func target(for profile: UserProfile, activeCaloriesToday: Double) -> WaterTarget {
-        func drinks(in climate: WaterClimate) -> Double {
+    /// Today's weather, when the profile asks for it, stands in for the typical climate.
+    static func target(for profile: UserProfile, activeCaloriesToday: Double, weather: DayWeather?) -> WaterTarget {
+        func drinks(temperatureC: Double, humidityPercent: Double) -> Double {
             drinksShare * waterTurnover(
                 activityMultiplier: profile.activityMultiplier,
                 weightKg: profile.weightKg,
                 sex: profile.biologicalSex,
                 age: profile.age,
-                temperatureC: climate.temperatureC,
-                humidityPercent: climate.humidityPercent
+                temperatureC: temperatureC,
+                humidityPercent: humidityPercent
             )
         }
 
-        let mildDrinks = drinks(in: baseClimate)
+        let mildDrinks = drinks(
+            temperatureC: baseClimate.temperatureC,
+            humidityPercent: baseClimate.humidityPercent
+        )
+        let used = profile.adjustsWaterForWeather ? weather : nil
+        let dayDrinks = drinks(
+            temperatureC: used.map { min(max($0.highTemperatureC, 0), 45) } ?? profile.waterClimate.temperatureC,
+            humidityPercent: used.map { min(max($0.humidityPercent, 0), 100) } ?? profile.waterClimate.humidityPercent
+        )
         let sweat = profile.sweatLevel.factor
         let base = max(minimumBase, roundedToStep(mildDrinks))
-        let rawHeat = max(0, drinks(in: profile.waterClimate) - mildDrinks) * sweat
+        let rawHeat = max(0, dayDrinks - mildDrinks) * sweat
 
         var rawActivity = 0.0
         if profile.adjustsWaterForActivity {

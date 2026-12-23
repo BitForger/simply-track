@@ -49,6 +49,7 @@ pasa/
 │   ├── TargetsSettingsView.swift
 │   ├── WaterSettingsView.swift
 │   ├── WaterReminderSection.swift
+│   ├── WaterWeatherViews.swift
 │   └── YourFoodsSettingsView.swift
 ├── Services/
 │   ├── CalorieSummaryCalculator.swift
@@ -80,6 +81,7 @@ pasa/
 │   ├── WaterReminderRefresh.swift
 │   ├── WaterReminderSchedule.swift
 │   ├── WaterTargetCalculator.swift
+│   ├── WaterWeather.swift
 │   ├── WaterWidgetSync.swift
 │   └── WeekConsistencyCalculator.swift
 ├── Models/
@@ -148,7 +150,7 @@ PasaWidgets/           (widget extension)
 - Stores manual targets (`dailyCalorieTarget`, `weeklyCalorieTarget`) and recommendation inputs.
 - Stores privacy/sync flags (`useHealthSync`, `enableReminders`, `includeActiveCaloriesInMax`, `autoSaveToCatalog`).
 - Supports TDEE equation choice + optional lean body mass.
-- Water: `tracksWater` (off), `customWaterTargetMl` (nil follows the estimate), `waterClimate`, `sweatLevel`, `adjustsWaterForActivity`.
+- Water: `tracksWater` (off), `customWaterTargetMl` (nil follows the estimate), `waterClimate`, `sweatLevel`, `adjustsWaterForActivity`, `adjustsWaterForWeather` (off).
 - Water volumes are always stored in mL. `WaterVolume` shows mL or fl oz following `BodyUnits`.
 - Height and weight are always stored in cm and kg. `BodyUnits` (UserDefaults `bodyUnits`, US by default in US-measurement locales) only changes how they're shown.
 - Read it through `ProfileStore.best(in:)`, never `profiles.first`, and handle there being none (a restore that is still arriving).
@@ -178,9 +180,18 @@ Important behavior:
 ### WaterTargetCalculator (`Services/WaterTargetCalculator.swift`)
 
 - `waterTurnover(...)` is eq. 1 of Yamada et al. 2022 (Science). Drinks are `0.85 × 0.80` of turnover.
-- `target(for:activeCaloriesToday:)` returns `WaterTarget` (base, heat, activity, isCustom, total), parts rounded to 50 mL. Base is the mild climate (20 °C, 50%), at least 1,000. Heat is the climate's difference from it, never negative. Activity (only with `adjustsWaterForActivity`) is 1 mL per active kcal beyond `BMR × (activityMultiplier − 1.1)`. Both scale with `SweatLevel` and are capped at 1,500 together, activity giving way first. A custom target replaces the total.
+- `target(for:activeCaloriesToday:weather:)` returns `WaterTarget` (base, heat, activity, isCustom, total), parts rounded to 50 mL. Base is the mild climate (20 °C, 50%), at least 1,000. Heat is the climate's difference from it, never negative; with `adjustsWaterForWeather` and a `DayWeather`, that temperature (clamped 0–45 °C) and humidity (0–100%) replace the climate preset. Activity (only with `adjustsWaterForActivity`) is 1 mL per active kcal beyond `BMR × (activityMultiplier − 1.1)`. Both scale with `SweatLevel` and are capped at 1,500 together, activity giving way first. A custom target replaces the total.
 - `customTarget(fromInput:units:)` clamps to 1,000–5,000 mL. `dailyTotal(from:on:calendar:)` sums a day.
 - The target is an estimate; the Settings page says so and links the paper. See `docs/2027.1-water-plan.md`.
+
+### WaterWeather (`Services/WaterWeather.swift`)
+
+- "Heat where you are": optional, off by default. Approximate (`kCLLocationAccuracyReduced`, `NSLocationDefaultAccuracyReduced`), when-in-use, one-shot location, then WeatherKit hourly: the hottest hour's temperature and humidity (the daily forecast has no matching humidity).
+- Only `DayWeather` (day, °C, humidity) is kept, in UserDefaults `waterWeather`, per device. Never store or log a coordinate, place or history, and don't print location or weather errors.
+- `WaterWeather.shared.refresh()` fetches once a day, retries a failure after an hour (`waterWeatherFailedAt`), never prompts, and drops the cache when location isn't allowed. `.waterWeatherRefresh(profile:)` on `ContentView` runs it on launch, becoming active and switching on.
+- Every target caller passes `DayWeather.cached(...)` for today (Home, Settings, reminders, widget snapshot), from `@AppStorage(DayWeather.defaultsKey)` in views. The widget's `baseTargetMl` passes nil, and no temperature goes into the widget.
+- `requestPermission()` is only for the Settings switch. The switch shows on only where location is allowed, so on another device a synced-on setting reads off until it's switched on there.
+- Wherever weather values show, show `WeatherAttributionView` (Apple Weather mark and legal link). Both app entitlement files have `com.apple.developer.weatherkit`; the App ID needs the capability.
 
 ### WeekConsistencyCalculator (`Services/WeekConsistencyCalculator.swift`)
 
@@ -358,7 +369,7 @@ The root is a short list: five links with a value each (Profile, Targets, Water,
 
 - `ProfileSettingsView`: Body (units, sex, age, height, weight wheels, activity level; the footer shows the activity multiplier) and Metabolism (TDEE equation link, BMR, TDEE).
 - `TargetsSettingsView`: Your Targets (daily and weekly fields, "Done" while one is focused), Goal, Recommendations, Active Calories. Field text is clamped by `TargetInput` (800–6,000 and 5,600–42,000). Leaving the page with a field focused commits the text before the save is flushed. Field widths scale with Dynamic Type.
-- `WaterSettingsView`: Track water; then, only when on, today's total, How It Adds Up (hidden with an own number), Adjust For (climate, sweat, Active days, which needs Health sync) and Use my own number, with the estimate disclaimer and source link.
+- `WaterSettingsView`: Track water; then, only when on, today's total, How It Adds Up (hidden with an own number), Adjust For (Heat where you are, climate, sweat, Active days, which needs Health sync) and Use my own number, with the estimate disclaimer and source link.
 - `WaterReminderSection` (between Adjust For and Use my own number): Remind me when I'm behind, From, Until, At most. Turning it on asks for notification permission and stays off if refused. It shares `NotificationPermissionNotice` with Privacy & Sync.
 - `PrivacySyncSettingsView`: iCloud, Apple Health (the Health toggle with its reason or Allow Health Access row right under it), Reminders (permission-aware message, then a switch and time per meal while reminders are on), Setup (Run Setup Again).
 - `YourFoodsSettingsView`: Saving (auto-save toggle), Apple Health import (reason rows from `ImportBlockReason`), the saved foods with swipe to delete and Edit. The import sheet is presented from this page.
@@ -421,6 +432,7 @@ Other files:
 - `WaterReminderTests.swift`: schedule defaults and clamping, planner (pace, slack, hour pause, future days, amount cap, DST), manager (meal requests untouched, removal, prompting, overlap) and the notification actions.
 - `HealthSourceTests.swift`: sample-to-payload source mapping, merge keeping `manual`, launch repair, import candidate filtering.
 - `WaterTests.swift`: turnover and target (paper and plan examples, heat, sweat, activity, cap, own number), volume text and conversion, daily total boundaries, and an on-disk V7 store opening as V8.
+- `WaterWeatherTests.swift`: with fake location and weather, the day cache, once a day, retry delay, denied, no prompt on refresh, what is stored; weather against preset, clamping, cold days, the widget base target and reminders.
 - `WaterWidgetTests.swift`: inbox round trip, two appends and a corrupt file; snapshot round trip; intent logging off and on; no group container; `displayTotal` with a just-imported log and across midnight; import (same ID and time, twice adds nothing, failed save keeps the files, water off); publish only on change; the store staying out of the App Group.
 - `OnboardingGateTests.swift`: who sees setup, including every kind of earlier use.
 - `ProfileStoreTests.swift`: scoring, redundant-only deletion, a finished profile arriving beside a default one.

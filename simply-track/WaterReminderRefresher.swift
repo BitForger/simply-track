@@ -12,6 +12,7 @@ struct WaterReminderRefresher: ViewModifier {
     @Query private var profiles: [UserProfile]
     @Query(WaterReminderRefresher.recentWater) private var entries: [WaterEntry]
     @AppStorage(BodyUnits.defaultsKey) private var storedUnits = ""
+    @AppStorage(DayWeather.defaultsKey) private var weatherData: Data?
     @State private var day = Calendar.current.startOfDay(for: .now)
 
     private static var recentWater: FetchDescriptor<WaterEntry> {
@@ -34,7 +35,11 @@ struct WaterReminderRefresher: ViewModifier {
             day: day,
             tracksWater: profile?.tracksWater ?? false,
             target: profile.map {
-                WaterTargetCalculator.target(for: $0, activeCaloriesToday: activeCalories).total
+                WaterTargetCalculator.target(
+                    for: $0,
+                    activeCaloriesToday: activeCalories,
+                    weather: DayWeather.cached(weatherData, on: day)
+                ).total
             } ?? 0,
             units: storedUnits,
             drinks: entries

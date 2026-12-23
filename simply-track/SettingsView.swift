@@ -20,6 +20,7 @@ struct SettingsView: View {
     /// Owned here so Health import results stay cached when Your Foods is closed and re-opened.
     @State private var importModel = HealthFoodImportModel()
     @AppStorage(BodyUnits.defaultsKey) private var storedUnits = ""
+    @AppStorage(DayWeather.defaultsKey) private var weatherData: Data?
 
     let onRunSetup: () -> Void
     let onRequestHealthKit: () async -> Void
@@ -92,7 +93,11 @@ struct SettingsView: View {
                             color: .pasaWater,
                             value: SettingsSummary.waterValue(
                                 tracksWater: profile.tracksWater,
-                                targetMl: WaterTargetCalculator.target(for: profile, activeCaloriesToday: todayActiveCalories).total,
+                                targetMl: WaterTargetCalculator.target(
+                                    for: profile,
+                                    activeCaloriesToday: todayActiveCalories,
+                                    weather: DayWeather.cached(weatherData, on: .now)
+                                ).total,
                                 units: BodyUnits.resolve(storedUnits)
                             )
                         )

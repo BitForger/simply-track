@@ -18,6 +18,7 @@ struct HomeDashboardView: View {
     @State private var lastLoggedWater: LoggedEntryNotice?
     @State private var showingWaterAmount = false
     @AppStorage(BodyUnits.defaultsKey) private var storedUnits = ""
+    @AppStorage(DayWeather.defaultsKey) private var weatherData: Data?
     @AppStorage(FirstUseDay.defaultsKey) private var firstUseDay: Double = 0
     @AppStorage(OnboardingGate.startingTargetKey) private var skippedSetup = false
 
@@ -278,7 +279,11 @@ struct HomeDashboardView: View {
         Section("Water") {
             WaterCard(
                 total: WaterTargetCalculator.dailyTotal(from: waterEntries, on: today),
-                target: WaterTargetCalculator.target(for: profile, activeCaloriesToday: dailyActiveCaloriesBurned).total,
+                target: WaterTargetCalculator.target(
+                    for: profile,
+                    activeCaloriesToday: dailyActiveCaloriesBurned,
+                    weather: DayWeather.cached(weatherData, on: today)
+                ).total,
                 units: units,
                 onLog: { logWater(milliliters: $0, consumedAt: .now) },
                 onOther: { showingWaterAmount = true }
