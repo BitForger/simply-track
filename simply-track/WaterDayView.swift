@@ -98,7 +98,15 @@ struct WaterDayView: View {
             entryBeingEdited = entry
         } label: {
             LabeledContent {
-                Text(entry.consumedAt, format: .dateTime.hour().minute())
+                HStack(spacing: 3) {
+                    if entry.source == FoodEntrySource.healthKit {
+                        Image(systemName: "heart.fill")
+                            .font(.caption2)
+                            .foregroundStyle(Color.pasaAbove)
+                            .accessibilityHidden(true)
+                    }
+                    Text(entry.consumedAt, format: .dateTime.hour().minute())
+                }
             } label: {
                 Text(WaterVolume.text(milliliters: entry.milliliters, units: units))
                     .fontDesign(.rounded)
@@ -107,6 +115,7 @@ struct WaterDayView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityValue(entry.source == FoodEntrySource.healthKit ? "From Apple Health" : "")
         .accessibilityHint("Edits this entry")
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button(role: .destructive) {

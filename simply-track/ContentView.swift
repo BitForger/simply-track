@@ -29,6 +29,7 @@ struct ContentView: View {
     /// Moves at midnight and on return to the app, so an app left open doesn't keep showing yesterday's water.
     @State private var currentDay = Date.now
     @State private var healthWrites = FoodEntryHealthQueue()
+    @State private var waterHealth = WaterHealthSync()
     @StateObject private var syncCoordinator = HealthKitSyncCoordinator()
     private let reminderManager = ReminderManager()
     /// False right after a restore, so nothing is made that would compete with what is still arriving.
@@ -150,6 +151,7 @@ struct ContentView: View {
         }
         .tint(.accentColor)
         .waterWidgetSync(profile: profile, entries: waterEntries, activeCalories: dailyActiveCaloriesBurned, day: currentDay)
+        .waterHealthSync(waterHealth, profile: profile, entries: waterEntries)
         // Plays for Save, one-tap logging (while the Add sheet is still up), Log Again and Edit.
         .sensoryFeedback(.success, trigger: savedEntryCount)
         .modifier(WaterReminderRefresher(activeCalories: dailyActiveCaloriesBurned))
@@ -284,7 +286,7 @@ struct ContentView: View {
         guard useHealthSync else { return false }
 
         // Active energy is asked for in the same sheet, so turning the bonus on later needs no second one.
-        _ = await syncCoordinator.requestAuthorization(includeActiveCalories: true)
+        _ = await syncCoordinator.requestAuthorization(includeActiveCalories: true, includeWater: profile?.tracksWater == true)
         syncCoordinator.refreshAuthorizationStatus()
         guard syncCoordinator.hasHealthKitAccess else {
             profile?.useHealthSync = false
@@ -293,6 +295,7 @@ struct ContentView: View {
 
         await refreshFromHealthKit()
         await syncAllEntriesWithHealthKit()
+        syncWaterWithHealth()
         return true
     }
 
@@ -331,7 +334,7 @@ struct ContentView: View {
         return entry.id
     }
 
-    /// Water stays out of the food Health queue.
+    /// Water has its own Health queue; `waterHealthSync` picks up what's logged.
     @discardableResult
     @MainActor private func addWater(milliliters: Double, consumedAt: Date) -> UUID {
         let entry = WaterEntry(milliliters: milliliters, consumedAt: consumedAt, updatedAt: .now)
@@ -347,11 +350,13 @@ struct ContentView: View {
         entry.consumedAt = consumedAt
         entry.updatedAt = .now
         savedEntryCount += 1
+        waterHealth.markChanged(entry.id)
     }
 
     @MainActor private func deleteWater(id: UUID) {
         let descriptor = FetchDescriptor<WaterEntry>(predicate: #Predicate { $0.id == id })
         let matches = (try? modelContext.fetch(descriptor)) ?? []
+        waterHealth.delete(matches)
         withAnimation {
             matches.forEach(modelContext.delete)
         }
@@ -490,6 +495,12 @@ struct ContentView: View {
     private func syncNow() async {
         await refreshFromHealthKit()
         await syncAllEntriesWithHealthKit()
+        await syncWaterWithHealth()?.value
+    }
+
+    @discardableResult
+    private func syncWaterWithHealth() -> Task<Void, Never>? {
+        waterHealth.sync(context: modelContext, useHealthSync: useHealthSync, tracksWater: profile?.tracksWater == true)
     }
 
     private func refreshHealthDataForCurrentPreferences() async {

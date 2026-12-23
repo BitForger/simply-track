@@ -36,7 +36,7 @@ enum WaterReminderRefresh {
         return WaterReminderInput(
             schedule: .load(from: defaults),
             now: now,
-            drinks: entries.map { WaterDrink(milliliters: $0.milliliters, date: $0.consumedAt) },
+            drinks: WaterTargetCalculator.unique(entries).map { WaterDrink(milliliters: $0.milliliters, date: $0.consumedAt) },
             target: WaterTargetCalculator.target(
                 for: profile,
                 activeCaloriesToday: calories,

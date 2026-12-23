@@ -37,6 +37,7 @@ struct SyncDetailsView: View {
     let activeCaloriesFallbackMessage: String
     let onSyncNow: () async -> Void
     let onAllowHealthAccess: () async -> Void
+    var healthWaterToday: Int? = nil
 
     private var isOff: Bool { phase == .off }
 
@@ -98,6 +99,13 @@ struct SyncDetailsView: View {
                 .pasaRowBackground()
             }
 
+            if !isOff, let healthWaterToday {
+                LabeledContent("Health water today") {
+                    Text(healthWaterToday.formatted()).monospacedDigit()
+                }
+                .pasaRowBackground()
+            }
+
             if !isOff, includeActiveCaloriesInMax {
                 LabeledContent("Active calories") {
                     Text(activeCaloriesText)
@@ -114,7 +122,7 @@ struct SyncDetailsView: View {
             if isOff {
                 Text("Turn on Health sync in Settings under Privacy & Sync.")
             } else {
-                Text("Pasa reads and writes dietary energy. Active calories are read only when Adjust max with active calories burned is on.")
+                Text("Pasa reads and writes dietary energy\(healthWaterToday == nil ? "" : " and water"). Active calories are read only when Adjust max with active calories burned is on.")
             }
         }
     }

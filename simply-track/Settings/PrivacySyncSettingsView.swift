@@ -45,7 +45,14 @@ struct PrivacySyncSettingsView: View {
                 Section {
                     Toggle(isOn: Binding(
                         get: { profile.useHealthSync },
-                        set: { profile.useHealthSync = $0 }
+                        set: { isOn in
+                            profile.useHealthSync = isOn
+                            // Water not asked about yet: one sheet for it and, if needed, meals.
+                            if isOn, profile.tracksWater, HealthKitWaterStore().access() == .notAsked,
+                               !healthKitService.isSharingDenied() {
+                                Task { await onRequestHealthKit() }
+                            }
+                        }
                     )) {
                         Label {
                             Text("Enable Health sync")

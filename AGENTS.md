@@ -181,7 +181,7 @@ Important behavior:
 
 - `waterTurnover(...)` is eq. 1 of Yamada et al. 2022 (Science). Drinks are `0.85 × 0.80` of turnover.
 - `target(for:activeCaloriesToday:weather:)` returns `WaterTarget` (base, heat, activity, isCustom, total), parts rounded to 50 mL. Base is the mild climate (20 °C, 50%), at least 1,000. Heat is the climate's difference from it, never negative; with `adjustsWaterForWeather` and a `DayWeather`, that temperature (clamped 0–45 °C) and humidity (0–100%) replace the climate preset. Activity (only with `adjustsWaterForActivity`) is 1 mL per active kcal beyond `BMR × (activityMultiplier − 1.1)`. Both scale with `SweatLevel` and are capped at 1,500 together, activity giving way first. A custom target replaces the total.
-- `customTarget(fromInput:units:)` clamps to 1,000–5,000 mL. `dailyTotal(from:on:calendar:)` sums a day.
+- `customTarget(fromInput:units:)` clamps to 1,000–5,000 mL. `dailyTotal(from:on:calendar:)` sums a day. Sum water only through it, `entries(_:on:)` or `unique(_:)`: two devices sharing iCloud and Health can each import a drink, and records with one ID count once.
 - The target is an estimate; the Settings page says so and links the paper. See `docs/2027.1-water-plan.md`.
 
 ### WaterWeather (`Services/WaterWeather.swift`)
@@ -231,6 +231,14 @@ Important behavior:
 - Reads active energy for burn adjustments, one bucket per day (`fetchActiveCaloriesByDay(from:to:)`, an `HKStatisticsCollectionQuery` anchored at the Sunday week start). `ContentView` keeps `weeklyActiveCaloriesByDay`; the day's and week's burn are its entry for today and its sum.
 - Saves/deletes diet entries in HealthKit.
 - Performs read-first sync merge logic using `updatedAt` precedence.
+
+### Water (`Services/WaterHealthStore.swift`, `Services/WaterHealthSync.swift`)
+
+- `.dietaryWater`, read and write, in mL, only while `useHealthSync` and `tracksWater` are both on. Water has its own access (`WaterHealthAccess`); `hasCurrentAuthorization()`, `isSharingDenied()` and `HealthSyncPhase` are about meals only, and a denied water permission changes neither them nor `useHealthSync`.
+- Asked only from a user action: Track water with Health sync on, Allow Health Access in Settings › Water (`Settings/WaterHealthAccessRow.swift`), or turning on Health sync / Allow Health Access while water is tracked (one sheet with meals). Never on launch or when a profile arrives from iCloud.
+- `WaterHealthSync.sync` is the one entry point: pull (2 days, same as meals), merge by ID (newer `updatedAt` wins; `localEntryID` marks Pasa's own), then push own entries of the last 14 days, and edited ones, that lack an up-to-date sample. `.waterHealthSync` runs it on launch, foreground and any change to recent water, so widget and reminder logs need nothing of their own. The reminder action doesn't touch Health.
+- Writes run in order through its own queue, and a deleted ID can't be merged back. Deleting removes Pasa's sample whenever access is granted.
+- Another app's water (`source` healthKit) shows the heart, can be edited and deleted like imported meals, and is never written back. As with meals, deleting it in Health leaves it in Pasa, and deleting it in Pasa lets the next pull bring it back.
 
 ### FoodEntrySourceRepair (`Services/FoodEntrySourceRepair.swift`)
 
@@ -437,9 +445,10 @@ Other files:
 - `OnboardingGateTests.swift`: who sees setup, including every kind of earlier use.
 - `ProfileStoreTests.swift`: scoring, redundant-only deletion, a finished profile arriving beside a default one.
 - `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
+- `WaterHealthTests.swift`: sample mapping, merge, what needs pushing, deleted water not returning, switches, access and when it's asked for.
 - `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun and Cancel write.
 
-Most recent run in this workspace context: 231 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
+Most recent run in this workspace context: 259 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
 
 ## Operational Notes
 

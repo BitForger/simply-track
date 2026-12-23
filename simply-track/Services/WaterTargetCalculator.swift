@@ -96,13 +96,18 @@ struct WaterTargetCalculator {
         min(max(milliliters, customRange.lowerBound), customRange.upperBound)
     }
 
+    /// Two devices sharing iCloud and Apple Health can each import the same drink. It counts once, newest first.
+    static func unique(_ entries: [WaterEntry]) -> [WaterEntry] {
+        Array(Dictionary(entries.map { ($0.id, $0) }) { $1.updatedAt > $0.updatedAt ? $1 : $0 }.values)
+    }
+
     static func dailyTotal(from entries: [WaterEntry], on day: Date, calendar: Calendar = .current) -> Double {
         self.entries(entries, on: day, calendar: calendar).reduce(0) { $0 + $1.milliliters }
     }
 
     /// The day's drinks, newest first.
     static func entries(_ entries: [WaterEntry], on day: Date, calendar: Calendar = .current) -> [WaterEntry] {
-        entries
+        unique(entries)
             .filter { calendar.isDate($0.consumedAt, inSameDayAs: day) }
             .sorted { $0.consumedAt > $1.consumedAt }
     }
