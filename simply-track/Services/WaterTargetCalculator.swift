@@ -1,0 +1,99 @@
+import Foundation
+
+/// A daily drink target in millilitres and what it's made of.
+struct WaterTarget: Equatable {
+    var base: Double
+    var heat: Double
+    var activity: Double
+    var isCustom: Bool
+    var total: Double
+}
+
+struct WaterTargetCalculator {
+    static let customRange: ClosedRange<Double> = 1_000...5_000
+    static let minimumBase = 1_000.0
+    static let additionCap = 1_500.0
+    /// 85% of turnover comes from drinks and food; 20% of that is assumed to be food.
+    static let drinksShare = 0.85 * 0.80
+
+    private static let baseClimate = WaterClimate.mild
+
+    /// Water turnover in mL a day, from Yamada et al. 2022, Science, eq. 1. The athlete, altitude and
+    /// development-index terms are left at 0.
+    static func waterTurnover(
+        activityMultiplier: Double,
+        weightKg: Double,
+        sex: BiologicalSex,
+        age: Int,
+        temperatureC: Double,
+        humidityPercent: Double
+    ) -> Double {
+        let years = Double(age)
+        var turnover = 1_076 * activityMultiplier
+        turnover += 14.34 * weightKg
+        turnover += sex == .male ? 374.9 : 0
+        turnover += 5.823 * humidityPercent
+        turnover += -0.3529 * years * years + 24.78 * years
+        turnover += 1.865 * temperatureC * temperatureC - 19.66 * temperatureC
+        return turnover - 713.1
+    }
+
+    static func target(for profile: UserProfile, activeCaloriesToday: Double) -> WaterTarget {
+        func drinks(in climate: WaterClimate) -> Double {
+            drinksShare * waterTurnover(
+                activityMultiplier: profile.activityMultiplier,
+                weightKg: profile.weightKg,
+                sex: profile.biologicalSex,
+                age: profile.age,
+                temperatureC: climate.temperatureC,
+                humidityPercent: climate.humidityPercent
+            )
+        }
+
+        let mildDrinks = drinks(in: baseClimate)
+        let sweat = profile.sweatLevel.factor
+        let base = max(minimumBase, roundedToStep(mildDrinks))
+        let rawHeat = max(0, drinks(in: profile.waterClimate) - mildDrinks) * sweat
+
+        var rawActivity = 0.0
+        if profile.adjustsWaterForActivity {
+            // The activity level is already in the base, so only energy beyond it adds water (1 mL a kcal).
+            let usualCalories = profile.estimatedBMR() * max(0, profile.activityMultiplier - 1.1)
+            rawActivity = max(0, activeCaloriesToday - usualCalories) * sweat
+        }
+
+        // Activity gives way first when the two together pass the cap.
+        let heat = min(additionCap, roundedToStep(rawHeat))
+        let activity = min(additionCap - heat, roundedToStep(rawActivity))
+        let custom = profile.customWaterTargetMl
+
+        return WaterTarget(
+            base: base,
+            heat: heat,
+            activity: activity,
+            isCustom: custom != nil,
+            total: custom ?? base + heat + activity
+        )
+    }
+
+    /// The person's own target for what they typed in the current unit, kept inside `customRange`.
+    /// Nil when the input holds no digits.
+    static func customTarget(fromInput input: String, units: BodyUnits) -> Double? {
+        guard let value = Double(TargetInput.sanitize(input)) else { return nil }
+        return clampedCustomTarget(WaterVolume.milliliters(fromDisplayValue: value, units: units))
+    }
+
+    static func clampedCustomTarget(_ milliliters: Double) -> Double {
+        min(max(milliliters, customRange.lowerBound), customRange.upperBound)
+    }
+
+    static func dailyTotal(from entries: [WaterEntry], on day: Date, calendar: Calendar = .current) -> Double {
+        entries
+            .filter { calendar.isDate($0.consumedAt, inSameDayAs: day) }
+            .reduce(0) { $0 + $1.milliliters }
+    }
+
+    private static func roundedToStep(_ milliliters: Double) -> Double {
+        (milliliters / 50).rounded() * 50
+    }
+}

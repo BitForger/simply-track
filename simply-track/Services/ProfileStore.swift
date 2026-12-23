@@ -61,6 +61,7 @@ enum ProfileStore {
         if profile.hasCompletedQuickStart { score += 10_000 }
         if profile.enableReminders { score += 1_000 }
         if profile.includeActiveCaloriesInMax { score += 100 }
+        if profile.tracksWater { score += 50 }
         if !profile.autoSaveToCatalog { score += 10 }
         if !hasFactoryTargets(profile) { score += 1 }
         return score
@@ -83,8 +84,8 @@ enum ProfileStore {
         return best
     }
 
-    /// True only when deleting `loser` cannot lose anything: it holds nothing a person entered, and no
-    /// setting is switched in it that `winner` doesn't also have.
+    /// True only when deleting `loser` cannot lose anything: it holds nothing a person entered, no
+    /// setting is switched in it that `winner` doesn't also have, and `winner` holds its water choices.
     static func isRedundant(_ loser: UserProfile, keeping winner: UserProfile) -> Bool {
         guard hasDefaultMetabolismAndGoal(loser) else { return false }
 
@@ -97,6 +98,16 @@ enum ProfileStore {
             && (!loser.enableReminders || winner.enableReminders)
             && (!loser.includeActiveCaloriesInMax || winner.includeActiveCaloriesInMax)
             && (loser.autoSaveToCatalog || !winner.autoSaveToCatalog)
+            && keepsWaterChoices(of: loser, in: winner)
+    }
+
+    /// True when every water field in `loser` is either the default or the same in `winner`.
+    private static func keepsWaterChoices(of loser: UserProfile, in winner: UserProfile) -> Bool {
+        (!loser.tracksWater || winner.tracksWater)
+            && (loser.customWaterTargetMl == nil || loser.customWaterTargetMl == winner.customWaterTargetMl)
+            && (loser.waterClimate == .mild || loser.waterClimateRawValue == winner.waterClimateRawValue)
+            && (loser.sweatLevel == .typical || loser.sweatLevelRawValue == winner.sweatLevelRawValue)
+            && (!loser.adjustsWaterForActivity || winner.adjustsWaterForActivity)
     }
 
     // MARK: - Store

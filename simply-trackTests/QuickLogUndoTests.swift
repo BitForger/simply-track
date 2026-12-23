@@ -5,7 +5,7 @@ import SwiftData
 @MainActor
 final class QuickLogUndoTests: XCTestCase {
     private func makeContext() throws -> ModelContext {
-        let schema = Schema(SimplyTrackSchemaV7.models)
+        let schema = Schema(SimplyTrackSchemaV8.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         return ModelContext(try ModelContainer(for: schema, configurations: [configuration]))
     }

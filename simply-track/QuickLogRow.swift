@@ -4,7 +4,7 @@ import SwiftUI
 struct LoggedEntryNotice: Equatable {
     let entryID: UUID
     let name: String
-    let calories: Double
+    var calories: Double = 0
 }
 
 enum QuickLogLayout {
@@ -82,7 +82,7 @@ struct RecentFoodChips: View {
     }
 }
 
-/// The "Logged Turon / Undo" row.
+/// The "Logged Turon / Undo" row. Water uses it too, with the volume as the name.
 struct LoggedEntryRow: View {
     let notice: LoggedEntryNotice
     let onUndo: () -> Void

@@ -8,7 +8,7 @@ final class ProfileStoreTests: XCTestCase {
     private var context: ModelContext { container.mainContext }
 
     override func setUp() async throws {
-        let schema = Schema(SimplyTrackSchemaV7.models)
+        let schema = Schema(SimplyTrackSchemaV8.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, configurations: [configuration])
     }
@@ -124,7 +124,12 @@ final class ProfileStoreTests: XCTestCase {
             { $0.tdeeEquation = .harrisBenedict },
             { $0.leanBodyMassKg = 55 },
             { $0.dailyCalorieTarget = 1_700 },
-            { $0.weeklyCalorieTarget = 15_000 }
+            { $0.weeklyCalorieTarget = 15_000 },
+            { $0.tracksWater = true },
+            { $0.customWaterTargetMl = 2_400 },
+            { $0.waterClimate = .hot },
+            { $0.sweatLevel = .heavy },
+            { $0.adjustsWaterForActivity = true }
         ]
         for (index, change) in changes.enumerated() {
             let loser = freshDefault()
@@ -132,6 +137,30 @@ final class ProfileStoreTests: XCTestCase {
             XCTAssertFalse(ProfileStore.isRedundant(loser, keeping: winner), "change \(index)")
         }
         XCTAssertTrue(ProfileStore.isRedundant(freshDefault(), keeping: winner))
+    }
+
+    func testAWaterChoiceTheWinnerAlsoHoldsIsRedundant() {
+        let winner = finished()
+        winner.tracksWater = true
+        winner.customWaterTargetMl = 2_400
+        winner.waterClimate = .warm
+        let loser = freshDefault()
+        loser.tracksWater = true
+        loser.customWaterTargetMl = 2_400
+        loser.waterClimate = .warm
+
+        XCTAssertTrue(ProfileStore.isRedundant(loser, keeping: winner))
+
+        loser.customWaterTargetMl = 2_600
+        XCTAssertFalse(ProfileStore.isRedundant(loser, keeping: winner))
+    }
+
+    func testWaterTrackingIsChosenOverAPlainDuplicate() {
+        let plain = oldDefault()
+        let tracking = oldDefault()
+        tracking.tracksWater = true
+
+        XCTAssertTrue(ProfileStore.best(in: [plain, tracking]) === tracking)
     }
 
     func testRemindersOnIsChosenOverAPlainDuplicate() {

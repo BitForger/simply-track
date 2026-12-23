@@ -15,6 +15,9 @@ struct HomeDashboardView: View {
     /// A snapshot, refreshed on appear, when the app becomes active and when entries change while it's empty.
     @State private var recentFoods: [FoodSuggestion] = []
     @State private var lastLogged: LoggedEntryNotice?
+    @State private var lastLoggedWater: LoggedEntryNotice?
+    @State private var showingWaterAmount = false
+    @AppStorage(BodyUnits.defaultsKey) private var storedUnits = ""
     @AppStorage(FirstUseDay.defaultsKey) private var firstUseDay: Double = 0
     @AppStorage(OnboardingGate.startingTargetKey) private var skippedSetup = false
 
@@ -35,6 +38,13 @@ struct HomeDashboardView: View {
     let onUndoLog: (UUID) -> Void
     let onSyncNow: () async -> Void
     let onAllowHealthAccess: () async -> Void
+    let waterEntries: [WaterEntry]
+    /// The day whose water is shown.
+    let today: Date
+    let onLogWater: (Double, Date) -> UUID
+    let onUndoWater: (UUID) -> Void
+
+    private var units: BodyUnits { BodyUnits.resolve(storedUnits) }
 
     /// The stand-in is never saved; it only covers the moment before a profile exists.
     private var profile: UserProfile {
@@ -153,6 +163,10 @@ struct HomeDashboardView: View {
                 .listSectionSpacing(QuickLogLayout.sectionSpacing)
             }
 
+            if profile.tracksWater {
+                waterSection
+            }
+
             Section("Week") {
                 weekRows(summary: summary, todayIndex: week.todayIndex)
             }
@@ -206,6 +220,10 @@ struct HomeDashboardView: View {
         }
         .pasaListBackground()
         .navigationTitle("Pasa")
+        .sheet(isPresented: $showingWaterAmount) {
+            WaterAmountSheet(units: units, onSave: logWater)
+                .tint(.accentColor)
+        }
         .onAppear {
             isOnScreen = true
             syncDisplayedToday()
@@ -214,6 +232,7 @@ struct HomeDashboardView: View {
         .onDisappear {
             isOnScreen = false
             lastLogged = nil
+            lastLoggedWater = nil
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { refreshRecents() }
@@ -222,6 +241,11 @@ struct HomeDashboardView: View {
             if recentFoods.isEmpty { refreshRecents() }
             if let lastLogged, !entries.contains(where: { $0.id == lastLogged.entryID }) {
                 self.lastLogged = nil
+            }
+        }
+        .onChange(of: waterEntries.count) { _, _ in
+            if let lastLoggedWater, !waterEntries.contains(where: { $0.id == lastLoggedWater.entryID }) {
+                self.lastLoggedWater = nil
             }
         }
         .onChange(of: todayCalories) { _, _ in
@@ -248,6 +272,38 @@ struct HomeDashboardView: View {
         onUndoLog(notice.entryID)
         withAnimation { lastLogged = nil }
         AccessibilityNotification.Announcement("Removed \(notice.name)").post()
+    }
+
+    private var waterSection: some View {
+        Section("Water") {
+            WaterCard(
+                total: WaterTargetCalculator.dailyTotal(from: waterEntries, on: today),
+                target: WaterTargetCalculator.target(for: profile, activeCaloriesToday: dailyActiveCaloriesBurned).total,
+                units: units,
+                onLog: { logWater(milliliters: $0, consumedAt: .now) },
+                onOther: { showingWaterAmount = true }
+            )
+            .pasaRowBackground()
+
+            if let lastLoggedWater {
+                LoggedEntryRow(notice: lastLoggedWater, onUndo: undoLastWater)
+            }
+        }
+    }
+
+    private func logWater(milliliters: Double, consumedAt: Date) {
+        let id = onLogWater(milliliters, consumedAt)
+        withAnimation {
+            lastLoggedWater = LoggedEntryNotice(entryID: id, name: WaterVolume.text(milliliters: milliliters, units: units))
+        }
+        AccessibilityNotification.Announcement("Logged \(WaterVolume.spokenText(milliliters: milliliters, units: units)) of water").post()
+    }
+
+    private func undoLastWater() {
+        guard let notice = lastLoggedWater else { return }
+        onUndoWater(notice.entryID)
+        withAnimation { lastLoggedWater = nil }
+        AccessibilityNotification.Announcement("Removed \(notice.name) of water").post()
     }
 
     /// Moves the bowl's today stroke to today's real total, with the motion `TodayStrokeAnimation` picks.
