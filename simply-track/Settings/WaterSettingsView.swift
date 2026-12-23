@@ -13,13 +13,19 @@ struct WaterSettingsView: View {
     @FocusState private var isCustomFocused: Bool
     @ScaledMetric(relativeTo: .body) private var targetFieldWidth: CGFloat = 100
     @AppStorage(BodyUnits.defaultsKey) private var storedUnits = ""
+    @AppStorage(DayWeather.defaultsKey) private var weatherData: Data?
 
     private static let sourceURL = URL(string: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9764345/")!
 
     private var units: BodyUnits { BodyUnits.resolve(storedUnits) }
 
     private var target: WaterTarget {
-        WaterTargetCalculator.target(for: profile, activeCaloriesToday: todayActiveCalories)
+        WaterTargetCalculator.target(for: profile, activeCaloriesToday: todayActiveCalories, weather: weather)
+    }
+
+    /// Nil when the climate preset is in use.
+    private var weather: DayWeather? {
+        profile.adjustsWaterForWeather ? DayWeather.cached(weatherData, on: .now) : nil
     }
 
     private var customInputBinding: Binding<String> {
@@ -86,6 +92,7 @@ struct WaterSettingsView: View {
         .onChange(of: profile.waterClimateRawValue) { _, _ in saveController.scheduleSave(modelContext) }
         .onChange(of: profile.sweatLevelRawValue) { _, _ in saveController.scheduleSave(modelContext) }
         .onChange(of: profile.adjustsWaterForActivity) { _, _ in saveController.scheduleSave(modelContext) }
+        .onChange(of: profile.adjustsWaterForWeather) { _, _ in saveController.scheduleSave(modelContext) }
         .alert("Couldn't Save Settings", isPresented: $saveController.showingSaveError) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -113,11 +120,17 @@ struct WaterSettingsView: View {
     private var breakdownSection: some View {
         let parts = WaterVolume.displayParts(of: target, units: units)
 
-        return Section("How It Adds Up") {
+        return Section {
             breakdownRow("You", caption: personCaption, value: parts.base.formatted())
-            breakdownRow("Climate", caption: climateCaption, value: "+ \(parts.heat.formatted())")
+            breakdownRow(weather == nil ? "Climate" : "Weather", caption: climateCaption, value: "+ \(parts.heat.formatted())")
             if profile.adjustsWaterForActivity {
                 breakdownRow("Extra activity", caption: nil, value: "+ \(parts.activity.formatted())")
+            }
+        } header: {
+            Text("How It Adds Up")
+        } footer: {
+            if weather != nil {
+                WeatherAttributionView()
             }
         }
         .pasaRowBackground()
@@ -143,14 +156,18 @@ struct WaterSettingsView: View {
     }
 
     private var climateCaption: String {
-        let climate = profile.waterClimate
-        let degrees = units == .us ? climate.temperatureC * 9 / 5 + 32 : climate.temperatureC
-        return "\(Int(degrees.rounded()))° and \(Int(climate.humidityPercent))% humidity"
+        DayWeather.caption(
+            temperatureC: weather?.highTemperatureC ?? profile.waterClimate.temperatureC,
+            humidityPercent: weather?.humidityPercent ?? profile.waterClimate.humidityPercent,
+            units: units
+        )
     }
 
     private var adjustSection: some View {
         Section("Adjust For") {
-            Picker("Climate", selection: Binding(
+            WaterWeatherToggle(profile: profile)
+
+            Picker(WaterWeather.shared.isOn(profile) ? "Climate when weather isn't available" : "Climate", selection: Binding(
                 get: { profile.waterClimate },
                 set: { profile.waterClimate = $0 }
             )) {

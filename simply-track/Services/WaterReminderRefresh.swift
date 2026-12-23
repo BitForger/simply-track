@@ -37,7 +37,11 @@ enum WaterReminderRefresh {
             schedule: .load(from: defaults),
             now: now,
             drinks: entries.map { WaterDrink(milliliters: $0.milliliters, date: $0.consumedAt) },
-            target: WaterTargetCalculator.target(for: profile, activeCaloriesToday: calories).total,
+            target: WaterTargetCalculator.target(
+                for: profile,
+                activeCaloriesToday: calories,
+                weather: DayWeather.cached(on: now, defaults: defaults)
+            ).total,
             units: BodyUnits.resolve(defaults.string(forKey: BodyUnits.defaultsKey))
         )
     }
@@ -86,6 +90,7 @@ enum WaterReminderRefresh {
                 profile: profile,
                 activeCalories: profile.useHealthSync ? activeCalories(now: now, defaults: defaults) : 0,
                 units: BodyUnits.resolve(defaults.string(forKey: BodyUnits.defaultsKey)),
+                weather: DayWeather.cached(on: now, defaults: defaults),
                 now: now
             )
         }

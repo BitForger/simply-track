@@ -14,7 +14,7 @@ final class WaterTargetCalculatorTests: XCTestCase {
     private func man() -> UserProfile { UserProfile() }
 
     private func target(_ profile: UserProfile, calories: Double = 0) -> WaterTarget {
-        WaterTargetCalculator.target(for: profile, activeCaloriesToday: calories)
+        WaterTargetCalculator.target(for: profile, activeCaloriesToday: calories, weather: nil)
     }
 
     /// The kcal the activity level already implies.
@@ -214,6 +214,7 @@ final class WaterSchemaMigrationTests: XCTestCase {
         XCTAssertEqual(profile.waterClimate, .mild)
         XCTAssertEqual(profile.sweatLevel, .typical)
         XCTAssertFalse(profile.adjustsWaterForActivity)
+        XCTAssertFalse(profile.adjustsWaterForWeather)
 
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<WaterEntry>()), 0)
         context.insert(WaterEntry(milliliters: 250))

@@ -61,10 +61,18 @@ struct WaterWidgetSync {
         profile: UserProfile,
         activeCalories: Double,
         units: BodyUnits,
+        weather: DayWeather?,
         now: Date = .now
     ) {
         guard let today = try? entries(on: now, in: context) else { return }
-        publish(Self.snapshot(profile: profile, entries: today, activeCalories: activeCalories, units: units, now: now))
+        publish(Self.snapshot(
+            profile: profile,
+            entries: today,
+            activeCalories: activeCalories,
+            units: units,
+            weather: weather,
+            now: now
+        ))
     }
 
     static func snapshot(
@@ -72,6 +80,7 @@ struct WaterWidgetSync {
         entries: [WaterEntry],
         activeCalories: Double,
         units: BodyUnits,
+        weather: DayWeather?,
         now: Date
     ) -> WaterWidgetSnapshot {
         let calendar = Calendar.current
@@ -81,8 +90,9 @@ struct WaterWidgetSync {
             isEnabled: profile.tracksWater,
             day: calendar.startOfDay(for: now),
             totalMl: WaterTargetCalculator.dailyTotal(from: today, on: now),
-            targetMl: WaterTargetCalculator.target(for: profile, activeCaloriesToday: activeCalories).total,
-            baseTargetMl: WaterTargetCalculator.target(for: profile, activeCaloriesToday: 0).total,
+            targetMl: WaterTargetCalculator.target(for: profile, activeCaloriesToday: activeCalories, weather: weather).total,
+            // For later days, which today's activity and weather say nothing about.
+            baseTargetMl: WaterTargetCalculator.target(for: profile, activeCaloriesToday: 0, weather: nil).total,
             quickAmounts: WaterVolume.quickAmounts(units),
             usesUSUnits: units == .us,
             importedIDs: sorted(Set(today.map(\.id)))
@@ -106,6 +116,7 @@ private struct WaterWidgetSyncModifier: ViewModifier {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(BodyUnits.defaultsKey) private var storedUnits = ""
+    @AppStorage(DayWeather.defaultsKey) private var weatherData: Data?
 
     let profile: UserProfile?
     let entries: [WaterEntry]
@@ -113,11 +124,14 @@ private struct WaterWidgetSyncModifier: ViewModifier {
     let day: Date
 
     private var units: BodyUnits { BodyUnits.resolve(storedUnits) }
+    private var weather: DayWeather? { DayWeather.cached(weatherData, on: day) }
 
     /// Changes whenever the widgets would show something else.
     private var shown: WaterWidgetSnapshot? {
         profile.map {
-            WaterWidgetSync.snapshot(profile: $0, entries: entries, activeCalories: activeCalories, units: units, now: day)
+            WaterWidgetSync.snapshot(
+                profile: $0, entries: entries, activeCalories: activeCalories, units: units, weather: weather, now: day
+            )
         }
     }
 
@@ -125,7 +139,9 @@ private struct WaterWidgetSyncModifier: ViewModifier {
         content
             .onChange(of: shown, initial: true) { _, _ in
                 guard let profile else { return }
-                WaterWidgetSync().publish(from: modelContext, profile: profile, activeCalories: activeCalories, units: units)
+                WaterWidgetSync().publish(
+                    from: modelContext, profile: profile, activeCalories: activeCalories, units: units, weather: weather
+                )
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { WaterWidgetSync().importPending(into: modelContext) }

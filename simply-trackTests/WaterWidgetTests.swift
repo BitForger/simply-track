@@ -244,15 +244,15 @@ final class WaterWidgetSyncTests: XCTestCase {
         context.insert(WaterEntry(milliliters: 250, consumedAt: morning))
         context.insert(WaterEntry(milliliters: 999, consumedAt: morning.addingTimeInterval(-86_400)))
 
-        sync.publish(from: context, profile: profile, activeCalories: 0, units: .metric, now: morning)
-        sync.publish(from: context, profile: profile, activeCalories: 0, units: .metric, now: morning)
+        sync.publish(from: context, profile: profile, activeCalories: 0, units: .metric, weather: nil, now: morning)
+        sync.publish(from: context, profile: profile, activeCalories: 0, units: .metric, weather: nil, now: morning)
 
         XCTAssertEqual(reloads, 1)
         XCTAssertEqual(store.snapshot()?.totalMl, 250)
         XCTAssertEqual(store.snapshot()?.importedIDs.count, 1)
 
         profile.tracksWater = false
-        sync.publish(from: context, profile: profile, activeCalories: 0, units: .metric, now: morning)
+        sync.publish(from: context, profile: profile, activeCalories: 0, units: .metric, weather: nil, now: morning)
 
         XCTAssertEqual(reloads, 2)
         XCTAssertEqual(store.snapshot()?.isEnabled, false)

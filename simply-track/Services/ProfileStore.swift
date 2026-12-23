@@ -108,6 +108,7 @@ enum ProfileStore {
             && (loser.waterClimate == .mild || loser.waterClimateRawValue == winner.waterClimateRawValue)
             && (loser.sweatLevel == .typical || loser.sweatLevelRawValue == winner.sweatLevelRawValue)
             && (!loser.adjustsWaterForActivity || winner.adjustsWaterForActivity)
+            && (!loser.adjustsWaterForWeather || winner.adjustsWaterForWeather)
     }
 
     // MARK: - Store

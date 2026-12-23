@@ -129,7 +129,8 @@ final class ProfileStoreTests: XCTestCase {
             { $0.customWaterTargetMl = 2_400 },
             { $0.waterClimate = .hot },
             { $0.sweatLevel = .heavy },
-            { $0.adjustsWaterForActivity = true }
+            { $0.adjustsWaterForActivity = true },
+            { $0.adjustsWaterForWeather = true }
         ]
         for (index, change) in changes.enumerated() {
             let loser = freshDefault()

@@ -153,6 +153,7 @@ struct ContentView: View {
         // Plays for Save, one-tap logging (while the Add sheet is still up), Log Again and Edit.
         .sensoryFeedback(.success, trigger: savedEntryCount)
         .modifier(WaterReminderRefresher(activeCalories: dailyActiveCaloriesBurned))
+        .waterWeatherRefresh(profile: profile)
         .sheet(isPresented: $showingAddEntrySheet) {
             FoodEntrySheet(
                 foodCatalog: foodCatalog,
