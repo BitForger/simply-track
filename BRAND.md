@@ -2,7 +2,7 @@
 
 Pasa means "to pass", as in passing a dish at the table. The brand comes from the Tally Bowl app icon: a bowl with steam strokes that double as tally marks.
 
-The app should feel simple, beautiful, personal and private. It is built on iOS defaults and only adds Pasa's palette and one custom visual, the steam tally week.
+The app should feel simple, beautiful, personal and private. It is built on iOS defaults and only adds Pasa's palette and two custom visuals, the steam tally week and the water widget's small glass.
 
 ## Palette
 
@@ -59,7 +59,8 @@ The app icon uses terracotta `#E85D3D` and ochre `#B7832A`. Those are fills, not
 ## Shapes and visuals
 
 - Strokes are solid with round caps. No gradients, blur or drop shadows.
-- Besides the brand mark, the steam tally week (`SteamTallyWeekView`) is the only custom visual. Each day is a steam stroke over the bowl: forest when within that day's limit (the daily target plus that day's burn bonus) and terracotta when over. A finished day with nothing logged is a small gray dot, like a day that hasn't happened. Days before Pasa was first used show nothing. The dashed line marks today's limit. The bowl sits in the Today card, under today's number.
+- Besides the brand mark there are two custom visuals: the steam tally week (`SteamTallyWeekView`) and, in the water widgets only, a smaller one, the glass (`WaterGlass`): a flat tumbler with a pill rim in `PasaWater`, filled from the bottom as the day's water adds up, with the empty part at 15%.
+- In the steam tally week, each day is a steam stroke over the bowl: forest when within that day's limit (the daily target plus that day's burn bonus) and terracotta when over. A finished day with nothing logged is a small gray dot, like a day that hasn't happened. Days before Pasa was first used show nothing. The dashed line marks today's limit. The bowl sits in the Today card, under today's number.
 - Motion is small and calm: today's stroke grows over half a second when a meal is logged, and cross-fades instead when Reduce Motion is on. Saving plays the system success haptic.
 - At accessibility text sizes the bowl gets wider and shallower and the day letters move to a row under it, so nothing overlaps. The bowl stays 132 pt tall.
 - Everything else is a system `List` or `Form` with `.pasaListBackground()` and `.pasaRowBackground()`, system controls and Liquid Glass.

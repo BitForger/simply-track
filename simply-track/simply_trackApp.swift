@@ -279,13 +279,23 @@ struct simply_trackApp: App {
         UserDefaults.standard.bool(forKey: cloudKitPersistenceEnabledKey)
     }
 
-    fileprivate static func makeCloudKitContainer() throws -> ModelContainer {
-        let schema = Schema(SimplyTrackSchemaV8.models)
-        let configuration = ModelConfiguration(
+    /// The store stays in the app's own Application Support. The default, `.automatic`, moves it into the
+    /// App Group once the app has one, which would open an empty store in place of the user's history.
+    static func storeConfiguration(
+        schema: Schema,
+        cloudKitDatabase: ModelConfiguration.CloudKitDatabase
+    ) -> ModelConfiguration {
+        ModelConfiguration(
             schema: schema,
             isStoredInMemoryOnly: false,
-            cloudKitDatabase: .automatic
+            groupContainer: .none,
+            cloudKitDatabase: cloudKitDatabase
         )
+    }
+
+    fileprivate static func makeCloudKitContainer() throws -> ModelContainer {
+        let schema = Schema(SimplyTrackSchemaV8.models)
+        let configuration = storeConfiguration(schema: schema, cloudKitDatabase: .automatic)
         return try ModelContainer(for: schema, configurations: [configuration])
     }
 
@@ -297,11 +307,7 @@ struct simply_trackApp: App {
         let schema = Schema(SimplyTrackSchemaV8.models)
         let useCloudKit = isCloudKitPersistenceEnabled
 
-        let localPersistentConfiguration = ModelConfiguration(
-            schema: schema,
-            isStoredInMemoryOnly: false,
-            cloudKitDatabase: .none
-        )
+        let localPersistentConfiguration = storeConfiguration(schema: schema, cloudKitDatabase: .none)
 
         if useCloudKit {
             do {

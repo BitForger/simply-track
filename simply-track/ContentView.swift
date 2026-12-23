@@ -146,6 +146,7 @@ struct ContentView: View {
             }
         }
         .tint(.accentColor)
+        .waterWidgetSync(profile: profile, entries: waterEntries, activeCalories: dailyActiveCaloriesBurned, day: currentDay)
         // Plays for Save, one-tap logging (while the Add sheet is still up), Log Again and Edit.
         .sensoryFeedback(.success, trigger: savedEntryCount)
         .sheet(isPresented: $showingAddEntrySheet) {
@@ -231,6 +232,7 @@ struct ContentView: View {
         if let profile {
             LegacyProfilePreferencesMigrationService.migrateIfNeeded(profile: profile)
         }
+        WaterWidgetSync().importPending(into: modelContext)
         FoodEntrySourceRepair.repair(storedEntries())
         if createsMissingData {
             CatalogSeeder.seedIfNeeded(in: modelContext)

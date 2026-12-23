@@ -97,3 +97,14 @@ struct WaterTargetCalculator {
         (milliliters / 50).rounded() * 50
     }
 }
+
+extension WaterVolume {
+    /// The target's parts as shown. Each is a difference of rounded running totals, so in fluid ounces
+    /// they still add up to the total on screen.
+    static func displayParts(of target: WaterTarget, units: BodyUnits) -> (base: Int, heat: Int, activity: Int) {
+        let base = displayValue(milliliters: target.base, units: units)
+        let withHeat = displayValue(milliliters: target.base + target.heat, units: units)
+        let all = displayValue(milliliters: target.base + target.heat + target.activity, units: units)
+        return (base, withHeat - base, all - withHeat)
+    }
+}

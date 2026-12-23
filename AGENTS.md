@@ -71,11 +71,11 @@ pasa/
 │   ├── TargetInput.swift
 │   ├── TodayStrokeAnimation.swift
 │   ├── WaterTargetCalculator.swift
+│   ├── WaterWidgetSync.swift
 │   └── WeekConsistencyCalculator.swift
 ├── Models/
 │   ├── ActivityLevel.swift
 │   ├── BiologicalSex.swift
-│   ├── BodyUnits.swift
 │   ├── EntryPayloads.swift
 │   ├── FoodCatalogSeed.swift
 │   ├── FoodEntryDraft.swift
@@ -85,7 +85,6 @@ pasa/
 │   ├── WeightLossPace.swift
 │   ├── WaterClimate.swift
 │   ├── SweatLevel.swift
-│   ├── WaterVolume.swift
 │   └── Schemas/
 │       ├── SimplyTrackSchemaV1.swift
 │       ├── SimplyTrackSchemaV2.swift
@@ -97,6 +96,23 @@ pasa/
 │       ├── SimplyTrackSchemaV8.swift
 │       └── SimplyTrackMigrationPlan.swift
 └── PasaApp.swift
+PasaShared/            (app and widget extension)
+├── BodyUnits.swift
+├── WaterVolume.swift
+├── WaterInbox.swift
+├── WaterWidgetSnapshot.swift
+├── WaterWidgetStore.swift
+└── LogWaterIntent.swift
+PasaWidgets/           (widget extension)
+├── PasaWidgetsBundle.swift
+├── WaterWidget.swift
+├── WaterTimeline.swift
+├── WaterWidgetViews.swift
+├── WaterGlass.swift
+├── WaterControl.swift
+├── Assets.xcassets
+├── Info.plist
+└── PasaWidgets.entitlements
 ```
 
 ## Core Domain Models
@@ -219,6 +235,19 @@ Important behavior:
 - `enableReminders` is the switch over all of them and is shared between devices; permission belongs to each. Launch, returning to the app and a profile arriving from iCloud schedule it when already allowed, never prompt, and never turn the preference off. Privacy & Sync says when this device can't deliver it (Allow Notifications, or Open Notification Settings).
 - Returns explicit status values consumed by `SettingsView` and `ContentView`. Reminder failures are shown in Settings only, not on Home.
 
+## Widget (`PasaShared/`, `PasaWidgets/`)
+
+The `PasaWidgets` extension (`dev.bitforger.simplytrack.widgets`) has one "Water" widget (small, medium, accessory circular and rectangular) and a "Log Water" Control Center control. It never opens the SwiftData store and has no HealthKit or iCloud entitlement. The app and extension share only files in the App Group `group.dev.bitforger.simplytrack` (`WaterWidgetStore`; with no group container everything does nothing):
+
+- `water-widget.json`: `WaterWidgetSnapshot`, written by the app (on/off, the day's total and target, the target without activity, quick amounts, units, `importedIDs`).
+- `inbox/<uuid>.json`: one file per drink logged outside the app (`WaterInbox`), so two processes never overwrite one another.
+- A widget shows `displayTotal`: the snapshot's total if it is today's, plus today's inbox logs not in `importedIDs`. The timeline reads the inbox before the snapshot so a log being imported is never missed. A second timeline entry at midnight shows 0 and the base target.
+- `LogWaterIntent` (buttons, control, Shortcuts) appends to the inbox, only when the snapshot says water is on, reloads timelines and posts `.waterLoggedOutsideApp`.
+- `WaterWidgetSync.importPending(into:)` inserts each log as a `WaterEntry` with the same ID, saves, writes the snapshot, and only then removes the files. `ContentView` runs it on launch (after the profile step), on becoming active and on that notification, water on or off.
+- The `.waterWidgetSync(...)` modifier on `ContentView` publishes when today's water, the target, units, `tracksWater` or the day change. `publish` reloads only when the snapshot differs.
+- A widget log reaches SwiftData, and so other devices, only when Pasa next opens.
+- Widget colors are copies of `PasaWater`, `PasaCard` and `PasaOnAccent` in `PasaWidgets/Assets.xcassets`; change both together. Tinted and vibrant modes draw the glass in the system foreground with translucent buttons.
+
 ## First-launch setup
 
 - `OnboardingGate.evaluate` runs in `PasaApp.init`, before any view can write. Setup shows only on an install with no trace of earlier use: no `onboarding.v1.done`, no finished profile, no profile, catalog item, entry, water entry or earlier-build UserDefaults key. A store that can't be read skips setup. `onboarding.v1.pending` brings back a setup that was cut short.
@@ -324,6 +353,7 @@ The root is a short list: five links with a value each (Profile, Targets, Water,
 ### App entry (`PasaApp.swift`)
 
 - Builds SwiftData container from `SimplyTrackSchemaV8.models`.
+- The store is `default.store` in the app's own Application Support. Every `ModelConfiguration` comes from `storeConfiguration(schema:cloudKitDatabase:)`, which passes `groupContainer: .none`. The default, `.automatic`, resolves into the App Group now that the app has one, and would open an empty store in place of the user's history. Backup and recovery assume this location too.
 - Supports iCloud-backed mode (`useCloudKitPersistence`) with local fallback.
 - Handles persistence failure recovery:
   - ensures app support directory
@@ -371,12 +401,13 @@ Other files:
 - `ReminderManagerTests.swift`: scheduling without prompting, turning off, per-meal times, and the saved schedule.
 - `HealthSourceTests.swift`: sample-to-payload source mapping, merge keeping `manual`, launch repair, import candidate filtering.
 - `WaterTests.swift`: turnover and target (paper and plan examples, heat, sweat, activity, cap, own number), volume text and conversion, daily total boundaries, and an on-disk V7 store opening as V8.
+- `WaterWidgetTests.swift`: inbox round trip, two appends and a corrupt file; snapshot round trip; intent logging off and on; no group container; `displayTotal` with a just-imported log and across midnight; import (same ID and time, twice adds nothing, failed save keeps the files, water off); publish only on change; the store staying out of the App Group.
 - `OnboardingGateTests.swift`: who sees setup, including every kind of earlier use.
 - `ProfileStoreTests.swift`: scoring, redundant-only deletion, a finished profile arriving beside a default one.
 - `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
 - `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun and Cancel write.
 
-Most recent run in this workspace context: 186 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
+Most recent run in this workspace context: 201 passed, 0 failed on the iOS 18.6 simulator.
 
 ## Operational Notes
 
@@ -388,7 +419,7 @@ Most recent run in this workspace context: 186 passed, 0 failed on the iOS 18.6 
 
 ---
 
-Last updated: December 2026
+Last updated: December 23, 2026
 Active schema version: 8.0.0
 
 ## Recent Behavior Note (Oct 2026)

@@ -1,7 +1,7 @@
 import Foundation
 
 /// How water is shown. Display only: entries and targets are always stored in millilitres.
-enum WaterVolume {
+nonisolated enum WaterVolume {
     static let millilitersPerFluidOunce = 29.5735
 
     /// The whole number shown for a stored volume.
@@ -51,14 +51,5 @@ enum WaterVolume {
         case .metric: return [250, 500]
         case .us: return [8, 16].map { milliliters(fromDisplayValue: $0, units: .us) }
         }
-    }
-
-    /// The target's parts as shown. Each is a difference of rounded running totals, so in fluid ounces
-    /// they still add up to the total on screen.
-    static func displayParts(of target: WaterTarget, units: BodyUnits) -> (base: Int, heat: Int, activity: Int) {
-        let base = displayValue(milliliters: target.base, units: units)
-        let withHeat = displayValue(milliliters: target.base + target.heat, units: units)
-        let all = displayValue(milliliters: target.base + target.heat + target.activity, units: units)
-        return (base, withHeat - base, all - withHeat)
     }
 }
