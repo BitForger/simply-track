@@ -341,6 +341,7 @@ struct ContentView: View {
         withAnimation {
             modelContext.insert(entry)
         }
+        try? modelContext.save()
         savedEntryCount += 1
         return entry.id
     }
@@ -349,6 +350,7 @@ struct ContentView: View {
         entry.milliliters = milliliters
         entry.consumedAt = consumedAt
         entry.updatedAt = .now
+        try? modelContext.save()
         savedEntryCount += 1
         waterHealth.markChanged(entry.id)
     }
@@ -360,6 +362,7 @@ struct ContentView: View {
         withAnimation {
             matches.forEach(modelContext.delete)
         }
+        try? modelContext.save()
     }
 
     @MainActor private func logAgain(_ entry: FoodEntry) {

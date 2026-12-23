@@ -97,6 +97,7 @@ struct WeatherAttributionView: View {
             }
             Text("Pasa adjusts your water target using this weather.")
             Link("Legal", destination: attribution?.legalPageURL ?? Self.legalURL)
+                .font(.footnote)
         }
         .task { attribution = try? await WeatherService.shared.attribution }
     }
