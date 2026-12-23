@@ -115,6 +115,7 @@ struct simply_trackApp: App {
     init() {
         let persistence = AppPersistence()
         _persistence = State(initialValue: persistence)
+        WaterNotificationDelegate.shared.install(persistence: persistence)
         needsSetup = OnboardingGate.evaluate(context: persistence.container.mainContext) == .show
     }
 

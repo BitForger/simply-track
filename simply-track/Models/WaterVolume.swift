@@ -1,7 +1,7 @@
 import Foundation
 
 /// How water is shown. Display only: entries and targets are always stored in millilitres.
-enum WaterVolume {
+nonisolated enum WaterVolume {
     static let millilitersPerFluidOunce = 29.5735
 
     /// The whole number shown for a stored volume.
