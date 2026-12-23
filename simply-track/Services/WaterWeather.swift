@@ -249,7 +249,9 @@ private struct WaterWeatherRefresher: ViewModifier {
 extension View {
     func waterWeatherRefresh(profile: UserProfile?) -> some View {
         modifier(WaterWeatherRefresher(
-            isWanted: profile.map { $0.tracksWater && $0.adjustsWaterForWeather } ?? false
+            isWanted: profile.map {
+                $0.tracksWater && $0.adjustsWaterForWeather && $0.customWaterTargetMl == nil
+            } ?? false
         ))
     }
 }
