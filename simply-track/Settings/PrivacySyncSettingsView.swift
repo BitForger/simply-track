@@ -1,13 +1,9 @@
 import SwiftUI
 import SwiftData
-#if canImport(UIKit)
-import UIKit
-#endif
 
 /// Settings › Privacy & Sync: iCloud, Apple Health, reminders and setup.
 struct PrivacySyncSettingsView: View {
     @Environment(\.modelContext) private var modelContext
-    @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(SettingsSaveController.self) private var saveController
@@ -98,26 +94,12 @@ struct PrivacySyncSettingsView: View {
                             .foregroundStyle(Color.pasaBelow)
                     }
                 }
-                if profile.enableReminders, reminderPermission == .notAsked {
+                NotificationPermissionNotice(
                     // On, but from another device: iOS hasn't been asked on this one.
-                    Text("Allow notifications to get reminders on this device.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    Button("Allow Notifications") {
-                        Task { await allowNotifications() }
-                    }
-                    .font(.caption)
-                } else if let message = reminderMessage {
-                    Text(message)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    Button("Open Notification Settings") {
-                        openNotificationSettings()
-                    }
-                    .font(.caption)
-                }
+                    needsPermission: profile.enableReminders && reminderPermission == .notAsked,
+                    message: reminderMessage,
+                    onAllow: { await allowNotifications() }
+                )
                 if profile.enableReminders {
                     ForEach(ReminderMeal.allCases) { meal in
                         reminderRow(meal)
@@ -274,12 +256,5 @@ struct PrivacySyncSettingsView: View {
 
         saveController.commitNow(modelContext)
         await refreshReminderPermission()
-    }
-
-    private func openNotificationSettings() {
-#if canImport(UIKit)
-        guard let settingsURL = URL(string: UIApplication.openSettingsURLString) else { return }
-        openURL(settingsURL)
-#endif
     }
 }
