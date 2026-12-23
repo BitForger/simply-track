@@ -20,6 +20,17 @@ enum SettingsSummary {
         "\(Int(daily.rounded()).formatted(.number.locale(locale))) a day"
     }
 
+    /// "2,900 mL a day", or "Off"
+    static func waterValue(
+        tracksWater: Bool,
+        targetMl: Double,
+        units: BodyUnits = .metric,
+        locale: Locale = .current
+    ) -> String {
+        guard tracksWater else { return "Off" }
+        return "\(WaterVolume.text(milliliters: targetMl, units: units, locale: locale)) a day"
+    }
+
     /// "Health on" or "Health off"
     static func privacyValue(useHealthSync: Bool) -> String {
         useHealthSync ? "Health on" : "Health off"

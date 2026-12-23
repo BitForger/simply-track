@@ -1,0 +1,88 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pasa water options</title><style>
+*{box-sizing:border-box}body{margin:0;color:var(--foreground);font:15px/1.45 var(--font-sans,-apple-system,sans-serif)}
+section{margin:0 0 44px}h2{font-size:20px;margin:0 0 2px}section>p{margin:0 0 14px;color:var(--muted-foreground)}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.row{grid-template-rows:auto auto}.opt{display:grid;grid-template-rows:subgrid;grid-row:span 2;gap:10px}
+.opt h3{font-size:15px;margin:0 0 2px}.opt p{margin:0;font-size:13px;color:var(--muted-foreground)}
+.pick{color:var(--success,#2D6A4F);font-weight:600}
+.s{--f:#2D6A4F;--w:#2B6685;--t:#C4462A;--o:#966B1A;--g:#7d7a74;--c:#FFFDF8;--l:#e6e1d6;background:#F6EEE0;color:#111;border-radius:34px;overflow:hidden;width:380px;zoom:.6;padding:20px 16px 26px;font:17px/1.3 -apple-system,"SF Pro Text",system-ui,sans-serif;border:1px solid #0002;align-self:start}
+.h .s{height:800px}.t .s{height:760px}.r .s{height:560px}
+.s h4{font-size:32px;margin:4px 0 14px;letter-spacing:-.4px}.s h5{font-size:16px;margin:20px 16px 8px;color:var(--g);font-weight:600}
+.s .nav{text-align:center;font-weight:600;font-size:17px;margin:2px 0 18px;position:relative}.s .nav:before{content:"‹";position:absolute;left:4px;top:-11px;font-size:32px;color:var(--f);font-weight:400}
+.card{background:var(--c);border-radius:24px;padding:14px 16px}.list{padding:0 16px}
+.li{display:flex;align-items:center;gap:10px;min-height:50px;padding:8px 0;border-top:1px solid var(--l)}.li:first-child{border:0}.li>:last-child{margin-left:auto}
+.v{color:var(--g);white-space:nowrap}.cap{font-size:13px;color:var(--g);line-height:1.35}.foot{margin:8px 16px 0}
+.n{font:600 21px ui-rounded,"SF Pro Rounded",system-ui}.n i,.v i{font-style:normal;color:var(--g)}.big{font:700 42px ui-rounded,system-ui;letter-spacing:-.5px}
+.bar{height:5px;border-radius:9px;background:#0001;margin:9px 0;overflow:hidden}.bar b{display:block;height:100%;border-radius:9px;background:var(--f)}.bar .w{background:var(--w)}
+.chips{display:flex;gap:8px;margin-top:12px;white-space:nowrap}.ch{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 14px;border-radius:22px;background:var(--c)}
+.ch.p{background:var(--f);color:#fff;font-weight:600}.ch.b{background:#2B66851c;color:var(--w);font-weight:600;flex:1;justify-content:center}.ch.wf{background:var(--w);color:#fff;font-weight:600}
+.pl{color:var(--f);font-weight:700}.sw{width:52px;height:31px;border-radius:16px;background:var(--f);flex:none;position:relative}.sw:after{content:"";position:absolute;right:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff}.sw.off{background:#0002}.sw.off:after{right:23px}
+.seg{display:flex;background:#0000000f;border-radius:18px;padding:3px;font-size:14px;font-weight:500}.seg span{flex:1;text-align:center;padding:7px 0;border-radius:15px}.seg .on{background:#fff;font-weight:600}
+.pill{background:#0000000d;border-radius:18px;padding:6px 12px}
+.wall{background:linear-gradient(#c9b99a,#8fa08c)!important;height:566px;padding:24px!important}
+.wg{background:var(--c);border-radius:30px;padding:16px}.sm{width:158px;height:158px;position:relative}.md{width:100%;height:158px}
+.wl{text-align:center;font-size:12px;color:#fff;margin:6px 0 16px}.sm+.wl{width:158px}
+.wb{display:flex;align-items:center;justify-content:center;height:36px;border-radius:18px;background:var(--w);color:#fff;font-weight:600;font-size:15px;flex:1}.wb.q{background:#2B66851c;color:var(--w)}
+.lock{display:flex;gap:14px;align-items:center;justify-content:center;background:#23302b;border-radius:28px;padding:16px;color:#fff}
+.circ{width:66px;height:66px;border-radius:50%;background:#fff2;display:grid;place-items:center}
+.note{background:#fffdf8ee;border-radius:24px;padding:14px 16px;box-shadow:0 2px 10px #0001}.note .top{display:flex;gap:10px;font-size:15px}.note img,.ic{width:38px;height:38px;border-radius:9px;background:#F6EEE0;border:1px solid var(--l);flex:none;display:grid;place-items:center}
+.acts{display:flex;gap:8px;margin-top:12px}
+svg{display:block}
+@media(max-width:600px){.s{height:auto!important}.row{grid-template-rows:none}.row{grid-template-columns:minmax(0,1fr);gap:28px}.s{zoom:.86}}
+</style></head><body><script>
+{
+const bowl=(w=316)=>{const x0=(w-125)/2,x=i=>x0+i*20.8,h=[57,54,66,57,40];let s='';
+for(let i=0;i<7;i++){if(i>4){s+=`<circle cx="${x(i)}" cy="75" r="3" fill="#0002"/>`;continue}
+if(i==4)s+=`<path d="M${x(i)} 81V20" stroke="#0002" stroke-width="7" stroke-linecap="round"/>`;
+s+=`<path d="M${x(i)} 81V${76-h[i]}" stroke="${i==2?'#C4462A':'#2D6A4F'}" stroke-width="7" stroke-linecap="round"/>`}
+return `<svg width="${w}" height="132" style="margin:6px 0"><path d="M${x0-8} 20H${x0+133}" stroke="#7d7a74" stroke-dasharray="2 4"/>${s}<path d="M${w/2-82} 81a82 50 0 0 0 164 0z" fill="#2D6A4F"/><rect x="${w/2-88}" y="78" width="176" height="7" rx="3.5" fill="#1E4D38"/>${[..."SMTWTFS"].map((l,i)=>`<text x="${x(i)}" y="105" font-size="11" text-anchor="middle" fill="#FDF3E3" opacity="${i==4?1:.75}" font-weight="${i==4?700:400}">${l}</text>`).join('')}</svg>`};
+let id=0;
+const glass=(p,w=64,c='#2B6685',e='#2B668526')=>{const k='g'+id++,top=10,H=84,y=top+(H)*(1-p);return `<svg width="${w}" height="${w*1.36}" viewBox="0 0 74 100"><clipPath id="${k}"><path d="M9 8H65L58 88Q57 95 50 95H24Q17 95 16 88Z"/></clipPath><g clip-path="url(#${k})"><rect width="74" height="100" fill="${e}"/><rect y="${y}" width="74" height="100" fill="${c}"/></g><rect x="3" y="4" width="68" height="7" rx="3.5" fill="${c}"/></svg>`};
+const tally=(n,w=126,tot=12)=>{let s='',x=5;for(let i=0;i<tot;i++){const g=Math.floor(i/5),j=i%5,bx=8+g*50;
+if(j<4)s+=`<path d="M${bx+j*10} 8V44" stroke="${i<n?'#2B6685':'#0001'}" stroke-width="6" stroke-linecap="round"/>`;
+else s+=`<path d="M${bx-4} 34L${bx+34} 18" stroke="${i<n?'#E85D3D':'#0001'}" stroke-width="6" stroke-linecap="round"/>`}
+return `<svg width="${w}" viewBox="0 0 126 52">${s}</svg>`};
+const mark=`<svg width="24" viewBox="252 203 520 579"><g stroke="#2D6A4F" stroke-width="44" stroke-linecap="round"><path d="M432 255V495M512 220V495M595 255V495"/><path d="M382 415L642 320" stroke="#E85D3D"/></g><path d="M292 562H732A220 220 0 0 1 292 562" fill="#2D6A4F"/><rect x="252" y="542" width="520" height="40" rx="20" fill="#1E4D38"/></svg>`;
+const drop=`<svg width="18" height="22" viewBox="0 0 18 22"><path d="M9 1C12 6 17 10 17 14.500A8 7 0 0 1 1 14.500C1 10 6 6 9 1Z" fill="#2B6685"/></svg>`;
+const cal=`<div class="n">1,360 <i>/ 2,100 cal</i></div><div class="bar"><b style="width:65%"></b></div><div class="cap">740 left today</div>`;
+const tgt=`<div class="cap" style="color:#2D6A4F">3 of 4 days on target this week</div>`;
+const chips=x=>`<div class="chips"><span class="ch p">+ Log a Meal</span>${x}<span class="ch">Cooked Rice <span class="v">206</span><b class="pl">+</b></span></div>`;
+const week=`<h5>Week</h5><div class="card"><div style="display:flex;justify-content:space-between"><span>This week</span><span class="v" style="font-weight:600">9,089 / 14,700 cal</span></div><div class="cap">5,611 left · Jan 10 – Jan 16</div></div>`;
+const cons=`<h5>Consistency</h5><div class="card list"><div class="li"><span>On target this week</span><span class="v">3 of 4 days</span></div><div class="li"><span>Current streak</span><span class="v">19 days</span></div><div class="li"><span>Logged this week</span><span class="v">5 of 7 days</span></div></div>`;
+const H=b=>`<h4>Pasa</h4><h5 style="margin-top:0">Today</h5>`+b;
+const li=(a,b,c='')=>`<div class="li"><span>${a}${c?`<div class="cap">${c}</div>`:''}</span>${b}</div>`;
+const sw=(o=1)=>`<span class="sw ${o?'':'off'}"></span>`,v=t=>`<span class="v">${t}</span>`;
+const lock=(inner,txt)=>`<div class="lock"><span class="circ">${inner}</span><div><b>Water</b><div style="font-size:15px">${txt}</div></div></div><div class="wl">Lock Screen</div>`;
+const note=(t,b,a)=>`<div class="note"><div class="top"><span class="ic">${mark}</span><div><b>${t}</b><div>${b}</div></div></div><div class="acts">${a.map((x,i)=>`<span class="wb q">${x}</span>`).join('')}</div></div>`;
+const secs=[
+['h','1. Water on Home','Same day in each: 1,250 of 2,900 mL. With water turned off, Home stays as it is now.',[
+['A. Its own section','Always in the same place, one tap to log. Adds one card to Home.',1,
+H(`<div class="card">${cal}${bowl()}${tgt}</div>${chips('')}<h5>Water</h5><div class="card"><div class="n">1,250 <i>/ 2,900 mL</i></div><div class="bar"><b class="w" style="width:43%"></b></div><div class="cap">1,650 left today</div><div class="chips"><span class="ch b">+ 250</span><span class="ch b">+ 500</span><span class="ch b">Other</span></div></div>${week}`)],
+['B. A glass beside the bowl','Food and water in one picture. Tap the glass to log. The bowl gets smaller, and the tap is less obvious.',0,
+H(`<div class="card">${cal}<div style="display:flex;align-items:flex-end;gap:14px">${bowl(212)}<div style="text-align:center;padding-bottom:8px;margin-left:auto">${glass(.43,66)}</div></div><div style="display:flex;justify-content:space-between">${tgt}<div class="cap" style="color:#2B6685;font-weight:600">1,250 mL</div></div></div>${chips('')}${week}${cons}`)],
+['C. A line and a chip','Home stays the same length. Water joins the quick log row, but the Today card carries two bars.',0,
+H(`<div class="card">${cal}<div style="display:flex;align-items:center;gap:8px;margin-top:12px">${drop}<b style="font-weight:600">1,250 <span class="v" style="font-weight:400">/ 2,900 mL</span></b></div><div class="bar"><b class="w" style="width:43%"></b></div>${bowl()}${tgt}</div>${chips(`<span class="ch wf">+ 250 mL</span>`)}${week}${cons}`)]]],
+['w','2. Widget','Small, medium and Lock Screen for each. Buttons log without opening Pasa.',[
+['A. Glass','Fills as you drink. Readable at a glance.',1,
+`<div class="wg sm"><div style="display:flex;justify-content:space-between">${glass(.43,50)}<div style="text-align:right"><div class="n">1,250</div><div class="cap">of 2,900 mL</div></div></div><div style="display:flex;margin-top:18px"><span class="wb">+ 250 mL</span></div></div><div class="wl">Small</div><div class="wg md" style="display:flex;gap:18px;align-items:center">${glass(.43,84)}<div style="flex:1"><div class="n">1,250 <i>mL</i></div><div class="cap">1,650 left today</div><div class="acts"><span class="wb">+ 250</span><span class="wb q">+ 500</span></div></div></div><div class="wl">Medium</div>${lock(glass(.43,30,'#fff','#fff3'),'1,250 of 2,900 mL')}`],
+['B. Number','Matches the Home cards. The most exact, and the plainest.',0,
+`<div class="wg sm"><div class="cap" style="color:#2B6685;font-weight:600">Water</div><div class="big" style="font-size:34px">1,250</div><div class="cap">1,650 mL left</div><div style="display:flex;margin-top:12px"><span class="wb">+ 250 mL</span></div></div><div class="wl">Small</div><div class="wg md"><div class="n">1,250 <i>/ 2,900 mL</i></div><div class="bar"><b class="w" style="width:43%"></b></div><div class="cap">1,650 left today</div><div class="acts" style="margin-top:16px"><span class="wb">+ 250</span><span class="wb q">+ 350</span><span class="wb q">+ 500</span></div></div><div class="wl">Medium</div>${lock(`<svg width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="25" fill="none" stroke="#fff4" stroke-width="6"/><circle cx="30" cy="30" r="25" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="67.500 157" transform="rotate(-90 30 30)"/><text x="30" y="35" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">1.2</text></svg>`,'1,650 mL left')}`],
+['C. Tally','One stroke per 250 mL, struck at five, like the icon. The most Pasa, but odd amounts round off.',0,
+`<div class="wg sm">${tally(5)}<div class="cap" style="margin-top:4px">5 of 12 glasses</div><div style="display:flex;margin-top:12px"><span class="wb">+ 1 glass</span></div></div><div class="wl">Small</div><div class="wg md"><div style="display:flex;justify-content:space-between;align-items:center">${tally(5,176)}<div style="text-align:right"><div class="n">1,250</div><div class="cap">of 2,900 mL</div></div></div><div class="acts" style="margin-top:12px"><span class="wb">+ 1 glass</span><span class="wb q">+ 2 glasses</span></div></div><div class="wl">Medium</div>${lock(`<svg width="40" viewBox="0 0 46 52"><g stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M8 8V44M18 8V44M28 8V44M38 8V44M3 34L43 18"/></g></svg>`,'5 of about 12 glasses')}`]]],
+['t','3. Water target','How Pasa explains the number, and how it learns about heat. Location is off until you turn it on.',[
+['A. Show the sum','Every part has its own line, and heat and activity can be turned off. The longest page.',1,
+`<div class="nav">Water</div><div class="card" style="text-align:center"><div class="big">2,900 <span style="font-size:22px;color:#7d7a74">mL</span></div><div class="cap">Today's target, an estimate</div></div><h5>How It Adds Up</h5><div class="card list">${li('You',v('2,250'),'30 · 75 kg · Lightly active')}${li('Heat',v('+ 500'),'29° and 65% humidity')}${li('Extra activity',v('+ 150'),'150 cal more than usual')}</div><h5>Adjust For</h5><div class="card list">${li('Heat where you are',sw(),'Approximate location')}${li('Active days',sw(),'From Apple Health')}${li('How much you sweat',v('Typical ›'))}</div><div class="cap foot">Weather · Legal data sources</div><h5></h5><div class="card list">${li('Use my own number',sw(0))}</div><div class="cap foot">Follow your doctor's advice if you've been told to limit fluids.</div>`],
+['B. One number, two modes','Shortest. Suggested or your own, with the reasons in one sentence.',0,
+`<div class="nav">Water</div><div class="seg"><span class="on">Suggested</span><span>My Own</span></div><div style="text-align:center;margin:34px 0 24px"><div style="display:grid;place-items:center">${glass(1,96)}</div><div class="big" style="margin-top:14px">2,900 <span style="font-size:22px;color:#7d7a74">mL</span></div><div style="color:#7d7a74;padding:6px 24px">For your body and activity level, plus 650 for a hot, active day.</div></div><div class="card list">${li('Adjust day by day',sw(),'Uses the weather near you and Apple Health')}${li('How much you sweat',v('Typical ›'))}</div><div class="cap foot">An estimate. Follow your doctor's advice if you've been told to limit fluids.</div><div class="cap foot">Weather · Legal data sources</div>`],
+['C. You choose the climate','No location and no weather service. The most private, but the target won\'t follow the day or a trip.',0,
+`<div class="nav">Water</div><div class="card" style="text-align:center"><div class="big">2,750 <span style="font-size:22px;color:#7d7a74">mL</span></div><div class="cap">Daily target, an estimate</div></div><h5>Where You Are</h5><div class="card list">${li('Mild',v(''),'Around 20°')}${li('Warm','<b class="pl">✓</b>','Around 29° · + 500 mL')}${li('Hot',v(''),'33° or more, dry')}${li('Hot and Humid',v(''),'33° or more, sticky')}</div><h5>How Much You Sweat</h5><div class="seg"><span>Light</span><span class="on">Typical</span><span>Heavy</span></div><h5></h5><div class="card list">${li('Use my own number',sw(0))}</div><div class="cap foot">Follow your doctor's advice if you've been told to limit fluids.</div>`]]],
+['r','4. Reminders','The notification, then its settings. Each notification can log without opening Pasa.',[
+['A. Every few hours','Predictable and simple. Reminds you even when you\'ve just had a glass.',0,
+note('Time for some water','1,250 of 2,900 mL so far.',['Log 250 mL','Log 500 mL'])+`<h5>Water Reminders</h5><div class="card list">${li('Remind me to drink water',sw())}${li('Every',v('2 hours ›'))}${li('From','<span class="pill">9:00</span>')}${li('Until','<span class="pill">20:00</span>')}</div><div class="cap foot">6 reminders a day.</div>`],
+['B. With your meals','Uses the meal reminders you already have. The fewest interruptions, with long gaps between them.',0,
+note('Log your lunch','And a glass of water with it.',['Log 250 mL','Log a Meal'])+`<h5>Reminders</h5><div class="card list">${li('Enable reminders',sw())}${li('Breakfast','<span class="pill">8:00</span>')}${li('Lunch','<span class="pill">12:30</span>')}${li('Dinner','<span class="pill">18:30</span>')}${li('Evening','<span class="pill">20:00</span>')}${li('Include water',sw())}</div><div class="cap foot">Water is added to each reminder above.</div>`],
+['C. Only when you\'re behind','Quiet when you\'re keeping up. May still arrive once just after a widget log.',1,
+note('A glass of water would help','About 400 mL keeps you on pace.',['Log 250 mL','Log 500 mL'])+`<h5>Water Reminders</h5><div class="card list">${li('Remind me when I\'m behind',sw())}${li('From','<span class="pill">9:00</span>')}${li('Until','<span class="pill">20:00</span>')}${li('At most',v('4 a day ›'))}</div><div class="cap foot">Pasa spreads your target between these times and stays quiet while you're keeping up.</div>`]]]];
+document.body.insertAdjacentHTML('beforeend',secs.map(([c,t,p,o])=>`<section class="${c}"><h2>${t}</h2><p>${p}</p><div class="row">${o.map(([n,d,r,b])=>`<div class="opt"><div><h3>${n}</h3><p>${r?'<span class="pick">Recommended.</span> ':''}${d}</p></div><div class="s ${c=='w'?'wall':''}">${b}</div></div>`).join('')}</div></section>`).join(''));
+}
+</script></body></html>

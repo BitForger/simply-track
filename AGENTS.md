@@ -6,9 +6,9 @@ This document describes the current architecture and major data flows for Pasa.
 
 Pasa is a SwiftUI + SwiftData app with three primary user surfaces:
 
-- `HomeDashboardView` for the day's progress, the week's consistency and weekly guardrail.
+- `HomeDashboardView` for the day's progress, water (when tracked), the week's consistency and weekly guardrail.
 - `LogEntriesView` for entry CRUD, with the inline entry form at the top.
-- `SettingsView` for profile, targets, sync, reminders, and catalog tools.
+- `SettingsView` for profile, targets, water, sync, reminders, and catalog tools.
 
 `ContentView` orchestrates these surfaces, coordinating persistence and HealthKit-related refresh actions. `RootView` shows first-launch setup on a new install and `ContentView` otherwise.
 
@@ -26,6 +26,10 @@ pasa/
 ├── LogEntryForm.swift
 ├── EntryFormRows.swift
 ├── QuickLogRow.swift
+├── WaterCard.swift
+├── WaterAmountSheet.swift
+├── WaterDayView.swift
+├── WaterReminderRefresher.swift
 ├── EntryFormFooter.swift
 ├── Onboarding/
 │   ├── OnboardingFlowView.swift
@@ -40,8 +44,12 @@ pasa/
 ├── Settings/
 │   ├── HealthFoodImportModel.swift
 │   ├── PrivacySyncSettingsView.swift
+│   ├── NotificationPermissionNotice.swift
 │   ├── ProfileSettingsView.swift
 │   ├── TargetsSettingsView.swift
+│   ├── WaterSettingsView.swift
+│   ├── WaterReminderSection.swift
+│   ├── WaterWeatherViews.swift
 │   └── YourFoodsSettingsView.swift
 ├── Services/
 │   ├── CalorieSummaryCalculator.swift
@@ -67,11 +75,18 @@ pasa/
 │   ├── SyncStatusFormatter.swift
 │   ├── TargetInput.swift
 │   ├── TodayStrokeAnimation.swift
+│   ├── WaterNotificationDelegate.swift
+│   ├── WaterReminderManager.swift
+│   ├── WaterReminderPlanner.swift
+│   ├── WaterReminderRefresh.swift
+│   ├── WaterReminderSchedule.swift
+│   ├── WaterTargetCalculator.swift
+│   ├── WaterWeather.swift
+│   ├── WaterWidgetSync.swift
 │   └── WeekConsistencyCalculator.swift
 ├── Models/
 │   ├── ActivityLevel.swift
 │   ├── BiologicalSex.swift
-│   ├── BodyUnits.swift
 │   ├── EntryPayloads.swift
 │   ├── FoodCatalogSeed.swift
 │   ├── FoodEntryDraft.swift
@@ -79,6 +94,8 @@ pasa/
 │   ├── NutritionGoal.swift
 │   ├── TDEEEquation.swift
 │   ├── WeightLossPace.swift
+│   ├── WaterClimate.swift
+│   ├── SweatLevel.swift
 │   └── Schemas/
 │       ├── SimplyTrackSchemaV1.swift
 │       ├── SimplyTrackSchemaV2.swift
@@ -87,8 +104,26 @@ pasa/
 │       ├── SimplyTrackSchemaV5.swift
 │       ├── SimplyTrackSchemaV6.swift
 │       ├── SimplyTrackSchemaV7.swift
+│       ├── SimplyTrackSchemaV8.swift
 │       └── SimplyTrackMigrationPlan.swift
 └── PasaApp.swift
+PasaShared/            (app and widget extension)
+├── BodyUnits.swift
+├── WaterVolume.swift
+├── WaterInbox.swift
+├── WaterWidgetSnapshot.swift
+├── WaterWidgetStore.swift
+└── LogWaterIntent.swift
+PasaWidgets/           (widget extension)
+├── PasaWidgetsBundle.swift
+├── WaterWidget.swift
+├── WaterTimeline.swift
+├── WaterWidgetViews.swift
+├── WaterGlass.swift
+├── WaterControl.swift
+├── Assets.xcassets
+├── Info.plist
+└── PasaWidgets.entitlements
 ```
 
 ## Core Domain Models
@@ -104,20 +139,27 @@ pasa/
 - Food template shown in All Foods and inline suggestions. `isUserAdded` = Your Foods.
 - Supports seeded entries and user-added entries (`isUserAdded`).
 
+### WaterEntry
+
+- Stored in SwiftData. One drink of water: `milliliters`, `consumedAt`, `updatedAt`, `source`, `healthKitSampleIdentifier` (unused until Health water sync).
+- Not a `FoodEntry`, which would count toward streaks, logged days and recents. Water never goes through the food Health queue.
+
 ### UserProfile
 
 - Stores demographics, activity multiplier, goal mode, and personalization flags.
 - Stores manual targets (`dailyCalorieTarget`, `weeklyCalorieTarget`) and recommendation inputs.
 - Stores privacy/sync flags (`useHealthSync`, `enableReminders`, `includeActiveCaloriesInMax`, `autoSaveToCatalog`).
 - Supports TDEE equation choice + optional lean body mass.
+- Water: `tracksWater` (off), `customWaterTargetMl` (nil follows the estimate), `waterClimate`, `sweatLevel`, `adjustsWaterForActivity`, `adjustsWaterForWeather` (off).
+- Water volumes are always stored in mL. `WaterVolume` shows mL or fl oz following `BodyUnits`.
 - Height and weight are always stored in cm and kg. `BodyUnits` (UserDefaults `bodyUnits`, US by default in US-measurement locales) only changes how they're shown.
 - Read it through `ProfileStore.best(in:)`, never `profiles.first`, and handle there being none (a restore that is still arriving).
 
 ### ProfileStore (`Services/ProfileStore.swift`)
 
 - The one place a profile is chosen, created (`current(in:)`, Health sync off unless the device already had access) and de-duplicated. Older builds could create dozens on first launch.
-- `best(in:)` prefers entered body, goal or targets, then finished setup, then switched settings.
-- `deduplicate(in:)` deletes a profile only when `isRedundant(_:keeping:)` says nothing would be lost: default body and goal, factory or identical targets, and no switched setting the winner lacks. Two edited profiles are both kept. **When in doubt, don't delete.**
+- `best(in:)` prefers entered body, goal or targets, then finished setup, then switched settings (including water tracking).
+- `deduplicate(in:)` deletes a profile only when `isRedundant(_:keeping:)` says nothing would be lost: default body and goal, factory or identical targets, no switched setting the winner lacks, and no water choice the winner doesn't hold. Two edited profiles are both kept. **When in doubt, don't delete.**
 
 ## Calculation Services
 
@@ -134,6 +176,22 @@ Important behavior:
 
 - Weekly boundaries use a fixed Sunday-start Gregorian calendar.
 - Home's week judgments (on-target days, heading over, above) come from `WeekConsistencyCalculator`, not from this type.
+
+### WaterTargetCalculator (`Services/WaterTargetCalculator.swift`)
+
+- `waterTurnover(...)` is eq. 1 of Yamada et al. 2022 (Science). Drinks are `0.85 × 0.80` of turnover.
+- `target(for:activeCaloriesToday:weather:)` returns `WaterTarget` (base, heat, activity, isCustom, total), parts rounded to 50 mL. Base is the mild climate (20 °C, 50%), at least 1,000. Heat is the climate's difference from it, never negative; with `adjustsWaterForWeather` and a `DayWeather`, that temperature (clamped 0–45 °C) and humidity (0–100%) replace the climate preset. Activity (only with `adjustsWaterForActivity`) is 1 mL per active kcal beyond `BMR × (activityMultiplier − 1.1)`. Both scale with `SweatLevel` and are capped at 1,500 together, activity giving way first. A custom target replaces the total.
+- `customTarget(fromInput:units:)` clamps to 1,000–5,000 mL. `dailyTotal(from:on:calendar:)` sums a day. Sum water only through it, `entries(_:on:)` or `unique(_:)`: two devices sharing iCloud and Health can each import a drink, and records with one ID count once.
+- The target is an estimate; the Settings page says so and links the paper. See `docs/2027.1-water-plan.md`.
+
+### WaterWeather (`Services/WaterWeather.swift`)
+
+- "Heat where you are": optional, off by default. Approximate (`kCLLocationAccuracyReduced`, `NSLocationDefaultAccuracyReduced`), when-in-use, one-shot location, then WeatherKit hourly: the hottest hour's temperature and humidity (the daily forecast has no matching humidity).
+- Only `DayWeather` (day, °C, humidity) is kept, in UserDefaults `waterWeather`, per device. Never store or log a coordinate, place or history, and don't print location or weather errors.
+- `WaterWeather.shared.refresh()` fetches once a day, retries a failure after an hour (`waterWeatherFailedAt`), never prompts, and drops the cache when location isn't allowed. `.waterWeatherRefresh(profile:)` on `ContentView` runs it on launch, becoming active and switching on.
+- Every target caller passes `DayWeather.cached(...)` for today (Home, Settings, reminders, widget snapshot), from `@AppStorage(DayWeather.defaultsKey)` in views. The widget's `baseTargetMl` passes nil, and no temperature goes into the widget.
+- `requestPermission()` is only for the Settings switch. The switch shows on only where location is allowed, so on another device a synced-on setting reads off until it's switched on there.
+- Wherever weather values show, show `WeatherAttributionView` (Apple Weather mark and legal link). Both app entitlement files have `com.apple.developer.weatherkit`; the App ID needs the capability.
 
 ### WeekConsistencyCalculator (`Services/WeekConsistencyCalculator.swift`)
 
@@ -174,6 +232,14 @@ Important behavior:
 - Saves/deletes diet entries in HealthKit.
 - Performs read-first sync merge logic using `updatedAt` precedence.
 
+### Water (`Services/WaterHealthStore.swift`, `Services/WaterHealthSync.swift`)
+
+- `.dietaryWater`, read and write, in mL, only while `useHealthSync` and `tracksWater` are both on. Water has its own access (`WaterHealthAccess`); `hasCurrentAuthorization()`, `isSharingDenied()` and `HealthSyncPhase` are about meals only, and a denied water permission changes neither them nor `useHealthSync`.
+- Asked only from a user action: Track water with Health sync on, Allow Health Access in Settings › Water (`Settings/WaterHealthAccessRow.swift`), or turning on Health sync / Allow Health Access while water is tracked (one sheet with meals). Never on launch or when a profile arrives from iCloud.
+- `WaterHealthSync.sync` is the one entry point: pull (2 days, same as meals), merge by ID (newer `updatedAt` wins; `localEntryID` marks Pasa's own), then push own entries of the last 14 days, and edited ones, that lack an up-to-date sample. `.waterHealthSync` runs it on launch, foreground and any change to recent water, so widget and reminder logs need nothing of their own. The reminder action doesn't touch Health.
+- Writes run in order through its own queue, and a deleted ID can't be merged back. Deleting removes Pasa's sample whenever access is granted.
+- Another app's water (`source` healthKit) shows the heart, can be edited and deleted like imported meals, and is never written back. As with meals, deleting it in Health leaves it in Pasa, and deleting it in Pasa lets the next pull bring it back.
+
 ### FoodEntrySourceRepair (`Services/FoodEntrySourceRepair.swift`)
 
 - Run by `ContentView.task` on every launch. Relabels entries that are `healthKit` but whose ID differs from their sample ID: those are Pasa's own entries that older builds mislabeled. Real Health entries always have ID == sample ID. Idempotent, local fields only.
@@ -197,9 +263,30 @@ Important behavior:
 - `enableReminders` is the switch over all of them and is shared between devices; permission belongs to each. Launch, returning to the app and a profile arriving from iCloud schedule it when already allowed, never prompt, and never turn the preference off. Privacy & Sync says when this device can't deliver it (Allow Notifications, or Open Notification Settings).
 - Returns explicit status values consumed by `SettingsView` and `ContentView`. Reminder failures are shown in Settings only, not on Home.
 
+## Widget (`PasaShared/`, `PasaWidgets/`)
+
+The `PasaWidgets` extension (`dev.bitforger.simplytrack.widgets`) has one "Water" widget (small, medium, accessory circular and rectangular) and a "Log Water" Control Center control. It never opens the SwiftData store and has no HealthKit or iCloud entitlement. The app and extension share only files in the App Group `group.dev.bitforger.simplytrack` (`WaterWidgetStore`; with no group container everything does nothing):
+
+- `water-widget.json`: `WaterWidgetSnapshot`, written by the app (on/off, the day's total and target, the target without activity, quick amounts, units, `importedIDs`).
+- `inbox/<uuid>.json`: one file per drink logged outside the app (`WaterInbox`), so two processes never overwrite one another.
+- A widget shows `displayTotal`: the snapshot's total if it is today's, plus today's inbox logs not in `importedIDs`. The timeline reads the inbox before the snapshot so a log being imported is never missed. A second timeline entry at midnight shows 0 and the base target.
+- `LogWaterIntent` (buttons, control, Shortcuts) appends to the inbox, only when the snapshot says water is on, reloads timelines and posts `.waterLoggedOutsideApp`.
+- `WaterWidgetSync.importPending(into:)` inserts each log as a `WaterEntry` with the same ID, saves, writes the snapshot, and only then removes the files. `ContentView` runs it on launch (after the profile step), on becoming active and on that notification, water on or off.
+- The `.waterWidgetSync(...)` modifier on `ContentView` publishes when today's water, the target, units, `tracksWater` or the day change. `publish` reloads only when the snapshot differs.
+- A widget log reaches SwiftData, and so other devices, only when Pasa next opens.
+- Widget colors are copies of `PasaWater`, `PasaCard` and `PasaOnAccent` in `PasaWidgets/Assets.xcassets`; change both together. Tinted and vibrant modes draw the glass in the system foreground with translucent buttons.
+
+### Water reminders (`Services/WaterReminder*.swift`)
+
+- Only when behind. `WaterReminderSchedule` (UserDefaults `waterReminderSchedule`, per device): off, 9:00 to 20:00, at most 4 a day (2–6), window at least 2 hours. `checkpoints` are evenly spaced strictly inside the window, rounded to 5 minutes.
+- `WaterReminderPlanner.plan(...)` is pure. Today keeps a future checkpoint only if the total is more than 250 mL under `target × elapsed share of the window`; the body names that gap, at most 500 mL (16 fl oz). The next 2 days get every checkpoint, so reminders stop if the app isn't opened. After 1,000 mL within an hour, checkpoints wait until an hour after it. One-shot calendar triggers, IDs `water-reminder-<yyyyMMdd>-<index>`.
+- `WaterReminderManager.shared` makes the pending `water-reminder-` requests match the plan, never touching meal ones. Updates run one at a time and the newest wins. It removes them all with water or reminders off or without permission, and prompts only with `promptIfNeeded`.
+- `WaterReminderRefresh` builds the input from the store (today's active energy is remembered for launches that read no Health data) and handles the "Log 250 mL" / "Log 500 mL" (8 / 16 fl oz) buttons, whose identifiers carry the mL. `WaterNotificationDelegate` is installed in `PasaApp.init` so a background launch gets the tap; it saves to the main context and reschedules. Nothing is shown while the app is open.
+- `WaterReminderRefresher`, a modifier on `ContentView`, reschedules on launch, on becoming active and when today's water, the target, tracking, units or the day change.
+
 ## First-launch setup
 
-- `OnboardingGate.evaluate` runs in `PasaApp.init`, before any view can write. Setup shows only on an install with no trace of earlier use: no `onboarding.v1.done`, no finished profile, no profile, catalog item, entry or earlier-build UserDefaults key. A store that can't be read skips setup. `onboarding.v1.pending` brings back a setup that was cut short.
+- `OnboardingGate.evaluate` runs in `PasaApp.init`, before any view can write. Setup shows only on an install with no trace of earlier use: no `onboarding.v1.done`, no finished profile, no profile, catalog item, entry, water entry or earlier-build UserDefaults key. A store that can't be read skips setup. `onboarding.v1.pending` brings back a setup that was cut short.
 - `RootView` stages: setup, restoring, app. `ContentView` isn't mounted during setup, so nothing is created or requested early.
 - Four steps (`Onboarding/`): Welcome, About You, Your Target, Optional (Apple Health, reminder, iCloud). Permissions are only requested from their buttons.
 - `OnboardingFlowModel` holds the answers and writes them only at the end. Skip writes 2,000 / 14,000 and Home says the target is a placeholder, above "Personalize Target", until they change. `OnboardingCompletion` never overwrites a profile that already holds entered data.
@@ -224,6 +311,8 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 ### ContentView
 
+- Queries only recent water entries (`recentWater`); `currentDay` moves at midnight and on return so Home's water total rolls over. `addWater`/`deleteWater` share the meal's success haptic.
+- Active calories are kept while either Adjusted max or water's Active days needs them. Water never asks for Health permission.
 - Launch order (`runLaunchTasks`): profile, legacy preference migration, entry source repair, Suggested foods (`CatalogSeeder`), reminder (only if enabled, without prompting), Health refresh.
 - Removes duplicate profiles and duplicate Suggested foods (never Your Foods) when iCloud changes their counts.
 - Hosts top-level navigation/tabs and shared app-state orchestration.
@@ -235,7 +324,8 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 ### HomeDashboardView
 
 - The Sync section is one row, "Apple Health", with a phase icon and short value (`SyncPhaseIcon`, `SyncStatusFormatter.homeValue`). It opens `SyncDetailsView` (status, last synced, error text, Health entries today, active calories, Sync Now / Allow Health Access, iCloud state). `ContentView.syncNow()` is the Sync Now action.
-- The daily target is the headline. Order: Today, Week, Consistency, Targets, Sync. The Sync section is hidden where HealthKit isn't available.
+- The daily target is the headline. Order: Today, Water (only with `tracksWater`), Week, Consistency, Targets, Sync. The Sync section is hidden where HealthKit isn't available.
+- Water (`WaterCard.swift`), after the quick log row and its Undo row: total / target, a `.pasaWater` progress bar, "N left today" or "Target reached", and + 250, + 500, Other (US: + 8, + 16), stacked at accessibility sizes. "Other" opens `WaterAmountSheet` (1–3,000 mL, no future times). A "Logged 250 mL" `LoggedEntryRow` with Undo appears under it, with the same lifetime as the food one.
 - A quick log row sits right under the Today card (`QuickLogRow.swift`, always shown): `RecentFoodChips` with a filled "Log a Meal" chip first (opens the Add Entry sheet), then the recent foods. Tapping a recent logs it at the current time (`FoodSuggestion.payload(consumedAt:saveToCatalog:)`, `savesNewFoodsByDefault`) and a `LoggedEntryRow` with Undo appears under it until the next log, Undo, leaving Home or the entry disappearing. Recents are a snapshot refreshed on appear, when the app becomes active and when entries change while it's empty. There is no floating button, toolbar + or button in the Today card.
 - After a skipped setup the Today card shows "2,000 is a placeholder until you set your own." above "Personalize Target", and BMR/TDEE read "Not set".
   - **Today** card: totals, progress, "N left today" or "N over today", then the steam tally bowl, then "2 of 3 days on target this week" (forest; secondary gray when the count is 0, "First day of the week" on Sunday, "No full days logged yet" with no finished logged day) and "Not logged: Tuesday".
@@ -259,6 +349,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Displays Today + Yesterday sections. Each header shows the day's total (same number as Home) when the day has entries.
 - Entries from other apps via Apple Health show a `heart.fill` (`pasaAbove`) before the time and read "From Apple Health" to VoiceOver.
 - Supports edit and delete operations. The view owns its `editMode`; while editing, the form and tab bar are hidden and Delete Selected sits in the bottom bar.
+- While water is tracked, each day with water ends in one `WaterDayRow` ("Water, 4 times, 1,250 mL"), hidden in Edit mode. It opens `WaterDayView`: the day's drinks, newest first, to edit (`WaterAmountSheet(editing:)`) or delete. A day with only water shows no "Nothing logged" line, and its header has no calorie total.
 - A leading swipe offers "Log Again", which copies the entry at the current time.
 - When both days are empty the day sections are hidden and a `ContentUnavailableView` ("No Meals Yet", `PasaMark`) sits in a clear list row below the form; the Edit button is hidden. There is no Add Entry button since the field is right above. If only one day is empty its section shows "Nothing logged today." / "Nothing logged yesterday." and no total. `useHealthSync` (from `ContentView`) picks the description and, on iOS < 26, adds an Open in Health action.
 - Provides Health app jump action for history on supported iOS versions.
@@ -282,22 +373,25 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 ### SettingsView (`SettingsView.swift`, `Settings/`)
 
-The root is a short list: four links with a value each (Profile, Targets, Privacy & Sync, Your Foods) and Support the Developer. Until a profile exists (a restore still arriving) it says so instead of the four links.
+The root is a short list: five links with a value each (Profile, Targets, Water, Privacy & Sync, Your Foods) and Support the Developer. Until a profile exists (a restore still arriving) it says so instead of the five links.
 
 - `ProfileSettingsView`: Body (units, sex, age, height, weight wheels, activity level; the footer shows the activity multiplier) and Metabolism (TDEE equation link, BMR, TDEE).
 - `TargetsSettingsView`: Your Targets (daily and weekly fields, "Done" while one is focused), Goal, Recommendations, Active Calories. Field text is clamped by `TargetInput` (800–6,000 and 5,600–42,000). Leaving the page with a field focused commits the text before the save is flushed. Field widths scale with Dynamic Type.
+- `WaterSettingsView`: Track water; then, only when on, today's total, How It Adds Up (hidden with an own number), Adjust For (Heat where you are, climate, sweat, Active days, which needs Health sync) and Use my own number, with the estimate disclaimer and source link.
+- `WaterReminderSection` (between Adjust For and Use my own number): Remind me when I'm behind, From, Until, At most. Turning it on asks for notification permission and stays off if refused. It shares `NotificationPermissionNotice` with Privacy & Sync.
 - `PrivacySyncSettingsView`: iCloud, Apple Health (the Health toggle with its reason or Allow Health Access row right under it), Reminders (permission-aware message, then a switch and time per meal while reminders are on), Setup (Run Setup Again).
 - `YourFoodsSettingsView`: Saving (auto-save toggle), Apple Health import (reason rows from `ImportBlockReason`), the saved foods with swipe to delete and Edit. The import sheet is presented from this page.
 - `SettingsSaveController` (`@Observable`, owned by the root and passed to each destination with `.environment`; pushed pages don't inherit environment set inside the list) owns the debounced save, the immediate save, the flush on `onDisappear` and the "Couldn't Save Settings" alert state. Every page attaches `.onChange` save hooks for its own fields and its own alert.
 - `HealthFoodImportModel` (`@Observable`, owned by the root) holds the scan state, the 10-minute cache and the status message, so the cache survives leaving Your Foods.
-- `SettingsSummary` builds the root values ("30 · 175 cm · 75 kg", "2,300 a day", "Health on").
+- `SettingsSummary` builds the root values ("30 · 175 cm · 75 kg", "2,300 a day", "Off" or "2,900 mL a day", "Health on").
 - Says why a Health action is unavailable directly under its control.
 
 ## Persistence and Startup
 
 ### App entry (`PasaApp.swift`)
 
-- Builds SwiftData container from `SimplyTrackSchemaV7.models`.
+- Builds SwiftData container from `SimplyTrackSchemaV8.models`.
+- The store is `default.store` in the app's own Application Support. Every `ModelConfiguration` comes from `storeConfiguration(schema:cloudKitDatabase:)`, which passes `groupContainer: .none`. The default, `.automatic`, resolves into the App Group now that the app has one, and would open an empty store in place of the user's history. Backup and recovery assume this location too.
 - Supports iCloud-backed mode (`useCloudKitPersistence`) with local fallback.
 - Handles persistence failure recovery:
   - ensures app support directory
@@ -310,11 +404,11 @@ The root is a short list: four links with a value each (Profile, Targets, Privac
 
 Current active schema:
 
-- `SimplyTrackSchemaV7` (`Schema.Version(7, 0, 0)`)
+- `SimplyTrackSchemaV8` (`Schema.Version(8, 0, 0)`): adds `WaterEntry` and the water profile fields. Additive, so it migrates without a plan. The new record type and fields must be deployed to CloudKit Production before release.
 
 Historical versions retained for migration:
 
-- `SimplyTrackSchemaV1` through `SimplyTrackSchemaV6`
+- `SimplyTrackSchemaV1` through `SimplyTrackSchemaV7`
 
 Migration helpers:
 
@@ -343,13 +437,18 @@ Other files:
 - `SettingsSummaryTests.swift`: root values, target clamping, debounced/immediate/flush saves.
 - `TodayStrokeAnimationTests.swift`: none / grow / cross-fade planning.
 - `ReminderManagerTests.swift`: scheduling without prompting, turning off, per-meal times, and the saved schedule.
+- `WaterReminderTests.swift`: schedule defaults and clamping, planner (pace, slack, hour pause, future days, amount cap, DST), manager (meal requests untouched, removal, prompting, overlap) and the notification actions.
 - `HealthSourceTests.swift`: sample-to-payload source mapping, merge keeping `manual`, launch repair, import candidate filtering.
+- `WaterTests.swift`: turnover and target (paper and plan examples, heat, sweat, activity, cap, own number), volume text and conversion, daily total boundaries, and an on-disk V7 store opening as V8.
+- `WaterWeatherTests.swift`: with fake location and weather, the day cache, once a day, retry delay, denied, no prompt on refresh, what is stored; weather against preset, clamping, cold days, the widget base target and reminders.
+- `WaterWidgetTests.swift`: inbox round trip, two appends and a corrupt file; snapshot round trip; intent logging off and on; no group container; `displayTotal` with a just-imported log and across midnight; import (same ID and time, twice adds nothing, failed save keeps the files, water off); publish only on change; the store staying out of the App Group.
 - `OnboardingGateTests.swift`: who sees setup, including every kind of earlier use.
 - `ProfileStoreTests.swift`: scoring, redundant-only deletion, a finished profile arriving beside a default one.
 - `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
+- `WaterHealthTests.swift`: sample mapping, merge, what needs pushing, deleted water not returning, switches, access and when it's asked for.
 - `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun and Cancel write.
 
-Most recent run in this workspace context: 167 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
+Most recent run in this workspace context: 259 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
 
 ## Operational Notes
 
@@ -361,8 +460,8 @@ Most recent run in this workspace context: 167 passed, 0 failed on the iOS 18.6 
 
 ---
 
-Last updated: December 2026
-Active schema version: 7.0.0
+Last updated: December 23, 2026
+Active schema version: 8.0.0
 
 ## Recent Behavior Note (Oct 2026)
 
