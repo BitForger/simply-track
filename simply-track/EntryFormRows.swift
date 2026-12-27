@@ -12,10 +12,11 @@ struct EntryNameRow: View {
     let hasCatalog: Bool
     let onClear: () -> Void
     let onShowAllFoods: () -> Void
+    var prompt: String = "What did you eat?"
 
     var body: some View {
         HStack(spacing: 4) {
-            TextField("What did you eat?", text: $name)
+            TextField(prompt, text: $name)
                 .focused(focus, equals: .name)
                 .submitLabel(.next)
                 .onSubmit { focus.wrappedValue = .amount }

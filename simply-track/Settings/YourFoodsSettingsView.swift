@@ -1,12 +1,13 @@
 import SwiftUI
 import SwiftData
 
-/// Settings › Your Foods: how foods are saved, the Health import and the saved foods themselves.
+/// Kitchen › Your Foods: how foods are saved, the Health import and the saved foods themselves.
 struct YourFoodsSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(SettingsSaveController.self) private var saveController
     @Query(sort: \FoodCatalogItem.name) private var foodCatalog: [FoodCatalogItem]
     @Query(sort: \FoodEntry.consumedAt, order: .reverse) private var entries: [FoodEntry]
+    @Query private var dishes: [Dish]
 
     let profile: UserProfile
     let hasHealthKitAccess: Bool
@@ -54,7 +55,8 @@ struct YourFoodsSettingsView: View {
                         await importModel.loadCandidates(
                             blockReason: importBlockReason,
                             existingCatalog: foodCatalog,
-                            entries: entries
+                            entries: entries,
+                            dishNames: dishes.map(\.name)
                         )
                     }
                 } label: {
@@ -71,7 +73,7 @@ struct YourFoodsSettingsView: View {
 
                 switch importBlockReason {
                 case .syncOff:
-                    Text("Turn on Health sync under Privacy & Sync to import foods you've logged in other apps.")
+                    Text("Turn on Health sync in Settings, under Privacy & Sync, to import foods you've logged in other apps.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .pasaRowBackground()

@@ -16,6 +16,7 @@ struct ContentView: View {
     @Query private var profiles: [UserProfile]
     @Query(sort: \FoodEntry.consumedAt, order: .reverse) private var entries: [FoodEntry]
     @Query(sort: \FoodCatalogItem.name) private var foodCatalog: [FoodCatalogItem]
+    @Query(sort: \Dish.name) private var dishes: [Dish]
     @Query(ContentView.recentWater) private var waterEntries: [WaterEntry]
 
     @State private var showingAddEntrySheet = false
@@ -114,6 +115,7 @@ struct ContentView: View {
                     entries: entries,
                     useHealthSync: useHealthSync,
                     foodCatalog: foodCatalog,
+                    dishes: dishes,
                     savesNewFoodsByDefault: profile?.autoSaveToCatalog ?? true,
                     dailyLimit: dailyLimit,
                     onLog: { addEntry($0) },
@@ -128,6 +130,24 @@ struct ContentView: View {
             }
             .tabItem {
                 Label("Log", systemImage: "list.bullet")
+            }
+
+            NavigationViewWrapper {
+                KitchenView(
+                    dishes: dishes,
+                    entries: entries,
+                    foodCatalog: foodCatalog,
+                    dailyLimit: dailyLimit,
+                    hasHealthKitAccess: syncCoordinator.hasHealthKitAccess,
+                    onRequestHealthKit: {
+                        _ = await authorizeAndSyncHealthKit()
+                    },
+                    onLog: { addEntry($0) },
+                    onUndoLog: { deleteEntries(ids: [$0]) }
+                )
+            }
+            .tabItem {
+                Label("Kitchen", systemImage: "frying.pan")
             }
 
             NavigationViewWrapper {
@@ -163,6 +183,7 @@ struct ContentView: View {
                 initialSaveToCatalog: profile?.autoSaveToCatalog ?? true,
                 todayTotal: CalorieSummaryCalculator.dailyTotal(from: entries, on: .now),
                 dailyLimit: dailyLimit,
+                dishes: dishes,
                 onSave: { addEntry($0) },
                 onQuickLog: { addEntry($0) },
                 onUndoQuickLog: { deleteEntries(ids: [$0]) }

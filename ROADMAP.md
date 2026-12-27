@@ -20,19 +20,24 @@ Every feature should support at least one of these and work against none of them
 - The steam tally week bowl is added to Home's Week section.
 - The version moves to 2027.0 because App Store Connect needs a number higher than 2026.2.1.
 
-### 27.1: Dishes
+### 2027.1: Water
+
+- Opt-in water tracking with a target, reminders, a widget and Apple Health sync.
+
+### 2027.2: Dishes
 
 - A dish is a named meal with ingredients and an optional recipe.
-- Log a whole dish in one tap. Its calories come from the ingredients.
-- Needs a new SwiftData schema (V8) with a migration from V7.
+- Log a dish by the serving. Its calories come from the ingredients.
+- Dishes live in a Kitchen tab, along with Your Foods.
+- Needs a new SwiftData schema (V9) with a migration from V8.
 
-### 27.2: Pasa Dish Format
+### 2027.3: Pasa Dish Format
 
 - An open, documented file format (`.pasa`) for dishes.
 - Share dishes with friends and family through AirDrop, Messages or anything else that can send a file.
 - The format is a standard anyone can read, write and post anywhere, not just in Pasa.
 
-### 27.3: Libraries
+### 2027.4: Libraries
 
 - Libraries are collections of dishes, such as a family's cooking or a region's common foods.
 - Food is regional. Libraries let people share the dishes they actually eat.

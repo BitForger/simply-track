@@ -61,7 +61,9 @@ enum DishCalculator {
 
     /// "½ serving", "1 serving", "1½ servings"
     static func servingsText(_ value: Double, locale: Locale = .current) -> String {
-        "\(quantityText(value, locale: locale)) \(value <= 1 ? "serving" : "servings")"
+        // Compared as shown, so 1.001 doesn't read "1 servings".
+        let shown = (value * 100).rounded() / 100
+        return "\(quantityText(shown, locale: locale)) \(shown <= 1 ? "serving" : "servings")"
     }
 
     /// "1 cup", "2 × 1 cup", "2 ×" without an amount, or "" for one of nothing in particular.

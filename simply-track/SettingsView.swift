@@ -8,17 +8,14 @@
 import SwiftUI
 import SwiftData
 
-/// The Settings root: a short list that opens Profile, Targets, Water, Privacy & Sync and Your Foods.
+/// The Settings root: a short list that opens Profile, Targets, Water and Privacy & Sync.
 struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @Query private var profiles: [UserProfile]
-    @Query(sort: \FoodCatalogItem.name) private var foodCatalog: [FoodCatalogItem]
 
     /// Shared by the pages so edits made on any of them are saved the same way. Pushed pages don't inherit
     /// environment values set inside the list, so each destination gets it explicitly.
     @State private var saveController = SettingsSaveController()
-    /// Owned here so Health import results stay cached when Your Foods is closed and re-opened.
-    @State private var importModel = HealthFoodImportModel()
     @AppStorage(BodyUnits.defaultsKey) private var storedUnits = ""
     @AppStorage(DayWeather.defaultsKey) private var weatherData: Data?
 
@@ -42,10 +39,6 @@ struct SettingsView: View {
 
     private var profile: UserProfile? {
         ProfileStore.best(in: profiles)
-    }
-
-    private var savedFoodCount: Int {
-        foodCatalog.filter { $0.isUserAdded }.count
     }
 
     var body: some View {
@@ -118,24 +111,6 @@ struct SettingsView: View {
                             systemImage: "lock.shield",
                             color: .pasaWeekly,
                             value: SettingsSummary.privacyValue(useHealthSync: profile.useHealthSync)
-                        )
-                    }
-                    .pasaRowBackground()
-
-                    NavigationLink {
-                        YourFoodsSettingsView(
-                            profile: profile,
-                            hasHealthKitAccess: hasHealthKitAccess,
-                            onRequestHealthKit: onRequestHealthKit,
-                            importModel: importModel
-                        )
-                        .environment(saveController)
-                    } label: {
-                        row(
-                            "Your Foods",
-                            systemImage: "fork.knife",
-                            color: .pasaDaily,
-                            value: savedFoodCount.formatted()
                         )
                     }
                     .pasaRowBackground()

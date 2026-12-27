@@ -413,7 +413,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
-				MARKETING_VERSION = 2027.1;
+				MARKETING_VERSION = 2027.2;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.bitforger.simplytrack;
 				PRODUCT_NAME = "simply-track";
 				REGISTER_APP_GROUPS = YES;
@@ -473,7 +473,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
-				MARKETING_VERSION = 2027.1;
+				MARKETING_VERSION = 2027.2;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.bitforger.simplytrack;
 				PRODUCT_NAME = "simply-track";
 				REGISTER_APP_GROUPS = YES;
@@ -630,7 +630,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2027.1;
+				MARKETING_VERSION = 2027.2;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.bitforger.simplytrack.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -667,7 +667,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2027.1;
+				MARKETING_VERSION = 2027.2;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.bitforger.simplytrack.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;

@@ -19,6 +19,7 @@ struct LogEntriesView: View {
     private enum AllFoodsChoice {
         case food(FoodSuggestion)
         case newFood(String)
+        case dish(DishPortionSnapshot)
     }
 
     // The draft outlives Edit mode, which hides the form.
@@ -29,11 +30,13 @@ struct LogEntriesView: View {
     @State private var recentFoods: [FoodSuggestion] = []
     @State private var showingAllFoods = false
     @State private var allFoodsChoice: AllFoodsChoice?
+    @State private var portionDish: DishPortionSnapshot?
     @FocusState private var focus: EntryFormField?
 
     let entries: [FoodEntry]
     let useHealthSync: Bool
     let foodCatalog: [FoodCatalogItem]
+    var dishes: [Dish] = []
     let savesNewFoodsByDefault: Bool
     /// Today's limit with any burn bonus, or nil when there's no profile.
     let dailyLimit: Double?
@@ -127,10 +130,22 @@ struct LogEntriesView: View {
             AllFoodsSheet(
                 catalog: foodCatalog,
                 onPick: { allFoodsChoice = .food(FoodSuggestionService.suggestion(for: $0, origin: .suggested)) },
-                onNewFood: { allFoodsChoice = .newFood($0) }
+                onNewFood: { allFoodsChoice = .newFood($0) },
+                dishes: dishes,
+                onPickDish: { allFoodsChoice = DishPortionSnapshot($0).map(AllFoodsChoice.dish) }
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+            .tint(.accentColor)
+        }
+        .sheet(item: $portionDish) { dish in
+            DishPortionSheet(
+                dish: dish,
+                initialTime: draft.consumedAt,
+                todayTotal: todayCalories,
+                dailyLimit: dailyLimit,
+                onLog: logDish
+            )
             .tint(.accentColor)
         }
         .sheet(item: $entryBeingEdited) { entry in
@@ -207,6 +222,7 @@ struct LogEntriesView: View {
             focus: $focus,
             recents: recentFoods,
             catalog: foodCatalog,
+            dishes: dishes,
             savesByDefault: savesNewFoodsByDefault,
             todayTotal: todayCalories,
             dailyLimit: dailyLimit,
@@ -214,9 +230,13 @@ struct LogEntriesView: View {
             onAdd: addDraft,
             onLogRecent: logRecent,
             onPick: { food in
-                draft.fill(with: food)
                 focus = nil
-                setFormOpen(true)
+                if case .dish(let dishID) = food.origin {
+                    portionDish = dishes.first { $0.id == dishID }.flatMap { DishPortionSnapshot($0) }
+                } else {
+                    draft.fill(with: food)
+                    setFormOpen(true)
+                }
             },
             onShowAllFoods: {
                 focus = nil
@@ -407,6 +427,15 @@ struct LogEntriesView: View {
     private func addDraft() {
         guard let payload = draft.payload(now: .now, savesByDefault: savesNewFoodsByDefault) else { return }
         record(payload)
+        clearForm()
+    }
+
+    private func logDish(_ payload: AddFoodEntryPayload) {
+        record(payload)
+        clearForm()
+    }
+
+    private func clearForm() {
         draft = FoodEntryDraft()
         focus = nil
         setFormOpen(false)
@@ -436,6 +465,8 @@ struct LogEntriesView: View {
         allFoodsChoice = nil
 
         switch choice {
+        case .dish(let dish):
+            portionDish = dish
         case .food(let food):
             draft.fill(with: food)
             setFormOpen(true)

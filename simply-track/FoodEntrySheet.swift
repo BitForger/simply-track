@@ -5,6 +5,7 @@ struct FoodEntrySheet: View {
     private enum AllFoodsChoice {
         case food(FoodSuggestion)
         case newFood(String)
+        case dish(DishPortionSnapshot)
     }
 
     @Environment(\.dismiss) private var dismiss
@@ -12,6 +13,8 @@ struct FoodEntrySheet: View {
 
     private let isEditing: Bool
     let foodCatalog: [FoodCatalogItem]
+    /// Empty when editing, which can't turn an entry into a dish.
+    let dishes: [Dish]
     // Plain lets, so the footer stays current when a recent is logged with its plus button.
     let todayTotal: Double
     let dailyLimit: Double?
@@ -30,6 +33,8 @@ struct FoodEntrySheet: View {
     @State private var quickLogs = QuickLogSession()
     @State private var showingAllFoods = false
     @State private var allFoodsChoice: AllFoodsChoice?
+    @State private var portionDish: DishPortionSnapshot?
+    @State private var hasLoggedDish = false
     @State private var detent: PresentationDetent = .medium
     @FocusState private var focus: EntryFormField?
 
@@ -39,12 +44,14 @@ struct FoodEntrySheet: View {
         initialSaveToCatalog: Bool,
         todayTotal: Double,
         dailyLimit: Double?,
+        dishes: [Dish] = [],
         onSave: @escaping (AddFoodEntryPayload) -> Void,
         onQuickLog: @escaping (AddFoodEntryPayload) -> UUID,
         onUndoQuickLog: @escaping (UUID) -> Void
     ) {
         isEditing = false
         self.foodCatalog = foodCatalog
+        self.dishes = dishes
         self.todayTotal = todayTotal
         self.dailyLimit = dailyLimit
         self.onSave = onSave
@@ -66,6 +73,7 @@ struct FoodEntrySheet: View {
     ) {
         isEditing = true
         self.foodCatalog = foodCatalog
+        dishes = []
         self.todayTotal = todayTotal
         self.dailyLimit = dailyLimit
         self.onSave = { payload in
@@ -112,12 +120,27 @@ struct FoodEntrySheet: View {
                     AllFoodsSheet(
                         catalog: foodCatalog,
                         onPick: { allFoodsChoice = .food(FoodSuggestionService.suggestion(for: $0, origin: .suggested)) },
-                        onNewFood: { allFoodsChoice = .newFood($0) }
+                        onNewFood: { allFoodsChoice = .newFood($0) },
+                        dishes: dishes,
+                        onPickDish: { allFoodsChoice = DishPortionSnapshot($0).map(AllFoodsChoice.dish) }
                     )
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
                     .tint(.accentColor)
                 }
+            }
+            .sheet(item: $portionDish, onDismiss: closeAfterDish) { dish in
+                DishPortionSheet(
+                    dish: dish,
+                    initialTime: consumedAt,
+                    todayTotal: todayTotal,
+                    dailyLimit: dailyLimit,
+                    onLog: { payload in
+                        onSave(payload)
+                        hasLoggedDish = true
+                    }
+                )
+                .tint(.accentColor)
             }
             .navigationTitle(isEditing ? "Edit Entry" : "Add Entry")
 #if os(iOS)
@@ -215,7 +238,7 @@ struct FoodEntrySheet: View {
                 name: $foodName,
                 focus: $focus,
                 showsClear: hasFoodText,
-                hasCatalog: !foodCatalog.isEmpty,
+                hasCatalog: !foodCatalog.isEmpty || !dishes.isEmpty,
                 onClear: clearFood,
                 onShowAllFoods: {
                     focus = nil
@@ -224,7 +247,7 @@ struct FoodEntrySheet: View {
             )
             ForEach(suggestions) { food in
                 Button {
-                    fill(with: food)
+                    pick(food)
                 } label: {
                     FoodRow(name: food.name, amount: food.amountDescription, calories: food.calories)
                 }
@@ -258,6 +281,7 @@ struct FoodEntrySheet: View {
             query: foodName,
             recents: recentFoods,
             catalog: foodCatalog,
+            dishes: dishes,
             amount: amountDescription,
             calories: validation.parsedCalories
         )
@@ -268,7 +292,7 @@ struct FoodEntrySheet: View {
     }
 
     private var isNewFood: Bool {
-        FoodSuggestionService.isNewFood(foodName, catalog: foodCatalog)
+        FoodSuggestionService.isNewFood(foodName, catalog: foodCatalog, dishes: dishes)
     }
 
     private var trimmedName: String {
@@ -286,6 +310,21 @@ struct FoodEntrySheet: View {
         focus = nil
     }
 
+    /// A dish asks for a portion; anything else fills the form.
+    private func pick(_ food: FoodSuggestion) {
+        if case .dish(let dishID) = food.origin {
+            focus = nil
+            portionDish = dishes.first { $0.id == dishID }.flatMap { DishPortionSnapshot($0) }
+        } else {
+            fill(with: food)
+        }
+    }
+
+    /// A logged dish finishes the sheet, as Save does.
+    private func closeAfterDish() {
+        if hasLoggedDish { dismiss() }
+    }
+
     private func clearFood() {
         foodName = ""
         amountDescription = ""
@@ -301,6 +340,8 @@ struct FoodEntrySheet: View {
         allFoodsChoice = nil
 
         switch choice {
+        case .dish(let dish):
+            portionDish = dish
         case .food(let food):
             fill(with: food)
         case .newFood(let name):

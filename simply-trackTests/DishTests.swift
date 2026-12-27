@@ -67,7 +67,7 @@ final class DishTests: XCTestCase {
     func testServingsText() {
         let expected: [(Double, String)] = [
             (0.25, "¼ serving"), (0.5, "½ serving"), (1, "1 serving"), (1.5, "1½ servings"),
-            (2, "2 servings"), (2.75, "2¾ servings"), (1.3, "1.3 servings")
+            (2, "2 servings"), (2.75, "2¾ servings"), (1.3, "1.3 servings"), (1.001, "1 serving")
         ]
         for (value, text) in expected {
             XCTAssertEqual(DishCalculator.servingsText(value, locale: us), text)

@@ -15,7 +15,7 @@ struct HealthImportCandidate: Identifiable {
     }
 }
 
-/// State for "Import Foods from Health". The Settings root owns it, so the 10-minute cache of scanned
+/// State for "Import Foods from Health". The Kitchen tab owns it, so the 10-minute cache of scanned
 /// foods survives leaving and re-opening the Your Foods page.
 @MainActor
 @Observable
@@ -37,8 +37,16 @@ final class HealthFoodImportModel {
     private let cacheTTL: TimeInterval = 10 * 60
 
     /// Scans Health (or reuses a recent scan) and opens the import sheet when there is something to import.
-    func loadCandidates(blockReason: ImportBlockReason?, existingCatalog: [FoodCatalogItem], entries: [FoodEntry]) async {
+    func loadCandidates(
+        blockReason: ImportBlockReason?,
+        existingCatalog: [FoodCatalogItem],
+        entries: [FoodEntry],
+        dishNames: [String] = []
+    ) async {
         guard blockReason == nil else { return }
+
+        // A dish made since the last scan must drop out of the cached results too.
+        cachedCandidates = HealthImportCandidateService.excluding(dishNames, from: cachedCandidates, name: \.name)
 
         if HealthImportCandidateService.shouldUseCachedResult(fetchedAt: cachedFetchedAt, ttl: cacheTTL),
            !cachedCandidates.isEmpty,
@@ -69,10 +77,10 @@ final class HealthFoodImportModel {
         }
 
         let importedCandidates = HealthImportCandidateService
-            .importedCandidates(from: fetchedPayloads, existingCatalog: existingCatalog)
+            .importedCandidates(from: fetchedPayloads, existingCatalog: existingCatalog, dishNames: dishNames)
             .map(HealthImportCandidate.init)
         let localFallbackCandidates = HealthImportCandidateService
-            .localFallbackCandidates(from: entries, existingCatalog: existingCatalog)
+            .localFallbackCandidates(from: entries, existingCatalog: existingCatalog, dishNames: dishNames)
             .map(HealthImportCandidate.init)
         let fallbackCandidates = importedCandidates.isEmpty ? localFallbackCandidates : importedCandidates
 

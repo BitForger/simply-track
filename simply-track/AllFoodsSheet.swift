@@ -31,13 +31,23 @@ struct AllFoodsSheet: View {
     let catalog: [FoodCatalogItem]
     let onPick: (FoodCatalogItem) -> Void
     let onNewFood: (String) -> Void
+    var dishes: [Dish] = []
+    var onPickDish: (Dish) -> Void = { _ in }
 
     var body: some View {
         let sections = FoodSuggestionService.catalogSections(catalog, query: query)
+        let matchingDishes = FoodSuggestionService.dishMatches(dishes, query: query)
+        let searchesDishes = !dishes.isEmpty
         let hasSavedFoods = catalog.contains(where: \.isUserAdded)
 
         NavigationStack {
             List {
+                if !matchingDishes.isEmpty {
+                    Section("Your Dishes") {
+                        dishRows(matchingDishes)
+                    }
+                    .pasaRowBackground()
+                }
                 if !sections.yours.isEmpty {
                     Section("Your Foods") {
                         rows(sections.yours)
@@ -59,11 +69,11 @@ struct AllFoodsSheet: View {
             }
             .pasaListBackground()
             .overlay {
-                if sections.yours.isEmpty && sections.suggested.isEmpty {
+                if matchingDishes.isEmpty && sections.yours.isEmpty && sections.suggested.isEmpty {
                     ContentUnavailableView {
                         Label("No Results", systemImage: "magnifyingglass")
                     } description: {
-                        Text("No foods match “\(query)”.")
+                        Text(searchesDishes ? "No foods or dishes match “\(query)”." : "No foods match “\(query)”.")
                     } actions: {
                         Button("Add “\(query)” as New Food") {
                             onNewFood(query.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -75,7 +85,11 @@ struct AllFoodsSheet: View {
             .navigationTitle("All Foods")
 #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search foods")
+            .searchable(
+                text: $query,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: searchesDishes ? "Search foods and dishes" : "Search foods"
+            )
 #else
             .searchable(text: $query, prompt: "Search foods")
 #endif
@@ -83,6 +97,20 @@ struct AllFoodsSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
+            }
+        }
+    }
+
+    private func dishRows(_ items: [Dish]) -> some View {
+        ForEach(items) { dish in
+            if let food = FoodSuggestionService.suggestion(for: dish) {
+                Button {
+                    onPickDish(dish)
+                    dismiss()
+                } label: {
+                    FoodRow(name: food.name, amount: food.amountDescription, calories: food.calories)
+                }
+                .foregroundStyle(.primary)
             }
         }
     }

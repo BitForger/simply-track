@@ -47,7 +47,8 @@ enum HealthImportCandidateService {
 
     static func localFallbackCandidates(
         from entries: [FoodEntry],
-        existingCatalog: [FoodCatalogItem]
+        existingCatalog: [FoodCatalogItem],
+        dishNames: [String] = []
     ) -> [HealthImportCandidateRecord] {
         let healthKitEntries = entries.filter {
             $0.isFromAppleHealth
@@ -64,7 +65,7 @@ enum HealthImportCandidateService {
             latestByName[key] = entry
         }
 
-        return latestByName.values
+        return excluding(dishNames, from: Array(latestByName.values), name: \.foodName)
             .filter { entry in !containsCatalogItem(named: entry.foodName, in: existingCatalog) }
             .map {
                 HealthImportCandidateRecord(
@@ -78,7 +79,8 @@ enum HealthImportCandidateService {
 
     static func importedCandidates(
         from payloads: [CalorieEntryPayload],
-        existingCatalog: [FoodCatalogItem]
+        existingCatalog: [FoodCatalogItem],
+        dishNames: [String] = []
     ) -> [HealthImportCandidateRecord] {
         var latestByName: [String: CalorieEntryPayload] = [:]
 
@@ -93,7 +95,7 @@ enum HealthImportCandidateService {
             latestByName[key] = payload
         }
 
-        return latestByName.values
+        return excluding(dishNames, from: Array(latestByName.values), name: \.foodName)
             .filter { payload in !containsCatalogItem(named: payload.foodName, in: existingCatalog) }
             .map {
                 HealthImportCandidateRecord(
@@ -103,6 +105,12 @@ enum HealthImportCandidateService {
                 )
             }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    /// Leaves out foods named like a dish: Pasa's own logged dishes come back from Health.
+    static func excluding<Item>(_ dishNames: [String], from items: [Item], name: (Item) -> String) -> [Item] {
+        let dishKeys = Set(dishNames.map { normalizedKey($0) })
+        return items.filter { !dishKeys.contains(normalizedKey(name($0))) }
     }
 
     private static func containsCatalogItem(named name: String, in catalog: [FoodCatalogItem]) -> Bool {
