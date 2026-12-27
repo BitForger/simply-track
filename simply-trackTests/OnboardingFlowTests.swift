@@ -10,7 +10,7 @@ final class OnboardingFlowTests: XCTestCase {
     private let suiteName = "OnboardingFlowTests"
 
     override func setUp() async throws {
-        let schema = Schema(SimplyTrackSchemaV8.models)
+        let schema = Schema(SimplyTrackSchemaV9.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, configurations: [configuration])
         defaults = UserDefaults(suiteName: suiteName)

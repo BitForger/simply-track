@@ -379,8 +379,9 @@ struct ContentView: View {
 
     private func upsertPersonalCatalogItem(name: String, amount: String, calories: Double) {
         let catalog = (try? modelContext.fetch(FetchDescriptor<FoodCatalogItem>())) ?? []
-        let alreadyExists = catalog.contains { $0.name.caseInsensitiveCompare(name) == .orderedSame }
-        guard !alreadyExists else { return }
+        // A dish logged again from a recent chip would otherwise land in Your Foods as a second copy.
+        let dishes = (try? modelContext.fetch(FetchDescriptor<Dish>())) ?? []
+        guard FoodSuggestionService.isNewFood(name, catalog: catalog, dishes: dishes) else { return }
 
         modelContext.insert(
             FoodCatalogItem(
@@ -582,5 +583,5 @@ private struct PersistenceStatusBannerView: View {
 
 #Preview {
     ContentView()
-        .modelContainer(for: [FoodEntry.self, FoodCatalogItem.self, UserProfile.self, WaterEntry.self])
+        .modelContainer(for: [FoodEntry.self, FoodCatalogItem.self, UserProfile.self, WaterEntry.self, Dish.self])
 }

@@ -295,7 +295,7 @@ struct simply_trackApp: App {
     }
 
     fileprivate static func makeCloudKitContainer() throws -> ModelContainer {
-        let schema = Schema(SimplyTrackSchemaV8.models)
+        let schema = Schema(SimplyTrackSchemaV9.models)
         let configuration = storeConfiguration(schema: schema, cloudKitDatabase: .automatic)
         return try ModelContainer(for: schema, configurations: [configuration])
     }
@@ -305,7 +305,7 @@ struct simply_trackApp: App {
         print("DEBUG: Initializing SimplyTrack app with SwiftData")
         Self.ensureAppSupportDirectoryExists()
 
-        let schema = Schema(SimplyTrackSchemaV8.models)
+        let schema = Schema(SimplyTrackSchemaV9.models)
         let useCloudKit = isCloudKitPersistenceEnabled
 
         let localPersistentConfiguration = storeConfiguration(schema: schema, cloudKitDatabase: .none)

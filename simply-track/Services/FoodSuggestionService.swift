@@ -2,14 +2,22 @@ import Foundation
 
 /// A food that can fill the Add Entry form: a recent entry or a catalog item.
 struct FoodSuggestion: Identifiable, Hashable {
-    enum Origin { case recent, yours, suggested }
+    enum Origin: Hashable {
+        case recent, yours, suggested
+        /// A dish, which asks for a portion instead of filling the form.
+        case dish(UUID)
+    }
 
     let name: String
     let amountDescription: String
     let calories: Double
     let origin: Origin
 
-    var id: String { "\(name.lowercased())|\(amountDescription.lowercased())" }
+    var id: String {
+        // Two dishes can share a name.
+        if case .dish(let dishID) = origin { return dishID.uuidString }
+        return "\(name.lowercased())|\(amountDescription.lowercased())"
+    }
 
     /// Calories as the form's text field expects them: no grouping separator.
     var caloriesText: String {
@@ -80,12 +88,13 @@ enum FoodSuggestionService {
             }
     }
 
-    /// Foods whose name contains the typed text. Recents win over Your Foods, which win over Suggested.
+    /// Foods whose name contains the typed text. Dishes win over recents, then Your Foods, then Suggested.
     /// `amount` and `calories` are the form's current values, so a picked food stops being offered.
     static func inlineMatches(
         query: String,
         recents: [FoodSuggestion],
         catalog: [FoodCatalogItem],
+        dishes: [Dish] = [],
         amount: String = "",
         calories: Double? = nil,
         limit: Int = 3
@@ -94,13 +103,15 @@ enum FoodSuggestionService {
         guard query.count >= 2 else { return [] }
 
         let sections = catalogSections(catalog, query: "")
-        let candidates = recents
+        let dishFoods = dishes.compactMap(suggestion(for:))
+        let dishNames = Set(dishFoods.map { $0.name.lowercased() })
+        // A dish someone just logged is also a recent, but only the dish can ask for the portion.
+        let others = recents
             + sections.yours.map { suggestion(for: $0, origin: .yours) }
             + sections.suggested.map { suggestion(for: $0, origin: .suggested) }
 
-        var seenNames = Set<String>()
-        let matches = candidates
-            .filter { seenNames.insert($0.name.lowercased()).inserted }
+        var seenNames = dishNames
+        let matches = (dishFoods + others.filter { seenNames.insert($0.name.lowercased()).inserted })
             .filter { $0.name.localizedStandardContains(query) }
             .filter { food in
                 !(food.name.caseInsensitiveCompare(query) == .orderedSame
@@ -109,8 +120,8 @@ enum FoodSuggestionService {
             }
 
         let prefixed = matches.filter { hasPrefix($0.name, query) }
-        let others = matches.filter { !hasPrefix($0.name, query) }
-        return Array((prefixed + others).prefix(limit))
+        let rest = matches.filter { !hasPrefix($0.name, query) }
+        return Array((prefixed + rest).prefix(limit))
     }
 
     /// The All Foods list, filtered by name. Prefix matches come first, then alphabetical order.
@@ -130,11 +141,25 @@ enum FoodSuggestionService {
         return (matches.filter(\.isUserAdded), matches.filter { !$0.isUserAdded })
     }
 
-    /// A name that isn't in the catalog yet, so saving it would add something.
-    static func isNewFood(_ name: String, catalog: [FoodCatalogItem]) -> Bool {
+    /// Dishes that can be logged, filtered and ordered like `catalogSections`.
+    static func dishMatches(_ dishes: [Dish], query: String) -> [Dish] {
+        let query = trimmed(query)
+        return dishes
+            .filter { $0.caloriesPerServing != nil && (query.isEmpty || $0.name.localizedStandardContains(query)) }
+            .sorted { lhs, rhs in
+                let lhsPrefixed = hasPrefix(lhs.name, query)
+                if lhsPrefixed != hasPrefix(rhs.name, query) { return lhsPrefixed }
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            }
+    }
+
+    /// A name that isn't in the catalog yet and isn't a dish, so saving it would add something.
+    static func isNewFood(_ name: String, catalog: [FoodCatalogItem], dishes: [Dish] = []) -> Bool {
         let name = trimmed(name)
         guard !name.isEmpty else { return false }
-        return !catalog.contains { trimmed($0.name).caseInsensitiveCompare(name) == .orderedSame }
+        return !(catalog.map(\.name) + dishes.map(\.name)).contains {
+            trimmed($0).caseInsensitiveCompare(name) == .orderedSame
+        }
     }
 
     static func suggestion(for item: FoodCatalogItem, origin: FoodSuggestion.Origin) -> FoodSuggestion {
@@ -143,6 +168,17 @@ enum FoodSuggestionService {
             amountDescription: trimmed(item.defaultAmountDescription),
             calories: item.caloriesPerDefaultAmount,
             origin: origin
+        )
+    }
+
+    /// One serving of a dish. Nil when its ingredients can't be read.
+    static func suggestion(for dish: Dish) -> FoodSuggestion? {
+        guard let calories = dish.caloriesPerServing else { return nil }
+        return FoodSuggestion(
+            name: trimmed(dish.name),
+            amountDescription: DishCalculator.servingsText(1),
+            calories: calories.rounded(),
+            origin: .dish(dish.id)
         )
     }
 

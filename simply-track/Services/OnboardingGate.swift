@@ -13,6 +13,7 @@ struct OnboardingSignals: Equatable {
     var hasEntries = false
     var hasYourFoods = false
     var hasWater = false
+    var hasDishes = false
 }
 
 enum OnboardingDecision: Equatable {
@@ -47,7 +48,9 @@ enum OnboardingGate {
         // An interrupted setup comes back. It can only have started on an install with no data, and by
         // now it may have written Health keys or pulled meals that would otherwise look like past use.
         if signals.interrupted { return .show }
-        if signals.ranBefore || signals.hasEntries || signals.hasYourFoods || signals.hasWater { return .skip }
+        if signals.ranBefore || signals.hasEntries || signals.hasYourFoods || signals.hasWater || signals.hasDishes {
+            return .skip
+        }
         return .show
     }
 
@@ -64,7 +67,8 @@ enum OnboardingGate {
             ranBefore: hasStoredRows || earlierBuildKeys.contains { defaults.object(forKey: $0) != nil },
             hasEntries: try context.fetchCount(FetchDescriptor<FoodEntry>()) > 0,
             hasYourFoods: try context.fetchCount(userFoods) > 0,
-            hasWater: try context.fetchCount(FetchDescriptor<WaterEntry>()) > 0
+            hasWater: try context.fetchCount(FetchDescriptor<WaterEntry>()) > 0,
+            hasDishes: try context.fetchCount(FetchDescriptor<Dish>()) > 0
         )
     }
 
