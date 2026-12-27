@@ -341,6 +341,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Owns `HealthKitSyncCoordinator` lifecycle.
 - Triggers initial refresh and write-through flows for profile + entries.
 - Plays one `.success` haptic per saved entry: `savedEntryCount` goes up in `addEntry` (Save, one-tap, Log Again) and `updateEntry`, never on delete or Undo. The modifier sits on the root view, so one-tap logging still plays while the Add sheet is up.
+- Logging, editing and deleting a meal or a drink calls `save()` at once. Autosave can take seconds, long enough to lose a meal if the app is closed.
 - Merge sync results into `storedEntries()` (a fresh fetch), never the `@Query` array: after an `await` that array can be stale, and merging into it inserts entries twice.
 
 ### HomeDashboardView

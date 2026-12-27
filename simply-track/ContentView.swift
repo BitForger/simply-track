@@ -343,6 +343,8 @@ struct ContentView: View {
                 calories: payload.calories
             )
         }
+        // Autosave can take seconds, and a meal logged just before the app is closed would be lost.
+        try? modelContext.save()
 
         let localSnapshots = FoodEntryMergeService.deduplicatedLatestByID(
             storedEntries().map(CalorieEntryPayload.init) + [CalorieEntryPayload(entry)]
@@ -423,6 +425,7 @@ struct ContentView: View {
             FoodEntryDeletionService.delete(ids: ids, from: modelContext)
         }
         guard !removed.isEmpty else { return }
+        try? modelContext.save()
 
         healthWrites.recordDeletion(of: removed)
         healthWrites.enqueue {
@@ -437,6 +440,7 @@ struct ContentView: View {
         entry.calories = values.calories
         entry.consumedAt = values.consumedAt
         entry.updatedAt = .now
+        try? modelContext.save()
         savedEntryCount += 1
 
         let snapshots = FoodEntryMergeService.deduplicatedLatestByID(storedEntries().map(CalorieEntryPayload.init))
