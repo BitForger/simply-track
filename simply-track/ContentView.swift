@@ -16,6 +16,7 @@ struct ContentView: View {
     @Query private var profiles: [UserProfile]
     @Query(sort: \FoodEntry.consumedAt, order: .reverse) private var entries: [FoodEntry]
     @Query(sort: \FoodCatalogItem.name) private var foodCatalog: [FoodCatalogItem]
+    @Query(sort: \OnDeviceFood.name) private var onDeviceFoods: [OnDeviceFood]
     @Query(sort: \Dish.name) private var dishes: [Dish]
     @Query(ContentView.recentWater) private var waterEntries: [WaterEntry]
 
@@ -79,6 +80,8 @@ struct ContentView: View {
         )
     }
 
+    private var savedFoods: [any SavedFood] { foodCatalog + onDeviceFoods }
+
     var body: some View {
         ZStack(alignment: .top) {
             TabView {
@@ -114,7 +117,7 @@ struct ContentView: View {
                 LogEntriesView(
                     entries: entries,
                     useHealthSync: useHealthSync,
-                    foodCatalog: foodCatalog,
+                    foodCatalog: savedFoods,
                     dishes: dishes,
                     savesNewFoodsByDefault: profile?.autoSaveToCatalog ?? true,
                     dailyLimit: dailyLimit,
@@ -136,7 +139,7 @@ struct ContentView: View {
                 KitchenView(
                     dishes: dishes,
                     entries: entries,
-                    foodCatalog: foodCatalog,
+                    foodCatalog: savedFoods,
                     dailyLimit: dailyLimit,
                     hasHealthKitAccess: syncCoordinator.hasHealthKitAccess,
                     onRequestHealthKit: {
@@ -179,7 +182,7 @@ struct ContentView: View {
         .settingsSync(profile: profile)
         .sheet(isPresented: $showingAddEntrySheet) {
             FoodEntrySheet(
-                foodCatalog: foodCatalog,
+                foodCatalog: savedFoods,
                 recentFoods: FoodSuggestionService.recents(from: entries, now: .now),
                 initialSaveToCatalog: profile?.autoSaveToCatalog ?? true,
                 todayTotal: CalorieSummaryCalculator.dailyTotal(from: entries, on: .now),
@@ -332,10 +335,11 @@ struct ContentView: View {
         savedEntryCount += 1
 
         if payload.saveToCatalog {
-            upsertPersonalCatalogItem(
+            YourFoods.addIfNew(
                 name: payload.foodName,
                 amount: payload.amountDescription,
-                calories: payload.calories
+                calories: payload.calories,
+                in: modelContext
             )
         }
         // Autosave can take seconds, and a meal logged just before the app is closed would be lost.
@@ -391,22 +395,6 @@ struct ContentView: View {
                 calories: entry.calories,
                 consumedAt: .now,
                 saveToCatalog: false
-            )
-        )
-    }
-
-    private func upsertPersonalCatalogItem(name: String, amount: String, calories: Double) {
-        let catalog = (try? modelContext.fetch(FetchDescriptor<FoodCatalogItem>())) ?? []
-        // A dish logged again from a recent chip would otherwise land in Your Foods as a second copy.
-        let dishes = (try? modelContext.fetch(FetchDescriptor<Dish>())) ?? []
-        guard FoodSuggestionService.isNewFood(name, catalog: catalog, dishes: dishes) else { return }
-
-        modelContext.insert(
-            FoodCatalogItem(
-                name: name,
-                defaultAmountDescription: amount,
-                caloriesPerDefaultAmount: calories,
-                isUserAdded: true
             )
         )
     }
@@ -643,5 +631,5 @@ private struct PersistenceStatusBannerView: View {
 
 #Preview {
     ContentView()
-        .modelContainer(for: [FoodEntry.self, FoodCatalogItem.self, UserProfile.self, WaterEntry.self, Dish.self, SyncedSettings.self])
+        .modelContainer(for: [FoodEntry.self, FoodCatalogItem.self, UserProfile.self, WaterEntry.self, Dish.self, OnDeviceFood.self, SyncedSettings.self])
 }

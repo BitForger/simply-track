@@ -28,8 +28,8 @@ struct AllFoodsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
 
-    let catalog: [FoodCatalogItem]
-    let onPick: (FoodCatalogItem) -> Void
+    let catalog: [any SavedFood]
+    let onPick: (any SavedFood) -> Void
     let onNewFood: (String) -> Void
     var dishes: [Dish] = []
     var onPickDish: (Dish) -> Void = { _ in }
@@ -115,8 +115,8 @@ struct AllFoodsSheet: View {
         }
     }
 
-    private func rows(_ items: [FoodCatalogItem]) -> some View {
-        ForEach(items) { item in
+    private func rows(_ items: [any SavedFood]) -> some View {
+        ForEach(items, id: \.id) { item in
             Button {
                 onPick(item)
                 dismiss()

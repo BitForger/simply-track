@@ -12,7 +12,7 @@ struct FoodEntrySheet: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let isEditing: Bool
-    let foodCatalog: [FoodCatalogItem]
+    let foodCatalog: [any SavedFood]
     /// Empty when editing, which can't turn an entry into a dish.
     let dishes: [Dish]
     // Plain lets, so the footer stays current when a recent is logged with its plus button.
@@ -39,7 +39,7 @@ struct FoodEntrySheet: View {
     @FocusState private var focus: EntryFormField?
 
     init(
-        foodCatalog: [FoodCatalogItem],
+        foodCatalog: [any SavedFood],
         recentFoods: [FoodSuggestion],
         initialSaveToCatalog: Bool,
         todayTotal: Double,
@@ -65,7 +65,7 @@ struct FoodEntrySheet: View {
     /// Edits an entry that's already logged. `todayTotal` must leave that entry out.
     init(
         editing entry: FoodEntry,
-        foodCatalog: [FoodCatalogItem],
+        foodCatalog: [any SavedFood],
         recentFoods: [FoodSuggestion],
         todayTotal: Double,
         dailyLimit: Double?,
@@ -392,7 +392,7 @@ private enum AddSheetPreviewData {
     ]
 }
 
-private func addSheetPreview(recents: [FoodSuggestion], catalog: [FoodCatalogItem]) -> some View {
+private func addSheetPreview(recents: [FoodSuggestion], catalog: [any SavedFood]) -> some View {
     Color.clear.sheet(isPresented: .constant(true)) {
         FoodEntrySheet(
             foodCatalog: catalog,

@@ -39,7 +39,7 @@ final class HealthFoodImportModel {
     /// Scans Health (or reuses a recent scan) and opens the import sheet when there is something to import.
     func loadCandidates(
         blockReason: ImportBlockReason?,
-        existingCatalog: [FoodCatalogItem],
+        existingCatalog: [any SavedFood],
         entries: [FoodEntry],
         dishNames: [String] = []
     ) async {
@@ -105,9 +105,9 @@ final class HealthFoodImportModel {
         }
     }
 
-    /// Adds the chosen foods to Your Foods, skipping names that already exist. Returns how many were added.
+    /// Adds the chosen foods to Your Foods, on this device only, skipping names that already exist. Returns how many were added.
     @discardableResult
-    func importItems(_ selected: [HealthImportCandidate], existingCatalog: [FoodCatalogItem], into context: ModelContext) -> Int {
+    func importItems(_ selected: [HealthImportCandidate], existingCatalog: [any SavedFood], into context: ModelContext) -> Int {
         var existingNames = Set(existingCatalog.map { Self.normalizedName($0.name) })
         var insertedCount = 0
 
@@ -116,11 +116,10 @@ final class HealthFoodImportModel {
             guard !normalized.isEmpty, !existingNames.contains(normalized) else { continue }
 
             context.insert(
-                FoodCatalogItem(
+                OnDeviceFood(
                     name: candidate.name,
                     defaultAmountDescription: candidate.amountDescription,
-                    caloriesPerDefaultAmount: candidate.calories,
-                    isUserAdded: true
+                    caloriesPerDefaultAmount: candidate.calories
                 )
             )
             existingNames.insert(normalized)

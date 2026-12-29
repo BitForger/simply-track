@@ -26,7 +26,7 @@ struct DishDetailView: View {
     @Query private var entries: [FoodEntry]
     @ScaledMetric(relativeTo: .body) private var stepNumberSize: CGFloat = 28
 
-    let foodCatalog: [FoodCatalogItem]
+    let foodCatalog: [any SavedFood]
     let dailyLimit: Double?
     let onLog: (AddFoodEntryPayload) -> UUID
     let onUndoLog: (UUID) -> Void
@@ -41,7 +41,7 @@ struct DishDetailView: View {
 
     init(
         dishID: UUID,
-        foodCatalog: [FoodCatalogItem],
+        foodCatalog: [any SavedFood],
         dailyLimit: Double?,
         onLog: @escaping (AddFoodEntryPayload) -> UUID,
         onUndoLog: @escaping (UUID) -> Void

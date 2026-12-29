@@ -65,6 +65,7 @@ pasa/
 
 - `FoodEntry`: consumed item, calories, timestamps, source, optional HealthKit sample ID.
 - `FoodCatalogItem`: reusable food templates for quick logging.
+- `OnDeviceFood`: a saved food that came from Apple Health and stays out of iCloud.
 - `UserProfile`: body metrics, target settings, goal mode, sync/reminder preferences. On the device only.
 - `WaterEntry`: one drink of water.
 - `Dish`: a meal made from ingredients, logged by the serving.

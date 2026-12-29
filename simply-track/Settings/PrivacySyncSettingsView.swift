@@ -37,7 +37,7 @@ struct PrivacySyncSettingsView: View {
             } header: {
                 Text("iCloud")
             } footer: {
-                Text("Keeps your dishes, Your Foods, targets and settings the same on your devices, starting the next time you open Pasa. Meals, water and body details never go to iCloud. Pasa works the same with this off.")
+                Text("Keeps your dishes, Your Foods, targets and settings the same on your devices, starting the next time you open Pasa. Meals, water and body details never go to iCloud, and foods from Apple Health only if you choose to save them there. Pasa works the same with this off.")
             }
             .pasaRowBackground()
 

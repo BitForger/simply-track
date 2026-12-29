@@ -36,6 +36,8 @@ final class StoreLayoutTests: XCTestCase {
 
     private func fill(_ context: ModelContext, withDish: Bool = true) throws {
         context.insert(FoodEntry(id: mealID, foodName: "Pandesal", amountDescription: "2 pieces", calories: 240))
+        // Turon was saved while logging it, which is what lets it sync.
+        context.insert(FoodEntry(foodName: "turon ", amountDescription: "2 pieces", calories: 380, consumedAt: .distantPast))
         context.insert(WaterEntry(id: waterID, milliliters: 500))
         context.insert(UserProfile(age: 34, weightKg: 68, dailyCalorieTarget: 1_880, tracksWater: true))
         context.insert(FoodCatalogItem(id: foodID, name: "Turon", defaultAmountDescription: "2 pieces", caloriesPerDefaultAmount: 380, isUserAdded: true))
@@ -55,8 +57,9 @@ final class StoreLayoutTests: XCTestCase {
     }
 
     private func assertNothingLost(_ context: ModelContext, withDish: Bool = true, line: UInt = #line) throws {
-        let meal = try XCTUnwrap(context.fetch(FetchDescriptor<FoodEntry>()).first, line: line)
-        XCTAssertEqual(meal.id, mealID, line: line)
+        let meals = try context.fetch(FetchDescriptor<FoodEntry>())
+        XCTAssertEqual(meals.count, 2, line: line)
+        let meal = try XCTUnwrap(meals.first { $0.id == mealID }, line: line)
         XCTAssertEqual(meal.calories, 240, line: line)
         XCTAssertEqual(try context.fetch(FetchDescriptor<WaterEntry>()).map(\.id), [waterID], line: line)
 
@@ -111,7 +114,7 @@ final class StoreLayoutTests: XCTestCase {
         // Not opened read-only, which history left by iCloud could cause.
         context.insert(FoodEntry(foodName: "Lugaw", amountDescription: "1 bowl", calories: 180))
         try context.save()
-        XCTAssertEqual(try openSplit().fetchCount(FetchDescriptor<FoodEntry>()), 2)
+        XCTAssertEqual(try openSplit().fetchCount(FetchDescriptor<FoodEntry>()), 3)
     }
 
     func testASplitThatWasCutShortRunsAgainWithoutDuplicates() throws {
@@ -128,6 +131,33 @@ final class StoreLayoutTests: XCTestCase {
 
         XCTAssertTrue(StoreLayout.needsSplit(in: directory))
         try assertNothingLost(openSplit())
+    }
+
+    /// Earlier builds saved imported foods like typed ones.
+    func testFoodsThatMayHaveComeFromHealthStayOnThisDevice() throws {
+        let context = ModelContext(try earlierContainer(SimplyTrackSchemaV9.models))
+        let sample = UUID()
+        let imported = UUID()
+        for name in ["Imported", "Also Logged Elsewhere", "Typed", "Relabeled"] {
+            context.insert(FoodCatalogItem(id: name == "Imported" ? imported : UUID(), name: name, defaultAmountDescription: "1 cup", caloriesPerDefaultAmount: 150, isUserAdded: true))
+        }
+        context.insert(FoodCatalogItem(name: "Rice", defaultAmountDescription: "1 cup", caloriesPerDefaultAmount: 205))
+        for name in ["Also Logged Elsewhere", "Typed"] {
+            context.insert(FoodEntry(foodName: name, amountDescription: "1 cup", calories: 150))
+        }
+        context.insert(FoodEntry(id: sample, foodName: "Also Logged Elsewhere", amountDescription: "1 cup", calories: 150, source: FoodEntrySource.healthKit, healthKitSampleIdentifier: sample.uuidString))
+        // Pasa's own meal that an older build labeled as Health's.
+        context.insert(FoodEntry(foodName: "Relabeled", amountDescription: "1 cup", calories: 150, source: FoodEntrySource.healthKit, healthKitSampleIdentifier: UUID().uuidString))
+        try context.save()
+
+        let split = try openSplit()
+        XCTAssertEqual(try split.fetch(FetchDescriptor<FoodCatalogItem>()).map(\.name).sorted(), ["Relabeled", "Rice", "Typed"])
+        let staying = try split.fetch(FetchDescriptor<OnDeviceFood>(sortBy: [SortDescriptor(\.name)]))
+        XCTAssertEqual(staying.map(\.name), ["Also Logged Elsewhere", "Imported"])
+        XCTAssertEqual(staying.last?.id, imported)
+        XCTAssertEqual(staying.map(\.caloriesPerDefaultAmount), [150, 150])
+        XCTAssertEqual(try rows("ZONDEVICEFOOD", in: "synced.store"), 0)
+        XCTAssertFalse(StoreLayout.needsSplit(in: directory))
     }
 
     func testDeletedFoodStaysDeleted() throws {
@@ -169,7 +199,7 @@ final class StoreLayoutTests: XCTestCase {
         XCTAssertEqual(try rows("ZDISH", in: "synced.store"), 1)
         for table in ["ZFOODENTRY", "ZWATERENTRY", "ZUSERPROFILE"] {
             XCTAssertEqual(try rows(table, in: "synced.store"), 0, table)
-            XCTAssertEqual(try rows(table, in: "default.store"), 1, table)
+            XCTAssertEqual(try rows(table, in: "default.store"), table == "ZFOODENTRY" ? 2 : 1, table)
         }
 
         let settings = try XCTUnwrap(Schema(SimplyTrackSchemaV10.syncedModels).entities.first { $0.name == "SyncedSettings" })

@@ -35,7 +35,7 @@ struct LogEntriesView: View {
 
     let entries: [FoodEntry]
     let useHealthSync: Bool
-    let foodCatalog: [FoodCatalogItem]
+    let foodCatalog: [any SavedFood]
     var dishes: [Dish] = []
     let savesNewFoodsByDefault: Bool
     /// Today's limit with any burn bonus, or nil when there's no profile.

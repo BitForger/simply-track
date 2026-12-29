@@ -93,7 +93,7 @@ enum FoodSuggestionService {
     static func inlineMatches(
         query: String,
         recents: [FoodSuggestion],
-        catalog: [FoodCatalogItem],
+        catalog: [any SavedFood],
         dishes: [Dish] = [],
         amount: String = "",
         calories: Double? = nil,
@@ -126,9 +126,9 @@ enum FoodSuggestionService {
 
     /// The All Foods list, filtered by name. Prefix matches come first, then alphabetical order.
     static func catalogSections(
-        _ catalog: [FoodCatalogItem],
+        _ catalog: [any SavedFood],
         query: String
-    ) -> (yours: [FoodCatalogItem], suggested: [FoodCatalogItem]) {
+    ) -> (yours: [any SavedFood], suggested: [any SavedFood]) {
         let query = trimmed(query)
         let matches = catalog
             .filter { query.isEmpty || $0.name.localizedStandardContains(query) }
@@ -154,7 +154,7 @@ enum FoodSuggestionService {
     }
 
     /// A name that isn't in the catalog yet and isn't a dish, so saving it would add something.
-    static func isNewFood(_ name: String, catalog: [FoodCatalogItem], dishes: [Dish] = []) -> Bool {
+    static func isNewFood(_ name: String, catalog: [any SavedFood], dishes: [Dish] = []) -> Bool {
         let name = trimmed(name)
         guard !name.isEmpty else { return false }
         return !(catalog.map(\.name) + dishes.map(\.name)).contains {
@@ -162,7 +162,7 @@ enum FoodSuggestionService {
         }
     }
 
-    static func suggestion(for item: FoodCatalogItem, origin: FoodSuggestion.Origin) -> FoodSuggestion {
+    static func suggestion(for item: any SavedFood, origin: FoodSuggestion.Origin) -> FoodSuggestion {
         FoodSuggestion(
             name: trimmed(item.name),
             amountDescription: trimmed(item.defaultAmountDescription),

@@ -69,7 +69,7 @@ enum OnboardingGate {
             quickStartDone: profiles.contains { $0.hasCompletedQuickStart },
             ranBefore: hasStoredRows || earlierBuildKeys.contains { defaults.object(forKey: $0) != nil },
             hasEntries: try context.fetchCount(FetchDescriptor<FoodEntry>()) > 0,
-            hasYourFoods: try context.fetchCount(userFoods) > 0,
+            hasYourFoods: try context.fetchCount(userFoods) + context.fetchCount(FetchDescriptor<OnDeviceFood>()) > 0,
             hasWater: try context.fetchCount(FetchDescriptor<WaterEntry>()) > 0,
             hasDishes: try context.fetchCount(FetchDescriptor<Dish>()) > 0
         )

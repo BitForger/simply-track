@@ -47,7 +47,7 @@ enum HealthImportCandidateService {
 
     static func localFallbackCandidates(
         from entries: [FoodEntry],
-        existingCatalog: [FoodCatalogItem],
+        existingCatalog: [any SavedFood],
         dishNames: [String] = []
     ) -> [HealthImportCandidateRecord] {
         let healthKitEntries = entries.filter {
@@ -79,7 +79,7 @@ enum HealthImportCandidateService {
 
     static func importedCandidates(
         from payloads: [CalorieEntryPayload],
-        existingCatalog: [FoodCatalogItem],
+        existingCatalog: [any SavedFood],
         dishNames: [String] = []
     ) -> [HealthImportCandidateRecord] {
         var latestByName: [String: CalorieEntryPayload] = [:]
@@ -113,7 +113,7 @@ enum HealthImportCandidateService {
         return items.filter { !dishKeys.contains(normalizedKey(name($0))) }
     }
 
-    private static func containsCatalogItem(named name: String, in catalog: [FoodCatalogItem]) -> Bool {
+    private static func containsCatalogItem(named name: String, in catalog: [any SavedFood]) -> Bool {
         let key = normalizedKey(name)
         return catalog.contains { normalizedKey($0.name) == key }
     }

@@ -21,7 +21,7 @@ struct DishEditorSheet: View {
     /// Nil makes a new dish.
     var editing: Dish?
     /// Foods offered while typing an ingredient.
-    let foodCatalog: [FoodCatalogItem]
+    let foodCatalog: [any SavedFood]
     /// Called after a dish was deleted from here, so a page showing it can close.
     var onDeleted: () -> Void
 
@@ -37,7 +37,7 @@ struct DishEditorSheet: View {
     @State private var failure: Failure?
     @FocusState private var focus: EntryFormField?
 
-    init(editing: Dish? = nil, foodCatalog: [FoodCatalogItem], onDeleted: @escaping () -> Void = {}) {
+    init(editing: Dish? = nil, foodCatalog: [any SavedFood], onDeleted: @escaping () -> Void = {}) {
         self.editing = editing
         self.foodCatalog = foodCatalog
         self.onDeleted = onDeleted

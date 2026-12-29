@@ -10,7 +10,7 @@ struct LogEntryForm: View {
     let isOpen: Bool
     var focus: FocusState<EntryFormField?>.Binding
     let recents: [FoodSuggestion]
-    let catalog: [FoodCatalogItem]
+    let catalog: [any SavedFood]
     let dishes: [Dish]
     let savesByDefault: Bool
     let todayTotal: Double

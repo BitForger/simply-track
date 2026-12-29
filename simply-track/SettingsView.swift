@@ -170,5 +170,5 @@ struct SettingsView: View {
             todayActiveCalories: 0
         )
     }
-    .modelContainer(for: [UserProfile.self, FoodCatalogItem.self, FoodEntry.self], inMemory: true)
+    .modelContainer(for: [UserProfile.self, FoodCatalogItem.self, OnDeviceFood.self, FoodEntry.self], inMemory: true)
 }

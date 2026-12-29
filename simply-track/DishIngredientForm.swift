@@ -76,7 +76,7 @@ struct DishIngredientAddRows: View {
 
     @Binding var entry: IngredientDraft
     var focus: FocusState<EntryFormField?>.Binding
-    let catalog: [FoodCatalogItem]
+    let catalog: [any SavedFood]
     let onShowAllFoods: () -> Void
     let onAdd: () -> Void
 

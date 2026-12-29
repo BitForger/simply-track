@@ -4,7 +4,7 @@ import SwiftData
 
 /// Where Pasa's two stores are and how the single store of earlier builds becomes two.
 ///
-/// - `default.store` holds meals, water and the profile. It is never opened with iCloud.
+/// - `default.store` holds meals, water, the profile and foods that came from Apple Health. It is never opened with iCloud.
 /// - `synced.store` holds dishes, foods and `SyncedSettings`. iCloud can sync it, and it's an ordinary
 ///   local file when iCloud sync is off.
 ///
@@ -114,13 +114,15 @@ enum StoreLayout {
         return firstStep("SELECT 1 FROM \(table) LIMIT 1") != SQLITE_DONE
     }
 
-    /// Moves dishes and foods into `synced.store`: copies them, checks on disk that they arrived, and only
+    /// Moves dishes and foods into `synced.store`, except foods that may have come from Apple Health: copies them, checks on disk that they arrived, and only
     /// then removes them from `default.store`. One that was cut short can run again, because what is already
     /// there is matched by ID.
     static func split(in directory: URL) throws {
         let source = ModelContext(try unsplitContainer(in: directory))
         source.autosaveEnabled = false
-        let foods = try source.fetch(FetchDescriptor<FoodCatalogItem>())
+        let stored = try source.fetch(FetchDescriptor<FoodCatalogItem>())
+        let stayingIDs = foodsToKeepOnDevice(stored, entries: try source.fetch(FetchDescriptor<FoodEntry>()))
+        let foods = stored.filter { !stayingIDs.contains($0.id) }
         let dishes = try source.fetch(FetchDescriptor<Dish>())
 
         try insertMissing(foods: foods, dishes: dishes, in: directory)
@@ -136,9 +138,40 @@ enum StoreLayout {
               dishes.allSatisfy({ copies[$0.id]?.ingredientsData == $0.ingredientsData })
         else { throw SplitError.copyIncomplete }
 
-        foods.forEach(source.delete)
+        for food in stored where stayingIDs.contains(food.id) {
+            source.insert(
+                OnDeviceFood(
+                    id: food.id,
+                    name: food.name,
+                    defaultAmountDescription: food.defaultAmountDescription,
+                    caloriesPerDefaultAmount: food.caloriesPerDefaultAmount
+                )
+            )
+        }
+        stored.forEach(source.delete)
         dishes.forEach(source.delete)
         try source.save()
+    }
+
+    /// Earlier builds didn't record which of Your Foods were imported from Apple Health. One that was typed in
+    /// was saved while logging it, so it needs a meal logged in Pasa under its name, and none from another app.
+    /// Any other stays on this device.
+    private static func foodsToKeepOnDevice(_ foods: [FoodCatalogItem], entries: [FoodEntry]) -> Set<UUID> {
+        var logged = Set<String>()
+        var fromHealth = Set<String>()
+        for entry in entries {
+            let name = YourFoods.key(entry.foodName)
+            if FoodEntrySourceRepair.isMislabeled(entry) || !entry.isFromAppleHealth {
+                logged.insert(name)
+            } else {
+                fromHealth.insert(name)
+            }
+        }
+        let staying = foods.filter {
+            let name = YourFoods.key($0.name)
+            return $0.isUserAdded && (fromHealth.contains(name) || !logged.contains(name))
+        }
+        return Set(staying.map(\.id))
     }
 
     private static func insertMissing(foods: [FoodCatalogItem], dishes: [Dish], in directory: URL) throws {

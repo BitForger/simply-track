@@ -48,6 +48,7 @@ pasa/
 ├── SyncDetailsView.swift
 ├── TDEEEquationSettingsView.swift
 ├── Settings/
+│   ├── FoodEditorSheet.swift
 │   ├── HealthFoodImportModel.swift
 │   ├── PrivacySyncSettingsView.swift
 │   ├── NotificationPermissionNotice.swift
@@ -94,7 +95,8 @@ pasa/
 │   ├── WaterTargetCalculator.swift
 │   ├── WaterWeather.swift
 │   ├── WaterWidgetSync.swift
-│   └── WeekConsistencyCalculator.swift
+│   ├── WeekConsistencyCalculator.swift
+│   └── YourFoods.swift
 ├── Models/
 │   ├── ActivityLevel.swift
 │   ├── BiologicalSex.swift
@@ -150,9 +152,10 @@ PasaWidgets/           (widget extension)
 | Meals, water | `default.store` | Apple Health only |
 | Age, sex, height, weight, lean body mass | `default.store` (`UserProfile`) | Never. Entered on each device, or filled in from Health on request |
 | Targets and settings | `default.store` (`UserProfile`) | iCloud, as a copy (`SyncedSettings`) |
-| Dishes, foods | `synced.store` | iCloud |
+| Dishes, foods typed in Pasa, Suggested foods | `synced.store` | iCloud |
+| Foods from Apple Health (`OnDeviceFood`) | `default.store` | Never, unless the user saves one in iCloud |
 
-App Review guideline 5.1.3 doesn't allow personal health information in iCloud. **Never put a meal, a drink, or a body detail in a model listed in `SimplyTrackSchemaV10.syncedModels`.** One case is open: foods the user imports from Health into Your Foods do sync, as a name, amount and calories with no date.
+App Review guideline 5.1.3 doesn't allow personal health information in iCloud. **Never put a meal, a drink, or a body detail in a model listed in `SimplyTrackSchemaV10.syncedModels`.** The same goes for food data from Apple Health: it's saved as an `OnDeviceFood`, and only the user moves one to iCloud, with Save in iCloud in Edit Food. One used as a dish ingredient is copied into the dish, which syncs.
 
 ## Core Domain Models
 
@@ -167,12 +170,18 @@ App Review guideline 5.1.3 doesn't allow personal health information in iCloud. 
 - Food template shown in All Foods and inline suggestions. `isUserAdded` = Your Foods.
 - Supports seeded entries and user-added entries (`isUserAdded`).
 
+### OnDeviceFood and `YourFoods` (`Services/YourFoods.swift`)
+
+- One of Your Foods that came from Apple Health, or may have. Views and services take `[any SavedFood]`, which is both kinds together (`ContentView.savedFoods`).
+- The Health import always makes these. `YourFoods.addIfNew` does too when a logged food has the name of another app's meal, so tapping a recent can't send it to iCloud.
+- `YourFoods.update(... savesToICloud:)` is the only way one becomes a `FoodCatalogItem`.
+
 ### Dish
 
 - Stored in SwiftData. `name`, `servings` (1–100), `ingredientsData`, `recipeText` (one step per line). One kind covers a pot that makes 6 and a usual breakfast that makes 1.
 - Ingredients (`DishIngredient`: name, free-text amount, calories for that amount, quantity) are versioned JSON inside the dish (`DishIngredients`), not records of their own, so iCloud can't deliver a dish with only some of them.
 - `dish.ingredients` is nil when the data can't be read. **Never treat that as 0 calories, log it, edit it or write over it**; it can only be deleted.
-- Logging one adds a single plain `FoodEntry` (a snapshot, rounded once after multiplying). Editing or deleting a dish never changes logged entries, and a dish never goes into Your Foods: `ContentView.upsertPersonalCatalogItem` skips dish names, and so does the Health import.
+- Logging one adds a single plain `FoodEntry` (a snapshot, rounded once after multiplying). Editing or deleting a dish never changes logged entries, and a dish never goes into Your Foods: `YourFoods.addIfNew` skips dish names, and so does the Health import.
 
 ### WaterEntry
 
@@ -447,7 +456,7 @@ The root is a short list: four links with a value each (Profile, Targets, Water,
 - `WaterSettingsView`: Track water; then, only when on, today's total, How It Adds Up (hidden with an own number), Adjust For (Heat where you are, climate, sweat, Active days, which needs Health sync) and Use my own number, with the estimate disclaimer and source link.
 - `WaterReminderSection` (between Adjust For and Use my own number): Remind me when I'm behind, From, Until, At most. Turning it on asks for notification permission and stays off if refused. It shares `NotificationPermissionNotice` with Privacy & Sync.
 - `PrivacySyncSettingsView`: iCloud, Apple Health (the Health toggle with its reason or Allow Health Access row right under it), Reminders (permission-aware message, then a switch and time per meal while reminders are on), Setup (Run Setup Again).
-- `YourFoodsSettingsView` (opened from Kitchen): Saving (auto-save toggle), Apple Health import (reason rows from `ImportBlockReason`), the saved foods with swipe to delete and Edit. The import sheet is presented from this page.
+- `YourFoodsSettingsView` (opened from Kitchen): Saving (auto-save toggle), Apple Health import (reason rows from `ImportBlockReason`), the saved foods, which open `FoodEditorSheet` on a tap, with swipe to delete and Edit. A food that isn't in iCloud says "On this device", and its editor has Save in iCloud, off by default. The import sheet is presented from this page.
 - `SettingsSaveController` (`@Observable`, owned by the root and passed to each destination with `.environment`; pushed pages don't inherit environment set inside the list) owns the debounced save, the immediate save, the flush on `onDisappear` and the "Couldn't Save Settings" alert state. Every page attaches `.onChange` save hooks for its own fields and its own alert.
 - `HealthFoodImportModel` (`@Observable`, owned by `KitchenView`) holds the scan state, the 10-minute cache and the status message, so the cache survives leaving Your Foods.
 - `SettingsSummary` builds the root values ("30 · 175 cm · 75 kg", "2,300 a day", "Off" or "2,900 mL a day", "Health on").
@@ -460,7 +469,7 @@ The root is a short list: four links with a value each (Profile, Targets, Water,
 - Builds the SwiftData container from `SimplyTrackSchemaV10.models` with two stores in the app's own Application Support (`Services/StoreLayout.swift`): `default.store`, never opened with iCloud, and `synced.store`, which is a plain local file unless iCloud sync is on. Turning iCloud on or off opens the same two files.
 - Every `ModelConfiguration` gives its full URL. The default resolves into the App Group now that the app has one, and would open an empty store in place of the user's history. Backup and recovery assume this location too.
 - SwiftData makes every table in both files but reads and writes each model only in its own. A test reads `synced.store` to check it has no meal, drink or profile rows.
-- **The split.** Earlier builds kept everything in `default.store`. At launch, if it still holds foods or dishes, it is backed up (`pre-split`), they are copied to `synced.store`, checked on disk, and only then removed. An interrupted split runs again and matches by ID. If it fails, `default.store` is opened whole, on this device only, and the next launch tries again; iCloud can't be turned on until it succeeds.
+- **The split.** Earlier builds kept everything in `default.store`. At launch, if it still holds foods or dishes, it is backed up (`pre-split`), they are copied to `synced.store`, checked on disk, and only then removed. Earlier builds didn't mark imported foods, so one of Your Foods goes there only if a meal logged in Pasa has its name and no meal from another app does. The rest become `OnDeviceFood`s. An interrupted split runs again and matches by ID. If it fails, `default.store` is opened whole, on this device only, and the next launch tries again; iCloud can't be turned on until it succeeds.
 - Supports iCloud-backed mode (`useCloudKitPersistence`) with local fallback.
 - Handles persistence failure recovery:
   - ensures app support directory
@@ -473,13 +482,14 @@ The root is a short list: four links with a value each (Profile, Targets, Water,
 
 Current active schema:
 
-- `SimplyTrackSchemaV10` (`Schema.Version(10, 0, 0)`): V8's and V9's models plus `SyncedSettings`, over two stores (`localModels`, `syncedModels`).
+- `SimplyTrackSchemaV10` (`Schema.Version(10, 0, 0)`): V8's and V9's models plus `OnDeviceFood` and `SyncedSettings`, over two stores (`localModels`, `syncedModels`).
 - `SimplyTrackSchemaV9` (`Dish`) and `SimplyTrackSchemaV8` (everything else) hold models V10 still uses.
 
 CloudKit schema:
 
-- `docs/cloudkit-schema.ckdb` is the whole CloudKit schema for V10: `CD_Dish`, `CD_FoodCatalogItem` and `CD_SyncedSettings`. Production had no Pasa record types on December 28, 2026, so iCloud sync can't work in App Store or TestFlight builds until it's deployed (CloudKit Console › CloudKit Database, with **Development** selected next to the container › Deploy Schema Changes at the bottom of the sidebar; it isn't shown for Production).
-- **Before that deploy**, Development must be reset and this file imported. It still has `CD_FoodEntry`, `CD_WaterEntry` and `CD_UserProfile` from before V10, with meals, water and body details, and a deploy would make them permanent.
+- `docs/cloudkit-schema.ckdb` is the whole CloudKit schema and matches Development. V10 uses `CD_Dish`, `CD_FoodCatalogItem` and `CD_SyncedSettings`.
+- `CD_FoodEntry`, `CD_WaterEntry` and `CD_UserProfile` are from before V10. They were deployed to Production on December 28, 2026 and can't be removed, so they stay in the file, but **nothing may write to them**. Builds before 2027.2 with iCloud sync on still do.
+- Production still needs `CD_SyncedSettings` before 2027.2 ships (CloudKit Console › CloudKit Database, with **Development** selected next to the container › Deploy Schema Changes at the bottom of the sidebar; it isn't shown for Production).
 - A model change needs its fields added there and imported to Development (`cktool import-schema`), then deployed. Running a debug build isn't enough: it only creates fields that had a value, and it never made `CD_leanBodyMassKg`. String and Data attributes also need a `CD_<name>_ckAsset` field.
 - Production fields and record types can't be deleted.
 - `simply_track_minimal.entitlements` is the file both configurations sign with. Its `aps-environment` lets CloudKit push changes from other devices; distribution signing switches it to production. Reminders are local notifications and don't need it.
@@ -528,11 +538,12 @@ Other files:
 - `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
 - `WaterHealthTests.swift`: sample mapping, merge, what needs pushing, deleted water not returning, switches, access and when it's asked for.
 - `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun, Cancel and a restore write.
+- `YourFoodsTests.swift`: imported and re-logged Health foods staying on the device, editing with and without Save in iCloud, deleting.
 - `StoreLayoutTests.swift`: on-disk V8, V9 and iCloud-mode stores splitting with nothing lost, an interrupted and a failed split, iCloud on and off, and what each file holds.
 - `SettingsSyncTests.swift`: two devices, each with its own store: joining, merging, placeholders, clearing a value, sync turned off for a while.
 - `HealthChangesTests.swift`: which deletions are followed, the first look, erased Health data, anchors, remembered deletions, body values.
 
-Most recent run in this workspace context: 325 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
+Most recent run in this workspace context: 333 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
 
 ## Operational Notes
 

@@ -22,7 +22,7 @@ struct KitchenView: View {
 
     let dishes: [Dish]
     let entries: [FoodEntry]
-    let foodCatalog: [FoodCatalogItem]
+    let foodCatalog: [any SavedFood]
     /// Today's limit with any burn bonus, or nil when there's no profile.
     let dailyLimit: Double?
     let hasHealthKitAccess: Bool
@@ -293,7 +293,7 @@ enum DishPreviewData {
     static let container: ModelContainer = {
         do {
             let container = try ModelContainer(
-                for: Dish.self, FoodEntry.self, FoodCatalogItem.self, UserProfile.self,
+                for: Dish.self, FoodEntry.self, FoodCatalogItem.self, OnDeviceFood.self, UserProfile.self,
                 configurations: ModelConfiguration(isStoredInMemoryOnly: true)
             )
             container.mainContext.insert(UserProfile())
