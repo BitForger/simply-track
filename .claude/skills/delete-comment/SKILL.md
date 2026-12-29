@@ -1,6 +1,6 @@
 ---
 name: delete-comment
-description: Sorts code comments into tautology, excuse, stale and decision record, then deletes them, files issues for the shortcuts they excuse and moves the decisions into ADRs in docs/adr. Use it for /delete-comment, whenever someone asks to remove, clean up, sweep or review comments in this repository, when Scripts/comments.py lint or the Comments check fails, and after a merge or a new feature brings comments in.
+description: Sorts code comments into tautology, excuse, stale and decision record, then deletes them, files issues for the shortcuts they excuse and moves the decisions into ADRs in docs/adr. Use it for /delete-comment, whenever someone asks to remove, clean up, sweep or review comments in this repository, when Scripts/comments.py lint or the Comments check fails, when the pull request hook stops a pull request, and after a merge or a new feature brings comments in.
 ---
 
 # Delete comments
@@ -8,6 +8,8 @@ description: Sorts code comments into tautology, excuse, stale and decision reco
 Code in this repository has no comments ([ADR-0001](../../../docs/adr/0001-no-comments-in-code.md)). A comment usually holds one of four things, and three of them are worth something elsewhere or nothing at all. The work is in telling which one you are looking at, so read the code before you decide.
 
 If the request names files, a folder or a branch, sweep only that. Otherwise sweep everything the lint finds.
+
+If a hook sent you here because it stopped a pull request, sweep the branch it named, commit, push, and then create the pull request again. Its description should say how the comments were sorted and which issues and ADRs came out of it.
 
 ## 1. List them
 
@@ -85,7 +87,7 @@ Nothing but comments may change. This should print only lines that lost a commen
 git diff <base> -- '*.swift' '*.sh' '*.py' '*.yml' '*.yaml' | grep '^+' | grep -v '^+++'
 ```
 
-Then build, run the unit tests and run `python3 Scripts/test_comments.py`. If the lint missed a comment or took code for one, fix `Scripts/comments.py` and add a test for it.
+Then build, run the unit tests and run `python3 -m unittest discover -s Scripts`. If the lint missed a comment or took code for one, fix `Scripts/comments.py` and add a test for it.
 
 ## 7. Report
 

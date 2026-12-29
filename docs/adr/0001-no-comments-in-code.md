@@ -19,13 +19,16 @@ Code in this repository has no comments. That includes documentation comments, `
 
 The `/delete-comment` skill sorts and removes comments that arrive another way, such as a merge.
 
+A Claude Code hook (`.claude/settings.json`, `Scripts/comments_hook.py`) runs before Claude opens a pull request with `gh` or an MCP tool. If the branch has comments the lint rejects, the hook refuses and tells Claude to run the skill first. It refuses instead of running the skill itself, because sorting comments means reading the code and filing issues, and that should happen in the session where someone can see it. It reads the commit the pull request would use, not the working folder, which can be on another branch.
+
 ## Consequences
 
 - Xcode's jump bar has no `MARK:` sections and Quick Help has no text for our own types. A file that is hard to move around in is a reason to split it.
 - Reasons are no longer next to the code. Before changing a file, search this folder for its name. Each ADR lists the files it applies to.
+- The hook lets through what it can't check, such as a branch that isn't on this computer. The workflow still checks it.
 - Letting a comment in means raising a number in the baseline by hand, where a reviewer sees it.
 - The lint reads `.swift`, `.sh`, `.py`, `.yml` and `.yaml` files that git tracks. It doesn't read the Xcode project, property lists, HTML mockups or the CloudKit schema. A bare Swift regex literal that ends in an escaped slash (`/a\//`) would be read as a comment; use `#/a//#`.
 
 ## Applies to
 
-Every tracked source file, `Scripts/comments.py`, `Scripts/comments-baseline.json`
+Every tracked source file, `Scripts/comments.py`, `Scripts/comments_hook.py`, `Scripts/comments-baseline.json`, `.claude/settings.json`
