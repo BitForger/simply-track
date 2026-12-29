@@ -143,7 +143,7 @@ final class WaterWidgetSyncTests: XCTestCase {
     override func setUp() async throws {
         directory = try temporaryDirectory()
         store = WaterWidgetStore(directory: directory)
-        let schema = Schema(SimplyTrackSchemaV9.models)
+        let schema = Schema(SimplyTrackSchemaV10.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, configurations: [configuration])
         context = ModelContext(container)
@@ -257,16 +257,4 @@ final class WaterWidgetSyncTests: XCTestCase {
         XCTAssertEqual(reloads, 2)
         XCTAssertEqual(store.snapshot()?.isEnabled, false)
     }
-
-    /// `.automatic` would open a new, empty store in the App Group and leave the history behind.
-    func testStoreStaysInTheAppsOwnApplicationSupport() {
-        let schema = Schema(SimplyTrackSchemaV9.models)
-        let expected = URL.applicationSupportDirectory.appendingPathComponent("default.store")
-
-        for database in [ModelConfiguration.CloudKitDatabase.none, .automatic] {
-            let configuration = simply_trackApp.storeConfiguration(schema: schema, cloudKitDatabase: database)
-            XCTAssertEqual(configuration.url.standardizedFileURL.path, expected.standardizedFileURL.path)
-        }
-    }
-
 }

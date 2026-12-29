@@ -7,9 +7,11 @@
 
 import Foundation
 
-// These aliases let older references continue to compile against the current schema. V9 reuses V8's models and adds `Dish`.
+// These aliases let older references continue to compile against the current schema. V10 reuses V8's and V9's models and adds
+// `SyncedSettings`.
 typealias FoodEntry = SimplyTrackSchemaV8.FoodEntry
 typealias FoodCatalogItem = SimplyTrackSchemaV8.FoodCatalogItem
 typealias UserProfile = SimplyTrackSchemaV8.UserProfile
 typealias WaterEntry = SimplyTrackSchemaV8.WaterEntry
 typealias Dish = SimplyTrackSchemaV9.Dish
+typealias SyncedSettings = SimplyTrackSchemaV10.SyncedSettings

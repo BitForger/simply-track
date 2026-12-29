@@ -144,18 +144,50 @@ final class HealthKitService {
     func fetchEntries(from startDate: Date, to endDate: Date) async throws -> [CalorieEntryPayload] {
 #if canImport(HealthKit)
         let samples = try await fetchSamples(from: startDate, to: endDate)
-        return samples.map { sample in
-            Self.payload(
-                sampleUUID: sample.uuid,
-                start: sample.startDate,
-                end: sample.endDate,
-                kilocalories: sample.quantity.doubleValue(for: .kilocalorie()),
-                metadata: sample.metadata ?? [:]
-            )
-        }
+        return samples.map(Self.payload(from:))
 #else
         throw ServiceError.unsupported
 #endif
+    }
+
+    /// Every change since `anchor`. Without one, all the meals in Health.
+    func fetchChanges(since anchor: Data?) async throws -> HealthChanges<CalorieEntryPayload> {
+        guard let dietaryType else { throw ServiceError.unsupported }
+        return try await HealthChanges.read(dietaryType, since: anchor, from: store, payload: Self.payload(from:))
+    }
+
+    /// Which of these entries still have a sample in Health.
+    func entriesWithSamples(among ids: Set<UUID>) async throws -> Set<UUID> {
+        guard let dietaryType else { throw ServiceError.unsupported }
+        return Set(try await Self.samples(of: dietaryType, forEntries: ids, in: store).map { Self.payload(from: $0).id })
+    }
+
+    /// Samples Pasa saved for these entries, and other apps' samples, whose own IDs are the entry IDs.
+    static func samples(
+        of type: HKQuantityType,
+        forEntries ids: Set<UUID>,
+        in store: HKHealthStore
+    ) async throws -> [HKQuantitySample] {
+        guard !ids.isEmpty else { return [] }
+        let predicate = NSCompoundPredicate(orPredicateWithSubpredicates: [
+            HKQuery.predicateForObjects(withMetadataKey: "localEntryID", allowedValues: ids.map(\.uuidString)),
+            HKQuery.predicateForObjects(with: ids)
+        ])
+        let descriptor = HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: type, predicate: predicate)],
+            sortDescriptors: []
+        )
+        return try await descriptor.result(for: store)
+    }
+
+    private static func payload(from sample: HKQuantitySample) -> CalorieEntryPayload {
+        payload(
+            sampleUUID: sample.uuid,
+            start: sample.startDate,
+            end: sample.endDate,
+            kilocalories: sample.quantity.doubleValue(for: .kilocalorie()),
+            metadata: sample.metadata ?? [:]
+        )
     }
 
     /// Maps one dietary-energy sample to an entry payload.
@@ -202,7 +234,8 @@ final class HealthKitService {
 #endif
     }
 
-    func deleteEntries(_ entries: [CalorieEntryPayload]) async throws {
+    /// `keeping` are samples to leave: the new versions, when older ones are being replaced.
+    func deleteEntries(_ entries: [CalorieEntryPayload], keeping: Set<UUID> = []) async throws {
 #if canImport(HealthKit)
         guard let dietaryType else {
             throw ServiceError.unsupported
@@ -222,7 +255,13 @@ final class HealthKitService {
         }
 
         guard !subpredicates.isEmpty else { return }
-        let predicate = NSCompoundPredicate(orPredicateWithSubpredicates: subpredicates)
+        var predicate = NSCompoundPredicate(orPredicateWithSubpredicates: subpredicates)
+        if !keeping.isEmpty {
+            predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                predicate,
+                NSCompoundPredicate(notPredicateWithSubpredicate: HKQuery.predicateForObjects(with: keeping))
+            ])
+        }
 
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             store.deleteObjects(of: dietaryType, predicate: predicate) { success, _, error in
@@ -266,8 +305,6 @@ final class HealthKitService {
             throw ServiceError.unsupported
         }
 
-        try await deleteEntries(entries)
-
         let samples = entries.map { entry in
             HKQuantitySample(
                 type: dietaryType,
@@ -283,7 +320,7 @@ final class HealthKitService {
             )
         }
 
-        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             store.save(samples) { success, error in
                 if let error {
                     continuation.resume(throwing: error)
@@ -293,6 +330,13 @@ final class HealthKitService {
                     continuation.resume(throwing: ServiceError.authorizationUnavailable)
                 }
             }
+        }
+
+        // After the save, so an edited meal is never missing from Health, which would look like a deletion.
+        do {
+            try await deleteEntries(entries, keeping: Set(samples.map(\.uuid)))
+        } catch let error as HKError where error.code == .errorNoData {
+            // Nothing older was there.
         }
     }
 #endif
@@ -338,6 +382,9 @@ final class HealthKitService {
         }
 
         return localEntries.filter { local in
+            // Another app's meal is never written back. It would count twice in Health, or return after that
+            // app deleted it.
+            guard local.source != FoodEntrySource.healthKit else { return false }
             let key = mergeKey(for: local)
             guard let remote = remoteByKey[key] else {
                 return true

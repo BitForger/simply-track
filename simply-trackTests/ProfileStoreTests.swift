@@ -8,7 +8,7 @@ final class ProfileStoreTests: XCTestCase {
     private var context: ModelContext { container.mainContext }
 
     override func setUp() async throws {
-        let schema = Schema(SimplyTrackSchemaV9.models)
+        let schema = Schema(SimplyTrackSchemaV10.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, configurations: [configuration])
     }

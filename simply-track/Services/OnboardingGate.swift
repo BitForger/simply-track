@@ -27,6 +27,9 @@ enum OnboardingGate {
     static let pendingKey = "onboarding.v1.pending"
     /// Set when setup was skipped, so Home can say the target is a starting one.
     static let startingTargetKey = "onboarding.v1.startingTarget"
+    /// Set when targets came from iCloud, which doesn't carry the body details. Until those are entered here,
+    /// Home shows no estimates made from the default ones.
+    static let asksForBodyKey = "onboarding.v1.asksForBody"
 
     /// Keys an earlier build may have written, on any version. One present means this isn't a new install.
     static let earlierBuildKeys = [

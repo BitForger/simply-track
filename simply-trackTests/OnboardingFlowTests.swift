@@ -10,7 +10,7 @@ final class OnboardingFlowTests: XCTestCase {
     private let suiteName = "OnboardingFlowTests"
 
     override func setUp() async throws {
-        let schema = Schema(SimplyTrackSchemaV9.models)
+        let schema = Schema(SimplyTrackSchemaV10.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, configurations: [configuration])
         defaults = UserDefaults(suiteName: suiteName)
@@ -257,11 +257,57 @@ final class OnboardingFlowTests: XCTestCase {
 
     // MARK: - Restore
 
-    func testRestoreWaitsForBothAProfileAndAMeal() {
-        let profile = UserProfile()
+    private func arrive() throws {
+        let record = SyncedSettings(createdAt: .now, updatedAt: .now)
+        record.dailyCalorieTarget = 1_880
+        record.weeklyCalorieTarget = 13_160
+        record.nutritionGoalRawValue = NutritionGoal.loseWeight.rawValue
+        record.tracksWater = true
+        context.insert(record)
+        try context.save()
+    }
 
-        XCTAssertFalse(OnboardingCompletion.restoreHasArrived(profiles: [], hasEntries: true))
-        XCTAssertFalse(OnboardingCompletion.restoreHasArrived(profiles: [profile], hasEntries: false))
-        XCTAssertTrue(OnboardingCompletion.restoreHasArrived(profiles: [profile], hasEntries: true))
+    func testRestoreKeepsTheTargetAndAddsThisDevicesBodyDetails() throws {
+        try arrive()
+        let restored = OnboardingCompletion.adoptRestoredSettings(context: context, defaults: defaults)
+        let model = OnboardingFlowModel(mode: .restored, profile: restored, units: .metric)
+        XCTAssertNil(model.age)
+        XCTAssertTrue(model.canContinueFromAboutYou)
+
+        model.fill(from: HealthBodyValues(sex: .female, age: 34, heightCm: 163, weightKg: 68))
+        OnboardingCompletion.finishRestore(model, context: context, defaults: defaults)
+
+        let profile = try XCTUnwrap(stored().first)
+        XCTAssertEqual(try stored().count, 1)
+        XCTAssertEqual(profile.dailyCalorieTarget, 1_880)
+        XCTAssertEqual(profile.weeklyCalorieTarget, 13_160)
+        XCTAssertEqual(profile.nutritionGoal, .loseWeight)
+        XCTAssertTrue(profile.tracksWater)
+        XCTAssertEqual(profile.age, 34)
+        XCTAssertEqual(profile.weightKg, 68)
+        XCTAssertFalse(profile.useHealthSync)
+        XCTAssertTrue(defaults.bool(forKey: OnboardingGate.doneKey))
+    }
+
+    func testRestoreWithoutBodyAnswersKeepsTheTarget() throws {
+        try arrive()
+        let restored = OnboardingCompletion.adoptRestoredSettings(context: context, defaults: defaults)
+        OnboardingCompletion.finishRestore(OnboardingFlowModel(mode: .restored, profile: restored, units: .metric), context: context, defaults: defaults)
+
+        XCTAssertEqual(try stored().first?.dailyCalorieTarget, 1_880)
+        XCTAssertTrue(defaults.bool(forKey: OnboardingGate.asksForBodyKey))
+        XCTAssertFalse(defaults.bool(forKey: OnboardingGate.startingTargetKey))
+    }
+
+    func testGoingOnBeforeARestoreArrivesUsesAPlaceholderThatGivesWay() throws {
+        OnboardingCompletion.finishRestore(nil, context: context, defaults: defaults)
+        XCTAssertEqual(try stored().first?.dailyCalorieTarget, 2_000)
+        XCTAssertTrue(defaults.bool(forKey: OnboardingGate.startingTargetKey))
+
+        try arrive()
+        SettingsSync.reconcile(in: context, defaults: defaults)
+        XCTAssertEqual(try stored().map(\.dailyCalorieTarget), [1_880])
+        XCTAssertFalse(defaults.bool(forKey: OnboardingGate.startingTargetKey))
+        XCTAssertTrue(defaults.bool(forKey: OnboardingGate.asksForBodyKey))
     }
 }

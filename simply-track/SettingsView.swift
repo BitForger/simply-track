@@ -116,9 +116,9 @@ struct SettingsView: View {
                     .pasaRowBackground()
                 }
             } else {
-                // Only after restoring from iCloud, until the profile arrives.
+                // Only until launch has made the profile.
                 Section {
-                    Text("Your settings are still arriving from iCloud.")
+                    Text("Your settings are loading.")
                         .foregroundStyle(.secondary)
                         .pasaRowBackground()
                 }

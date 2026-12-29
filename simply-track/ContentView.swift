@@ -29,12 +29,12 @@ struct ContentView: View {
     @State private var activeCaloriesFallbackMessage: String = ""
     /// Moves at midnight and on return to the app, so an app left open doesn't keep showing yesterday's water.
     @State private var currentDay = Date.now
-    @State private var healthWrites = FoodEntryHealthQueue()
+    @State private var healthWrites = FoodEntryHealthQueue(deletedIDsKey: "deletedMealIDs")
     @State private var waterHealth = WaterHealthSync()
     @StateObject private var syncCoordinator = HealthKitSyncCoordinator()
     private let reminderManager = ReminderManager()
-    /// False right after a restore, so nothing is made that would compete with what is still arriving.
-    var createsMissingData = true
+    /// False right after a restore, whose Suggested foods may still be arriving.
+    var seedsSuggestedFoods = true
 
     /// Home shows today's water and Log also yesterday's. The lower bound only gets older as the app stays open, so it never
     /// cuts off a later day.
@@ -57,7 +57,7 @@ struct ContentView: View {
         weeklyActiveCaloriesByDay.reduce(0, +)
     }
 
-    /// Nil only before the launch task has run, or while a restore is still on its way from iCloud.
+    /// Nil only before the launch task has run.
     private var profile: UserProfile? {
         ProfileStore.best(in: profiles.isEmpty ? storedProfiles() : profiles)
     }
@@ -176,6 +176,7 @@ struct ContentView: View {
         .sensoryFeedback(.success, trigger: savedEntryCount)
         .modifier(WaterReminderRefresher(activeCalories: dailyActiveCaloriesBurned))
         .waterWeatherRefresh(profile: profile)
+        .settingsSync(profile: profile)
         .sheet(isPresented: $showingAddEntrySheet) {
             FoodEntrySheet(
                 foodCatalog: foodCatalog,
@@ -197,7 +198,7 @@ struct ContentView: View {
         .task {
             await runLaunchTasks()
         }
-        // iCloud can bring in a second profile, or a second copy of the Suggested foods, at any time.
+        // iCloud can bring in a second copy of the Suggested foods at any time.
         .onChange(of: profiles.count) { _, _ in ProfileStore.deduplicate(in: modelContext) }
         .onChange(of: foodCatalog.count) { _, _ in CatalogSeeder.removeDuplicateSuggestions(in: modelContext) }
         .onChange(of: scenePhase) { _, newPhase in
@@ -254,22 +255,16 @@ struct ContentView: View {
 
     /// In order: the profile, legacy preferences, entry repair, Suggested foods, reminder, Health.
     private func runLaunchTasks() async {
-        let profile = createsMissingData
-            ? ProfileStore.current(in: modelContext, newProfileUsesHealth: syncCoordinator.hasHealthKitAccess)
-            : ProfileStore.deduplicate(in: modelContext)
-        if let profile {
-            LegacyProfilePreferencesMigrationService.migrateIfNeeded(profile: profile)
-        }
+        let profile = ProfileStore.current(in: modelContext, newProfileUsesHealth: syncCoordinator.hasHealthKitAccess)
+        LegacyProfilePreferencesMigrationService.migrateIfNeeded(profile: profile)
         WaterWidgetSync().importPending(into: modelContext)
         FoodEntrySourceRepair.repair(storedEntries())
-        if createsMissingData {
+        if seedsSuggestedFoods {
             CatalogSeeder.seedIfNeeded(in: modelContext)
         }
         CatalogSeeder.removeDuplicateSuggestions(in: modelContext)
         // Schedules a reminder that came from iCloud, and clears one that another device turned off.
-        if let profile {
-            await updateReminderSchedule(enabled: profile.enableReminders)
-        }
+        await updateReminderSchedule(enabled: profile.enableReminders)
         await refreshHealthDataForCurrentPreferences()
     }
 
@@ -467,9 +462,43 @@ struct ContentView: View {
         FoodEntryMergeService.upsert(healthWrites.withoutDeleted(payloads), into: storedEntries()) { newEntry in
             modelContext.insert(newEntry)
         }
+        await applyHealthChanges()
 
         // Keep active-calorie values warm on launch/resume so Home reflects current Health data.
         await refreshActiveCaloriesBurned(requestAuthorizationIfNeeded: false)
+    }
+
+    /// Meals Pasa saved to Health from any device, however old, and meals deleted in Health or on another
+    /// device. The first time on a device this brings the whole history back.
+    private func applyHealthChanges() async {
+        guard useHealthSync, syncCoordinator.hasHealthKitAccess else { return }
+        let anchors = HealthAnchorStore()
+        let anchor = anchors.load(.meals)
+        guard let changes = await syncCoordinator.pullChanges(since: anchor) else { return }
+
+        // Other apps' meals come from the short lookback above, not from years of someone else's history.
+        let own = changes.added.filter { $0.source == FoodEntrySource.manual }
+        FoodEntryMergeService.upsert(healthWrites.withoutDeleted(own), into: storedEntries()) { newEntry in
+            modelContext.insert(newEntry)
+        }
+
+        let candidates = HealthDeletions.candidates(
+            among: storedEntries().map { ($0.id, $0.healthKitSampleIdentifier) },
+            deletedSampleIDs: changes.deletedSampleIDs,
+            hasEarlierAnchor: anchor != nil
+        )
+        if !candidates.isEmpty {
+            // An edit replaces the sample, which Health also reports as a deletion.
+            guard let alive = await syncCoordinator.entriesWithSamples(among: candidates) else { return }
+            _ = FoodEntryDeletionService.delete(ids: candidates.subtracting(alive), from: modelContext)
+        }
+
+        do {
+            try modelContext.save()
+            anchors.save(changes.anchor, for: .meals)
+        } catch {
+            print("Warning: Could not save changes from Apple Health: \(error)")
+        }
     }
 
     private func refreshActiveCaloriesBurned(requestAuthorizationIfNeeded: Bool = true) async {
@@ -513,11 +542,17 @@ struct ContentView: View {
 
     private func syncEntriesWithHealthKit(_ snapshots: [CalorieEntryPayload]) async {
         guard useHealthSync else { return }
+        // First, so a meal deleted on another device isn't written to Health again.
+        await applyHealthChanges()
+        let stored = Set(storedEntries().map(\.id))
+        let snapshots = snapshots.filter { stored.contains($0.id) }
         let mergedPayloads = await syncCoordinator.sync(localEntries: healthWrites.withoutDeleted(snapshots))
 
         FoodEntryMergeService.upsert(healthWrites.withoutDeleted(mergedPayloads), into: storedEntries()) { newEntry in
             modelContext.insert(newEntry)
         }
+        // The sample IDs just noted are how a deletion on another device is recognized.
+        try? modelContext.save()
     }
 
     /// Pulls recent Health entries, then pushes and merges every local entry.
@@ -608,5 +643,5 @@ private struct PersistenceStatusBannerView: View {
 
 #Preview {
     ContentView()
-        .modelContainer(for: [FoodEntry.self, FoodCatalogItem.self, UserProfile.self, WaterEntry.self, Dish.self])
+        .modelContainer(for: [FoodEntry.self, FoodCatalogItem.self, UserProfile.self, WaterEntry.self, Dish.self, SyncedSettings.self])
 }

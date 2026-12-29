@@ -5,16 +5,15 @@ import SwiftData
 /// during setup, so none of its launch work runs until setup is over.
 struct RootView: View {
     private enum Stage {
-        case setup, restoring, app
+        case setup, restoring, finishingRestore, app
     }
 
     @Environment(\.modelContext) private var modelContext
     @Environment(AppPersistence.self) private var persistence
-    @Query private var profiles: [UserProfile]
 
     @State private var stage: Stage
     @State private var setup: OnboardingFlowModel
-    /// A restore must not add a profile or foods that would compete with what is still arriving.
+    /// A restore must not add Suggested foods that are still arriving.
     @State private var restoredThisLaunch = false
 
     init(needsSetup: Bool) {
@@ -34,30 +33,33 @@ struct RootView: View {
                     onFinish: { finish(skipped: false) },
                     onSkip: { finish(skipped: true) }
                 )
-                // Only possible after a restore that was cut short: a finished profile ends setup at once.
-                .onChange(of: profiles.contains { $0.hasCompletedQuickStart }) { _, arrived in
-                    guard arrived, stage == .setup else { return }
-                    OnboardingGate.markDone()
-                    stage = .app
-                }
             case .restoring:
-                RestoreWaitingView {
-                    OnboardingGate.markDone()
-                    stage = .app
-                }
+                RestoreWaitingView(onFinish: restored)
+                    .id(persistence.generation)
+            case .finishingRestore:
+                OnboardingFlowView(
+                    model: setup,
+                    requestHealth: requestHealth,
+                    onReminderOn: {},
+                    onRestore: { false },
+                    onFinish: finishRestore,
+                    onSkip: finishRestore
+                )
                 .id(persistence.generation)
             case .app:
-                ContentView(createsMissingData: !restoredThisLaunch)
+                ContentView(seedsSuggestedFoods: !restoredThisLaunch)
                     .id(persistence.generation)
             }
         }
         .tint(.accentColor)
     }
 
-    /// One Health sheet for meals and active energy. The pull runs when the app appears.
+    /// One Health sheet for meals and active energy, and water when a restore says it's tracked. The pull runs
+    /// when the app appears.
     private func requestHealth() async -> Bool {
         let coordinator = HealthKitSyncCoordinator()
-        _ = await coordinator.requestAuthorization(includeActiveCalories: true)
+        let profile = ProfileStore.best(in: (try? modelContext.fetch(FetchDescriptor<UserProfile>())) ?? [])
+        _ = await coordinator.requestAuthorization(includeActiveCalories: true, includeWater: profile?.tracksWater == true)
         coordinator.refreshAuthorizationStatus()
         return coordinator.hasHealthKitAccess
     }
@@ -67,6 +69,27 @@ struct RootView: View {
         restoredThisLaunch = true
         stage = .restoring
         return true
+    }
+
+    private func restored(hasArrived: Bool) {
+        guard stage == .restoring else { return }
+        guard hasArrived else {
+            OnboardingCompletion.finishRestore(nil, context: modelContext)
+            stage = .app
+            return
+        }
+        setup = OnboardingFlowModel(
+            mode: .restored,
+            profile: OnboardingCompletion.adoptRestoredSettings(context: modelContext),
+            iCloudSync: true
+        )
+        stage = .finishingRestore
+    }
+
+    private func finishRestore() {
+        guard stage == .finishingRestore else { return }
+        OnboardingCompletion.finishRestore(setup, context: modelContext)
+        stage = .app
     }
 
     private func finish(skipped: Bool) {

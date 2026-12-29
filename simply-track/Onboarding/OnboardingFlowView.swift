@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The four setup steps. First run starts at Welcome; Personalize Target starts at About You and ends
-/// at Your Target.
+/// at Your Target. After a restore only About You and Optional are left to do.
 struct OnboardingFlowView: View {
     private enum Step: Hashable {
         case aboutYou, target, permissions
@@ -22,7 +22,7 @@ struct OnboardingFlowView: View {
 
     private var isFirstRun: Bool { model.mode == .firstRun }
     private var exitTitle: String { isFirstRun ? "Skip" : "Cancel" }
-    private var showsStepNumbers: Bool { model.mode != .personalize }
+    private var showsStepNumbers: Bool { model.mode == .firstRun || model.mode == .rerun }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -46,7 +46,7 @@ struct OnboardingFlowView: View {
 
     @ViewBuilder
     private var root: some View {
-        if model.mode == .personalize {
+        if model.mode == .personalize || model.mode == .restored {
             view(for: .aboutYou)
         } else {
             WelcomeStepView(
@@ -62,8 +62,13 @@ struct OnboardingFlowView: View {
     private func view(for step: Step) -> some View {
         switch step {
         case .aboutYou:
-            AboutYouStepView(model: model, showsStepNumber: showsStepNumbers) { path.append(.target) }
-                .onboardingExit(exitTitle, action: exit)
+            if model.mode == .restored {
+                // Nothing to skip: Continue works without answers, and the targets are already back.
+                AboutYouStepView(model: model, showsStepNumber: false) { path.append(.permissions) }
+            } else {
+                AboutYouStepView(model: model, showsStepNumber: showsStepNumbers) { path.append(.target) }
+                    .onboardingExit(exitTitle, action: exit)
+            }
         case .target:
             TargetStepView(
                 model: model,
@@ -86,7 +91,7 @@ struct OnboardingFlowView: View {
                 onFinish: onFinish
             )
             .toolbar {
-                if !isFirstRun {
+                if model.mode == .rerun {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Cancel", action: onSkip)
                     }

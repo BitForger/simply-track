@@ -16,6 +16,8 @@ final class OnboardingFlowModel: Identifiable {
         case rerun
         /// Home's Personalize Target, after setup was skipped.
         case personalize
+        /// After a restore from iCloud: the body details and permissions, which iCloud doesn't carry.
+        case restored
     }
 
     /// Where an optional permission stands on the last step.
@@ -86,7 +88,7 @@ final class OnboardingFlowModel: Identifiable {
         health = profile.useHealthSync && hasHealthAccess ? .on : .undecided
         reminder = profile.enableReminders ? .on : .undecided
 
-        guard mode == .rerun else { return }
+        guard mode == .rerun || mode == .restored else { return }
         let followsEstimate = draftProfile.map { abs($0.recommendedDailyTarget() - profile.dailyCalorieTarget) < 10 }
         if followsEstimate != true {
             usesOwnNumber = true
@@ -106,7 +108,7 @@ final class OnboardingFlowModel: Identifiable {
         return fields
     }
 
-    /// Running setup again can go on without the body answers, keeping the current target.
+    /// With a target already set, setup can go on without the body answers and keep it.
     var canContinueFromAboutYou: Bool {
         missingFields.isEmpty || openingDailyTarget != nil
     }
@@ -115,6 +117,14 @@ final class OnboardingFlowModel: Identifiable {
         guard !canContinueFromAboutYou, let last = missingFields.last else { return nil }
         let rest = missingFields.dropLast().joined(separator: ", ")
         return "Choose \(rest.isEmpty ? last : "\(rest) and \(last)") to continue."
+    }
+
+    /// Takes over what Apple Health had and leaves the rest as it is.
+    func fill(from health: HealthBodyValues) {
+        sex = health.sex ?? sex
+        age = health.age ?? age
+        heightCm = health.heightCm ?? heightCm
+        weightKg = health.weightKg ?? weightKg
     }
 
     // MARK: - Target

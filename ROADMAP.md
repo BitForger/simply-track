@@ -9,7 +9,7 @@ Every feature should support at least one of these and work against none of them
 - **Simple.** Clear daily and weekly progress. No clutter, no upsells.
 - **Beautiful.** Built on iOS defaults (system lists, Dynamic Type, Liquid Glass) with Pasa's own palette.
 - **Personal.** Your targets, your foods, your dishes, and the regional foods you actually eat.
-- **Private.** Data stays on device, in iCloud, or in Apple Health. No Pasa accounts or servers.
+- **Private.** Data stays on device. Apple Health and iCloud are optional, and iCloud never gets meals, water or body details. No Pasa accounts or servers.
 
 ## Releases
 
@@ -29,7 +29,8 @@ Every feature should support at least one of these and work against none of them
 - A dish is a named meal with ingredients and an optional recipe.
 - Log a dish by the serving. Its calories come from the ingredients.
 - Dishes live in a Kitchen tab, along with Your Foods.
-- Needs a new SwiftData schema (V9) with a migration from V8.
+- Meals and water sync through Apple Health, and dishes, foods, targets and settings through iCloud. Body details stay on the device.
+- Needs new SwiftData schemas (V9 and V10) and splits the store in two.
 
 ### 2027.3: Pasa Dish Format
 

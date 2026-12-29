@@ -24,6 +24,13 @@ struct ProfileSettingsView: View {
 
         Form {
             Section {
+                FillFromHealthButton { values in
+                    if let sex = values.sex { profile.biologicalSex = sex }
+                    if let age = values.age { profile.age = age }
+                    if let heightCm = values.heightCm { profile.heightCm = heightCm }
+                    if let weightKg = values.weightKg { profile.weightKg = weightKg }
+                }
+
                 Picker(
                     "Units",
                     selection: Binding(get: { units }, set: { storedUnits = $0.rawValue })
@@ -60,7 +67,7 @@ struct ProfileSettingsView: View {
             } header: {
                 Text("Body")
             } footer: {
-                Text("Used to estimate your daily energy needs. Activity multiplier: \(profile.activityMultiplier.formatted(.number.precision(.fractionLength(3)))).")
+                Text("Used to estimate your daily energy needs. Sex, age, height and weight stay on this device. Activity multiplier: \(profile.activityMultiplier.formatted(.number.precision(.fractionLength(3)))).")
             }
             .pasaRowBackground()
 

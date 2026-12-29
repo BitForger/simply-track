@@ -21,6 +21,7 @@ struct HomeDashboardView: View {
     @AppStorage(DayWeather.defaultsKey) private var weatherData: Data?
     @AppStorage(FirstUseDay.defaultsKey) private var firstUseDay: Double = 0
     @AppStorage(OnboardingGate.startingTargetKey) private var skippedSetup = false
+    @AppStorage(OnboardingGate.asksForBodyKey) private var asksForBody = false
 
     let entries: [FoodEntry]
     let includeActiveCaloriesInMax: Bool
@@ -61,6 +62,11 @@ struct HomeDashboardView: View {
         skippedSetup
             && ProfileStore.hasDefaultBody(profile)
             && profile.dailyCalorieTarget == ProfileStore.startingDailyTarget
+    }
+
+    /// Restored targets, with the body details still to be entered on this device.
+    private var lacksBodyDetails: Bool {
+        showsStartingTarget || (asksForBody && ProfileStore.hasDefaultBody(profile))
     }
 
     private var firstTrackedIndex: Int {
@@ -545,7 +551,7 @@ struct HomeDashboardView: View {
     @ViewBuilder
     private var metabolismRows: some View {
         LabeledContent {
-            Text(showsStartingTarget ? "Not set" : "\(Int(profile.estimatedBMR().rounded()).formatted()) cal/day")
+            Text(lacksBodyDetails ? "Not set" : "\(Int(profile.estimatedBMR().rounded()).formatted()) cal/day")
         } label: {
             Label {
                 Text("Estimated BMR")
@@ -557,7 +563,7 @@ struct HomeDashboardView: View {
         .pasaRowBackground()
 
         LabeledContent {
-            Text(showsStartingTarget ? "Not set" : "\(Int(profile.estimatedTDEE().rounded()).formatted()) cal/day")
+            Text(lacksBodyDetails ? "Not set" : "\(Int(profile.estimatedTDEE().rounded()).formatted()) cal/day")
         } label: {
             Label {
                 Text("Estimated TDEE")

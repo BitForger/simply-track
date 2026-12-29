@@ -229,7 +229,7 @@ struct KitchenView: View {
 
     // MARK: Foods
 
-    /// Hidden until there's a profile, which a restore from iCloud may still be bringing.
+    /// Hidden until launch has made the profile.
     @ViewBuilder
     private var foodsSection: some View {
         if let profile = ProfileStore.best(in: profiles) {

@@ -27,6 +27,18 @@ private final class FakeWaterStore: WaterHealthStore {
         return result
     }
 
+    /// Reported by the next look, like Health's own change feed.
+    var deletedSamples: Set<String> = []
+
+    func changes(since anchor: Data?) async throws -> HealthChanges<WaterSamplePayload> {
+        defer { deletedSamples = [] }
+        return HealthChanges(added: anchor == nil ? stored : [], deletedSampleIDs: deletedSamples, anchor: Data("anchor".utf8))
+    }
+
+    func entriesWithSamples(among ids: Set<UUID>) async throws -> Set<UUID> {
+        ids.intersection(stored.map(\.id))
+    }
+
     func replace(_ entries: [WaterSamplePayload]) async throws {
         writes.append(entries.map(\.id))
         let ids = Set(entries.map(\.id))
@@ -43,6 +55,25 @@ private final class FakeWaterStore: WaterHealthStore {
 final class WaterHealthTests: XCTestCase {
     private let now = Date.now
     private let store = FakeWaterStore()
+    private var directory: URL!
+    private var defaults: UserDefaults!
+    private let suiteName = "WaterHealthTests"
+
+    override func setUp() async throws {
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defaults = UserDefaults(suiteName: suiteName)
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: directory)
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    private func makeSync() -> WaterHealthSync {
+        WaterHealthSync(store: store, anchors: HealthAnchorStore(directory: directory), defaults: defaults)
+    }
 
     private func makeContext() throws -> ModelContext {
         let schema = Schema(SimplyTrackSchemaV8.models)
@@ -132,7 +163,7 @@ final class WaterHealthTests: XCTestCase {
         context.insert(own)
         let foreign = payload(milliliters: 330, source: FoodEntrySource.healthKit)
         store.stored = [foreign]
-        let sync = WaterHealthSync(store: store)
+        let sync = makeSync()
 
         await run(sync, context)
         await run(sync, context)
@@ -153,7 +184,7 @@ final class WaterHealthTests: XCTestCase {
 
         XCTAssertEqual(WaterTargetCalculator.dailyTotal(from: try entries(context), on: now), 300)
 
-        await run(WaterHealthSync(store: store), context)
+        await run(makeSync(), context)
         XCTAssertEqual(store.writes, [[id]])
         XCTAssertEqual(store.stored.map(\.milliliters), [300])
     }
@@ -162,7 +193,7 @@ final class WaterHealthTests: XCTestCase {
         let context = try makeContext()
         store.stored = [payload(age: 5 * 86_400, source: FoodEntrySource.healthKit)]
 
-        await run(WaterHealthSync(store: store), context)
+        await run(makeSync(), context)
 
         XCTAssertTrue(try entries(context).isEmpty)
     }
@@ -171,7 +202,7 @@ final class WaterHealthTests: XCTestCase {
         let context = try makeContext()
         let entry = WaterEntry(milliliters: 250, consumedAt: now - 30 * 86_400, updatedAt: now)
         context.insert(entry)
-        let sync = WaterHealthSync(store: store)
+        let sync = makeSync()
 
         await run(sync, context)
         XCTAssertTrue(store.writes.isEmpty)
@@ -188,7 +219,7 @@ final class WaterHealthTests: XCTestCase {
         let entry = WaterEntry(milliliters: 250, consumedAt: now - 60, updatedAt: now - 60)
         context.insert(entry)
         store.stored = [payload(id: entry.id)]
-        let sync = WaterHealthSync(store: store)
+        let sync = makeSync()
         var deletion: Task<Void, Never>?
         store.duringRead = {
             deletion = sync.delete([entry])
@@ -208,7 +239,7 @@ final class WaterHealthTests: XCTestCase {
     func testNothingTouchesHealthWithEitherSwitchOffOrBeforeAsking() async throws {
         let context = try makeContext()
         context.insert(WaterEntry(milliliters: 250, consumedAt: now - 60))
-        let sync = WaterHealthSync(store: store)
+        let sync = makeSync()
 
         await run(sync, context, health: false)
         await run(sync, context, water: false)
@@ -225,7 +256,7 @@ final class WaterHealthTests: XCTestCase {
         context.insert(WaterEntry(milliliters: 250, consumedAt: now - 60))
         store.status = .denied
 
-        await run(WaterHealthSync(store: store), context)
+        await run(makeSync(), context)
 
         XCTAssertTrue(store.writes.isEmpty)
         XCTAssertEqual(store.requests, 0)
@@ -251,5 +282,66 @@ final class WaterHealthTests: XCTestCase {
             useHealthSync: true, hasAccess: true, activeOperations: 0, lastSuccess: now, lastError: nil
         )
         XCTAssertEqual(phase, .synced(now))
+    }
+
+    // MARK: - History and deletions
+
+    func testOldWaterOfPasasOwnComesBackButNotOtherApps() async throws {
+        let context = try makeContext()
+        let old = payload(age: 90 * 86_400)
+        store.stored = [old, payload(age: 90 * 86_400, source: FoodEntrySource.healthKit)]
+
+        await run(makeSync(), context)
+        XCTAssertEqual(try entries(context).map(\.id), [old.id])
+    }
+
+    func testWaterDeletedElsewhereIsDeletedHereAndNotPushedAgain() async throws {
+        let context = try makeContext()
+        var drink = payload()
+        drink.healthKitSampleIdentifier = "sample"
+        store.stored = [drink]
+        let sync = makeSync()
+        await run(sync, context)
+        XCTAssertEqual(try entries(context).count, 1)
+
+        store.stored = []
+        store.deletedSamples = ["sample"]
+        await run(sync, context)
+
+        XCTAssertTrue(try entries(context).isEmpty)
+        XCTAssertTrue(store.stored.isEmpty)
+    }
+
+    func testAnEditedDrinkIsNotTakenForADeletion() async throws {
+        let context = try makeContext()
+        var drink = payload()
+        drink.healthKitSampleIdentifier = "old"
+        store.stored = [drink]
+        let sync = makeSync()
+        await run(sync, context)
+
+        // Still in Health, as a new sample.
+        store.deletedSamples = ["old"]
+        store.stored[0].healthKitSampleIdentifier = "new"
+        await run(sync, context)
+
+        XCTAssertEqual(try entries(context).map(\.healthKitSampleIdentifier), ["new"])
+    }
+
+    func testDeletedWaterStaysDeletedAfterARelaunch() async throws {
+        let context = try makeContext()
+        let drink = payload()
+        store.stored = [drink]
+        let sync = makeSync()
+        await run(sync, context)
+        // Health couldn't delete it.
+        store.status = .denied
+        let entry = try XCTUnwrap(entries(context).first)
+        let deletion = sync.delete([entry])
+        context.delete(entry)
+        await deletion?.value
+
+        await run(makeSync(), context)
+        XCTAssertTrue(try entries(context).isEmpty)
     }
 }

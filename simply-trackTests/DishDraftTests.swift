@@ -21,7 +21,7 @@ final class DishDraftTests: XCTestCase {
     }
 
     private func makeContext() throws -> ModelContext {
-        let schema = Schema(SimplyTrackSchemaV9.models)
+        let schema = Schema(SimplyTrackSchemaV10.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         return ModelContext(try ModelContainer(for: schema, configurations: [configuration]))
     }

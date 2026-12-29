@@ -12,25 +12,28 @@ enum OnboardingCompletion {
         now: Date = .now
     ) {
         let current = ProfileStore.current(in: context)
-        // A new install has nothing in it, so entered data here arrived from iCloud during setup.
-        let arrivedFromElsewhere = ProfileStore.hasOwnData(current)
+        // A new install has nothing in it, so this only guards against setup showing where it shouldn't.
+        let hasEarlierData = ProfileStore.hasOwnData(current)
 
-        if !arrivedFromElsewhere {
+        if !hasEarlierData {
             if skipped {
                 model.commitSkip(to: current)
             } else {
                 model.commit(to: current)
             }
         } else if !skipped {
-            // Keep what arrived and add the answers beside it.
+            // Keep what was there and add the answers beside it.
             let profile = UserProfile(useHealthSync: false)
             context.insert(profile)
             model.commit(to: profile)
         }
         save(context)
+        if !skipped {
+            SettingsSync.recordSetup(at: now, defaults: defaults)
+        }
 
         defaults.set(model.units.rawValue, forKey: BodyUnits.defaultsKey)
-        defaults.set(skipped && !arrivedFromElsewhere, forKey: OnboardingGate.startingTargetKey)
+        defaults.set(skipped && !hasEarlierData, forKey: OnboardingGate.startingTargetKey)
         FirstUseDay.record(now, defaults: defaults)
         OnboardingGate.markDone(defaults: defaults)
     }
@@ -48,9 +51,34 @@ enum OnboardingCompletion {
         defaults.set(false, forKey: OnboardingGate.startingTargetKey)
     }
 
-    /// Whether a restore has brought enough back to show Home.
-    static func restoreHasArrived(profiles: [UserProfile], hasEntries: Bool) -> Bool {
-        hasEntries && profiles.contains { $0.hasCompletedQuickStart || $0.dailyCalorieTarget > 0 }
+    /// The profile a restore starts from: this device's own, with the targets and settings that arrived.
+    static func adoptRestoredSettings(context: ModelContext, defaults: UserDefaults = .standard) -> UserProfile {
+        let profile = ProfileStore.current(in: context)
+        SettingsSync.reconcile(in: context, defaults: defaults)
+        return profile
+    }
+
+    /// The end of a restore. `model` is nil when the user went on before anything arrived; then the target is
+    /// a placeholder that gives way to the real one when it comes.
+    static func finishRestore(
+        _ model: OnboardingFlowModel?,
+        context: ModelContext,
+        defaults: UserDefaults = .standard,
+        now: Date = .now
+    ) {
+        let profile = ProfileStore.current(in: context)
+        if let model {
+            model.commit(to: profile)
+            defaults.set(model.units.rawValue, forKey: BodyUnits.defaultsKey)
+        } else {
+            OnboardingFlowModel(mode: .firstRun).commitSkip(to: profile)
+        }
+        save(context)
+
+        defaults.set(model == nil, forKey: OnboardingGate.startingTargetKey)
+        defaults.set(true, forKey: OnboardingGate.asksForBodyKey)
+        FirstUseDay.record(now, defaults: defaults)
+        OnboardingGate.markDone(defaults: defaults)
     }
 
     private static func save(_ context: ModelContext) {

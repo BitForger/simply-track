@@ -142,6 +142,18 @@ final class HealthKitSyncCoordinator: ObservableObject {
         }
     }
 
+    /// Nil when Health couldn't be read, for example while the phone is locked. The next look catches up.
+    func pullChanges(since anchor: Data?) async -> HealthChanges<CalorieEntryPayload>? {
+        activeOperationCount += 1
+        defer { activeOperationCount -= 1 }
+        return try? await healthKitService.fetchChanges(since: anchor)
+    }
+
+    /// Nil when Health couldn't be read.
+    func entriesWithSamples(among ids: Set<UUID>) async -> Set<UUID>? {
+        try? await healthKitService.entriesWithSamples(among: ids)
+    }
+
     func deleteEntriesFromHealthKit(_ entries: [CalorieEntryPayload]) async {
         do {
             try await healthKitService.deleteEntries(entries)

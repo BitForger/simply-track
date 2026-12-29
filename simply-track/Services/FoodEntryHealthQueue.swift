@@ -7,13 +7,18 @@ final class FoodEntryHealthQueue {
     nonisolated deinit {}
 
     private var lastTask: Task<Void, Never>?
-    private var deletedIDs = Set<UUID>()
+    private var deletedIDs: DeletedEntryIDs
+
+    /// With a key, deletions are remembered between launches.
+    init(deletedIDsKey: String? = nil, defaults: UserDefaults = .standard) {
+        deletedIDs = DeletedEntryIDs(key: deletedIDsKey, defaults: defaults)
+    }
 
     func recordDeletion(of payloads: [CalorieEntryPayload]) {
         // Another app's sample uses its own UUID as the entry ID. Pasa can't delete it from
         // Health, so it isn't remembered here.
         let ownEntries = payloads.filter { $0.healthKitSampleIdentifier != $0.id.uuidString }
-        deletedIDs.formUnion(ownEntries.map(\.id))
+        deletedIDs.insert(ownEntries.map(\.id))
     }
 
     func withoutDeleted(_ payloads: [CalorieEntryPayload]) -> [CalorieEntryPayload] {

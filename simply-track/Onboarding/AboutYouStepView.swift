@@ -23,6 +23,15 @@ struct AboutYouStepView: View {
             }
 
             Section {
+                FillFromHealthButton { model.fill(from: $0) }
+            } footer: {
+                if model.mode == .restored {
+                    Text("Your targets, dishes and foods are back. iCloud never holds the details below, so add them once on each device.")
+                }
+            }
+            .pasaRowBackground()
+
+            Section {
                 sexRow
 
                 BodyMeasurementRows(
@@ -44,7 +53,7 @@ struct AboutYouStepView: View {
                 Text("For Your Estimate")
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Pasa uses these only to estimate your daily target. They stay on your device and in your iCloud, if you turn it on.")
+                    Text("Pasa uses these only to estimate your daily target. They stay on this device and never go to iCloud.")
                     if let message = model.missingMessage {
                         Text(message)
                     }

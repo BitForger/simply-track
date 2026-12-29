@@ -68,6 +68,8 @@ pasa/
 │   ├── FoodSuggestionService.swift
 │   ├── HealthKitService.swift
 │   ├── HealthKitSyncCoordinator.swift
+│   ├── HealthBodyReader.swift
+│   ├── HealthChanges.swift
 │   ├── ICloudRestoreDetector.swift
 │   ├── OnboardingCompletion.swift
 │   ├── OnboardingFlowModel.swift
@@ -78,6 +80,8 @@ pasa/
 │   ├── ReminderSchedule.swift
 │   ├── SettingsSaveController.swift
 │   ├── SettingsSummary.swift
+│   ├── SettingsSync.swift
+│   ├── StoreLayout.swift
 │   ├── StreakCalculator.swift
 │   ├── SyncStatusFormatter.swift
 │   ├── TargetInput.swift
@@ -115,6 +119,7 @@ pasa/
 │       ├── SimplyTrackSchemaV7.swift
 │       ├── SimplyTrackSchemaV8.swift
 │       ├── SimplyTrackSchemaV9.swift
+│       ├── SimplyTrackSchemaV10.swift
 │       └── SimplyTrackMigrationPlan.swift
 └── PasaApp.swift
 PasaShared/            (app and widget extension)
@@ -135,6 +140,19 @@ PasaWidgets/           (widget extension)
 ├── Info.plist
 └── PasaWidgets.entitlements
 ```
+
+## What is stored where
+
+**Pasa must work fully with iCloud sync off, which is the default, and with Apple Health off.** Everything it shows is read from the two stores on the device.
+
+| Data | On the device | Between devices |
+| --- | --- | --- |
+| Meals, water | `default.store` | Apple Health only |
+| Age, sex, height, weight, lean body mass | `default.store` (`UserProfile`) | Never. Entered on each device, or filled in from Health on request |
+| Targets and settings | `default.store` (`UserProfile`) | iCloud, as a copy (`SyncedSettings`) |
+| Dishes, foods | `synced.store` | iCloud |
+
+App Review guideline 5.1.3 doesn't allow personal health information in iCloud. **Never put a meal, a drink, or a body detail in a model listed in `SimplyTrackSchemaV10.syncedModels`.** One case is open: foods the user imports from Health into Your Foods do sync, as a name, amount and calories with no date.
 
 ## Core Domain Models
 
@@ -170,7 +188,13 @@ PasaWidgets/           (widget extension)
 - Water: `tracksWater` (off), `customWaterTargetMl` (nil follows the estimate), `waterClimate`, `sweatLevel`, `adjustsWaterForActivity`, `adjustsWaterForWeather` (off).
 - Water volumes are always stored in mL. `WaterVolume` shows mL or fl oz following `BodyUnits`.
 - Height and weight are always stored in cm and kg. `BodyUnits` (UserDefaults `bodyUnits`, US by default in US-measurement locales) only changes how they're shown.
-- Read it through `ProfileStore.best(in:)`, never `profiles.first`, and handle there being none (a restore that is still arriving).
+- Read it through `ProfileStore.best(in:)`, never `profiles.first`, and handle there being none (before launch has made one).
+
+### SyncedSettings (`Services/SettingsSync.swift`)
+
+- The profile's targets and settings as they travel through iCloud (`SharedSettingsValues`). The app always reads the profile; this is only its copy, written while iCloud sync is on. `useHealthSync` stays out because Health permission belongs to each device. A new profile setting that should sync goes in both, in `merged`, and in the CloudKit schema.
+- `SettingsSync.reconcile` is a three-way merge against what both last agreed on (`settingsSyncBaseline`): a change made here stays, the rest follows iCloud. A joining device takes what iCloud has, unless its own setup is newer than the last change there. Untouched defaults and the 2,000 placeholder are never sent and never win.
+- `.settingsSync(profile:)` on `ContentView` runs it half a second after either side changes, and never with iCloud off.
 
 ### ProfileStore (`Services/ProfileStore.swift`)
 
@@ -282,8 +306,20 @@ Important behavior:
 
 - Schedules/disables one daily notification per meal that is on in `ReminderSchedule`, through a `ReminderNotificationCenter` that tests replace. `permission()` never prompts.
 - `ReminderSchedule` (`Services/ReminderSchedule.swift`): Breakfast, Lunch, Dinner and Evening, each with a switch and a time. Only Evening (20:00) starts on. It lives in UserDefaults (`reminderSchedule`), so it's per device. Turning reminders on with every meal off turns Evening back on.
-- `enableReminders` is the switch over all of them and is shared between devices; permission belongs to each. Launch, returning to the app and a profile arriving from iCloud schedule it when already allowed, never prompt, and never turn the preference off. Privacy & Sync says when this device can't deliver it (Allow Notifications, or Open Notification Settings).
+- `enableReminders` is the switch over all of them and is shared between devices (`SyncedSettings`); permission belongs to each. Launch, returning to the app and a change arriving from iCloud schedule it when already allowed, never prompt, and never turn the preference off. Privacy & Sync says when this device can't deliver it (Allow Notifications, or Open Notification Settings).
 - Returns explicit status values consumed by `SettingsView` and `ContentView`. Reminder failures are shown in Settings only, not on Home.
+
+### History and deletions (`Services/HealthChanges.swift`)
+
+- Besides the 2-day pull, meals and water each read Health's change feed (`HKAnchoredObjectQuery`). The first look on a device brings back every meal and drink Pasa ever saved to Health; other apps' samples still come only from the 2-day pull.
+- An entry is deleted only when Health reports its sample (`healthKitSampleIdentifier`) deleted and no sample for it is left, since an edit replaces the sample. **A sample that is merely missing never deletes anything.** The first look deletes nothing, and when more than 3 entries and more than half of all matched ones would go at once, it's Health data being erased and Pasa keeps its copy.
+- Changes are applied before every push, so a meal deleted on another device isn't written again. Another app's meal is never written back.
+- A replaced sample is saved before the old one is deleted, so an edited entry is never missing from Health.
+- Anchors are files left out of backups (`HealthAnchorStore`) and are saved only after the store is. IDs deleted in Pasa are remembered between launches (`DeletedEntryIDs`).
+
+### HealthBodyReader (`Services/HealthBodyReader.swift`)
+
+- Reads age, sex, height and the latest weight, only from "Fill In from Apple Health" (`FillFromHealthButton`, in About You and Settings › Profile), with its own Health sheet. Pasa never writes them.
 
 ## Widget (`PasaShared/`, `PasaWidgets/`)
 
@@ -309,11 +345,11 @@ The `PasaWidgets` extension (`dev.bitforger.simplytrack.widgets`) has one "Water
 ## First-launch setup
 
 - `OnboardingGate.evaluate` runs in `PasaApp.init`, before any view can write. Setup shows only on an install with no trace of earlier use: no `onboarding.v1.done`, no finished profile, no profile, catalog item, entry, water entry or earlier-build UserDefaults key. A store that can't be read skips setup. `onboarding.v1.pending` brings back a setup that was cut short.
-- `RootView` stages: setup, restoring, app. `ContentView` isn't mounted during setup, so nothing is created or requested early.
+- `RootView` stages: setup, restoring, finishing the restore, app. `ContentView` isn't mounted during setup, so nothing is created or requested early.
 - Four steps (`Onboarding/`): Welcome, About You, Your Target, Optional (Apple Health, reminder, iCloud). Permissions are only requested from their buttons.
 - `OnboardingFlowModel` holds the answers and writes them only at the end. Skip writes 2,000 / 14,000 and Home says the target is a placeholder, above "Personalize Target", until they change. `OnboardingCompletion` never overwrites a profile that already holds entered data.
 - The same flow runs from Settings (Run Setup Again) and Home (Personalize Target: About You, then Your Target). Cancel writes no answers; Health and reminder buttons take effect when tapped. Targets are written only if the shown number changed.
-- Restore: `ICloudRestoreDetector` looks for the SwiftData CloudKit zone (3 s limit). Restore switches the container in place, waits in `RestoreWaitingView`, and creates no profile and no Suggested foods during that launch.
+- Restore: `ICloudRestoreDetector` looks for the SwiftData CloudKit zone (3 s limit). Restore switches the container in place and waits in `RestoreWaitingView` for `SyncedSettings`. Then the same flow in `.restored` mode asks for what iCloud doesn't carry: About You (Continue works without answers) and Apple Health, which brings the meals back. Going on before anything arrives leaves the 2,000 placeholder, which gives way when the settings come. No Suggested foods are seeded during that launch. Until the body details are entered, Home shows BMR and TDEE as "Not set" (`asksForBodyKey`).
 
 ## Design System (`simply-track/DesignSystem/`)
 
@@ -336,7 +372,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Queries only recent water entries (`recentWater`); `currentDay` moves at midnight and on return so Home's water total rolls over. `addWater`/`deleteWater` share the meal's success haptic.
 - Active calories are kept while either Adjusted max or water's Active days needs them. Water never asks for Health permission.
 - Launch order (`runLaunchTasks`): profile, legacy preference migration, entry source repair, Suggested foods (`CatalogSeeder`), reminder (only if enabled, without prompting), Health refresh.
-- Removes duplicate profiles and duplicate Suggested foods (never Your Foods) when iCloud changes their counts.
+- Removes duplicate Suggested foods (never Your Foods) when iCloud changes their count, and redundant profiles that older builds left.
 - Hosts top-level navigation/tabs and shared app-state orchestration.
 - Owns `HealthKitSyncCoordinator` lifecycle.
 - Triggers initial refresh and write-through flows for profile + entries.
@@ -404,7 +440,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 ### SettingsView (`SettingsView.swift`, `Settings/`)
 
-The root is a short list: four links with a value each (Profile, Targets, Water, Privacy & Sync) and Support the Developer. Until a profile exists (a restore still arriving) it says so instead of the four links.
+The root is a short list: four links with a value each (Profile, Targets, Water, Privacy & Sync) and Support the Developer. Until launch has made the profile it says so instead of the four links.
 
 - `ProfileSettingsView`: Body (units, sex, age, height, weight wheels, activity level; the footer shows the activity multiplier) and Metabolism (TDEE equation link, BMR, TDEE).
 - `TargetsSettingsView`: Your Targets (daily and weekly fields, "Done" while one is focused), Goal, Recommendations, Active Calories. Field text is clamped by `TargetInput` (800–6,000 and 5,600–42,000). Leaving the page with a field focused commits the text before the save is flushed. Field widths scale with Dynamic Type.
@@ -421,13 +457,15 @@ The root is a short list: four links with a value each (Profile, Targets, Water,
 
 ### App entry (`PasaApp.swift`)
 
-- Builds SwiftData container from `SimplyTrackSchemaV9.models`.
-- The store is `default.store` in the app's own Application Support. Every `ModelConfiguration` comes from `storeConfiguration(schema:cloudKitDatabase:)`, which passes `groupContainer: .none`. The default, `.automatic`, resolves into the App Group now that the app has one, and would open an empty store in place of the user's history. Backup and recovery assume this location too.
+- Builds the SwiftData container from `SimplyTrackSchemaV10.models` with two stores in the app's own Application Support (`Services/StoreLayout.swift`): `default.store`, never opened with iCloud, and `synced.store`, which is a plain local file unless iCloud sync is on. Turning iCloud on or off opens the same two files.
+- Every `ModelConfiguration` gives its full URL. The default resolves into the App Group now that the app has one, and would open an empty store in place of the user's history. Backup and recovery assume this location too.
+- SwiftData makes every table in both files but reads and writes each model only in its own. A test reads `synced.store` to check it has no meal, drink or profile rows.
+- **The split.** Earlier builds kept everything in `default.store`. At launch, if it still holds foods or dishes, it is backed up (`pre-split`), they are copied to `synced.store`, checked on disk, and only then removed. An interrupted split runs again and matches by ID. If it fails, `default.store` is opened whole, on this device only, and the next launch tries again; iCloud can't be turned on until it succeeds.
 - Supports iCloud-backed mode (`useCloudKitPersistence`) with local fallback.
 - Handles persistence failure recovery:
   - ensures app support directory
   - creates backup snapshots
-  - removes stale SQLite sidecars
+  - removes stale SQLite sidecars, only of a store that doesn't open by itself
   - retries local container creation
 - `AppPersistence` owns the container and `PersistenceStatus`, both passed through the environment. `enableCloudSync()` reopens the same store with iCloud while the app runs and bumps `generation`, which remounts the views. It never runs the recovery above, which must not touch sidecar files while a container is open.
 
@@ -435,12 +473,13 @@ The root is a short list: four links with a value each (Profile, Targets, Water,
 
 Current active schema:
 
-- `SimplyTrackSchemaV9` (`Schema.Version(9, 0, 0)`): V8's models plus `Dish`. Additive, so it migrates without a plan. `CD_Dish` must be deployed to CloudKit Production before release.
-- `SimplyTrackSchemaV8` (`Schema.Version(8, 0, 0)`), whose other models V9 still uses: adds `WaterEntry` and the water profile fields. Additive, so it migrates without a plan. The new record type and fields must be deployed to CloudKit Production before release.
+- `SimplyTrackSchemaV10` (`Schema.Version(10, 0, 0)`): V8's and V9's models plus `SyncedSettings`, over two stores (`localModels`, `syncedModels`).
+- `SimplyTrackSchemaV9` (`Dish`) and `SimplyTrackSchemaV8` (everything else) hold models V10 still uses.
 
 CloudKit schema:
 
-- `docs/cloudkit-schema.ckdb` is the whole CloudKit schema for V9, as exported from Development on December 28, 2026. Production had no Pasa record types on that date, so iCloud sync can't work in App Store or TestFlight builds until it's deployed (CloudKit Console › CloudKit Database, with **Development** selected next to the container › Deploy Schema Changes at the bottom of the sidebar; it isn't shown for Production).
+- `docs/cloudkit-schema.ckdb` is the whole CloudKit schema for V10: `CD_Dish`, `CD_FoodCatalogItem` and `CD_SyncedSettings`. Production had no Pasa record types on December 28, 2026, so iCloud sync can't work in App Store or TestFlight builds until it's deployed (CloudKit Console › CloudKit Database, with **Development** selected next to the container › Deploy Schema Changes at the bottom of the sidebar; it isn't shown for Production).
+- **Before that deploy**, Development must be reset and this file imported. It still has `CD_FoodEntry`, `CD_WaterEntry` and `CD_UserProfile` from before V10, with meals, water and body details, and a deploy would make them permanent.
 - A model change needs its fields added there and imported to Development (`cktool import-schema`), then deployed. Running a debug build isn't enough: it only creates fields that had a value, and it never made `CD_leanBodyMassKg`. String and Data attributes also need a `CD_<name>_ckAsset` field.
 - Production fields and record types can't be deleted.
 - `simply_track_minimal.entitlements` is the file both configurations sign with. Its `aps-environment` lets CloudKit push changes from other devices; distribution signing switches it to production. Reminders are local notifications and don't need it.
@@ -488,9 +527,12 @@ Other files:
 - `ProfileStoreTests.swift`: scoring, redundant-only deletion, a finished profile arriving beside a default one.
 - `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
 - `WaterHealthTests.swift`: sample mapping, merge, what needs pushing, deleted water not returning, switches, access and when it's asked for.
-- `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun and Cancel write.
+- `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun, Cancel and a restore write.
+- `StoreLayoutTests.swift`: on-disk V8, V9 and iCloud-mode stores splitting with nothing lost, an interrupted and a failed split, iCloud on and off, and what each file holds.
+- `SettingsSyncTests.swift`: two devices, each with its own store: joining, merging, placeholders, clearing a value, sync turned off for a while.
+- `HealthChangesTests.swift`: which deletions are followed, the first look, erased Health data, anchors, remembered deletions, body values.
 
-Most recent run in this workspace context: 295 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
+Most recent run in this workspace context: 325 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
 
 ## Operational Notes
 
@@ -502,8 +544,8 @@ Most recent run in this workspace context: 295 passed, 0 failed on the iOS 18.6 
 
 ---
 
-Last updated: December 27, 2026
-Active schema version: 9.0.0
+Last updated: December 28, 2026
+Active schema version: 10.0.0
 
 ## Recent Behavior Note (Oct 2026)
 
