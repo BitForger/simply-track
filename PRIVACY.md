@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Effective date:** December 28, 2026
+**Effective date:** December 29, 2026
 
 Pasa ("Pasa," "we," or "the app") is a calorie-tracking app maintained by Bitforger. This Privacy Policy explains what information the app handles and how it is used.
 
@@ -8,12 +8,12 @@ Pasa ("Pasa," "we," or "the app") is a calorie-tracking app maintained by Bitfor
 
 Depending on the features you use, Pasa may handle:
 
-- Profile information, such as your age, biological sex, height, weight, activity level, nutrition goal, and weight-loss pace.
+- Profile information, such as your age, biological sex, height, weight, lean body mass, activity level, nutrition goal, and weight-loss pace.
 - Food and calorie entries, including food names, amounts, calorie values, dates, and times.
 - Dishes you create, including their names, ingredients, servings, calories, and recipes.
 - Water entries, including amounts, dates, and times, and the settings used to estimate your water target, such as climate and how much you sweat. Water tracking is off until you turn it on.
 - App preferences, such as whether HealthKit synchronization, iCloud sync, reminders, or burn-adjusted calorie targets are enabled.
-- Health information made available through Apple Health, including dietary energy consumed, water consumed, and active energy burned, and, only if you tap "Fill In from Apple Health," your date of birth, biological sex, height, and weight, when you grant permission.
+- Health information made available through Apple Health, including dietary energy consumed, water consumed, and active energy burned, when you grant permission. Pasa reads your date of birth, biological sex, height, and weight only if you tap "Fill In from Apple Health," and your lean body mass only if you tap "Fetch from Health."
 - Your approximate location, only if you turn on "Heat where you are" for your water target and allow location access.
 
 You choose what information to enter and which optional permissions to grant. The app does not require an account.
@@ -27,7 +27,7 @@ The app uses this information only to provide its features, including:
 - Synchronizing food and water entries with Apple Health when enabled.
 - Reading active energy burned from Apple Health when enabled, so burn-adjusted calorie targets and activity-adjusted water targets can be calculated.
 - Synchronizing your dishes, saved foods, targets, and settings between your own devices through iCloud when enabled.
-- Filling in your age, biological sex, height, and weight from Apple Health when you ask it to.
+- Filling in your age, biological sex, height, weight, and lean body mass from Apple Health when you ask it to.
 - Checking the day's heat and humidity near you when "Heat where you are" is on, so your water target can account for it.
 - Scheduling local reminders when you enable reminders.
 
@@ -37,7 +37,7 @@ The app does not use your information for advertising, profiling, or sale.
 
 Pasa stores its app data locally on your device using Apple's SwiftData framework. If you add a Pasa widget, the water information it shows and the drinks you log from it are also kept on your device. Based on the current app implementation, Pasa does not operate a developer-controlled server, user account system, analytics service, or advertising SDK, and it does not send your personal or health information to Bitforger.
 
-When you enable HealthKit features, information is exchanged with Apple Health according to the permissions you approve in Apple's HealthKit authorization prompt. The app may read dietary energy, water, and active energy, and may write dietary energy and water entries to Apple Health. If you tap "Fill In from Apple Health," it also reads your date of birth, biological sex, height, and weight to fill in your profile, and never writes them. If you have turned on Health in your iCloud settings, Apple syncs your Apple Health data between your devices, which is how your meals and water reach them. Apple handles HealthKit data under Apple's own terms and privacy policies.
+When you enable HealthKit features, information is exchanged with Apple Health according to the permissions you approve in Apple's HealthKit authorization prompt. The app may read dietary energy, water, and active energy, and may write dietary energy and water entries to Apple Health. If you tap "Fill In from Apple Health," it also reads your date of birth, biological sex, height, and weight to fill in your profile. If you tap "Fetch from Health" on the TDEE Equation page, it reads your lean body mass. It never writes any of these to Apple Health. If you have turned on Health in your iCloud settings, Apple syncs your Apple Health data between your devices, which is how your meals and water reach them. Apple handles HealthKit data under Apple's own terms and privacy policies.
 
 ### iCloud
 

@@ -391,7 +391,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Pasa;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pasa reads meals, water and active energy from Apple Health so today's numbers include them. If you ask it to, it also fills in your age, sex, height and weight.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pasa reads meals, water and active energy from Apple Health so today's numbers include them. If you ask it to, it also fills in your age, sex, height, weight and lean body mass.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Pasa saves the meals and water you log to Apple Health.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Pasa uses your approximate location to check today's heat and humidity for your water target. It isn't saved.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -451,7 +451,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Pasa;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pasa reads meals, water and active energy from Apple Health so today's numbers include them. If you ask it to, it also fills in your age, sex, height and weight.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pasa reads meals, water and active energy from Apple Health so today's numbers include them. If you ask it to, it also fills in your age, sex, height, weight and lean body mass.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Pasa saves the meals and water you log to Apple Health.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Pasa uses your approximate location to check today's heat and humidity for your water target. It isn't saved.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
