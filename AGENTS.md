@@ -440,9 +440,10 @@ Current active schema:
 
 CloudKit schema:
 
-- `docs/cloudkit-schema.ckdb` is the whole CloudKit schema for V9, as exported from Development on December 28, 2026. Production had no Pasa record types on that date, so iCloud sync can't work in App Store or TestFlight builds until it's deployed (CloudKit Console › CloudKit Database › Deploy Schema Changes).
+- `docs/cloudkit-schema.ckdb` is the whole CloudKit schema for V9, as exported from Development on December 28, 2026. Production had no Pasa record types on that date, so iCloud sync can't work in App Store or TestFlight builds until it's deployed (CloudKit Console › CloudKit Database, with **Development** selected next to the container › Deploy Schema Changes at the bottom of the sidebar; it isn't shown for Production).
 - A model change needs its fields added there and imported to Development (`cktool import-schema`), then deployed. Running a debug build isn't enough: it only creates fields that had a value, and it never made `CD_leanBodyMassKg`. String and Data attributes also need a `CD_<name>_ckAsset` field.
 - Production fields and record types can't be deleted.
+- `simply_track_minimal.entitlements` is the file both configurations sign with. Its `aps-environment` lets CloudKit push changes from other devices; distribution signing switches it to production. Reminders are local notifications and don't need it.
 
 Historical versions retained for migration:
 
