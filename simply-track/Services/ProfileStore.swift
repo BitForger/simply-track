@@ -1,20 +1,29 @@
 import Foundation
 import SwiftData
 
+extension UserProfile {
+    func enterBody<Value>(_ value: Value?, _ detail: ReferenceWritableKeyPath<UserProfile, Value>) {
+        guard let value else { return }
+        self[keyPath: detail] = value
+        hasEnteredBody = true
+    }
+}
+
 enum ProfileStore {
     static let factoryDailyTarget = 2335.78125
     static let startingDailyTarget = 2_000.0
     static let startingWeeklyTarget = 14_000.0
 
-    static func hasDefaultBody(_ profile: UserProfile) -> Bool {
-        profile.age == 30
-            && profile.sexRawValue == BiologicalSex.male.rawValue
-            && isClose(profile.heightCm, 175)
-            && isClose(profile.weightKg, 75)
+    static func hasBody(_ profile: UserProfile) -> Bool {
+        profile.hasEnteredBody
+            || profile.age != 30
+            || profile.sexRawValue != BiologicalSex.male.rawValue
+            || !isClose(profile.heightCm, 175)
+            || !isClose(profile.weightKg, 75)
     }
 
     private static func hasDefaultMetabolismAndGoal(_ profile: UserProfile) -> Bool {
-        hasDefaultBody(profile)
+        !hasBody(profile)
             && isClose(profile.activityMultiplier, 1.375, tolerance: 0.0001)
             && profile.nutritionGoalRawValue == NutritionGoal.maintain.rawValue
             && profile.weightLossPaceRawValue == WeightLossPace.onePoundPerWeek.rawValue

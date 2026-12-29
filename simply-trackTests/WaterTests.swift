@@ -187,10 +187,10 @@ final class WaterSchemaMigrationTests: XCTestCase {
         try context.save()
     }
 
-    func testV7StoreOpensAsV8WithNothingLost() throws {
+    func testV7StoreOpensAsV11WithNothingLost() throws {
         try writeV7Store()
 
-        let container = try container(SimplyTrackSchemaV8.models)
+        let container = try container(SimplyTrackSchemaV11.models)
         let context = ModelContext(container)
 
         let entry = try XCTUnwrap(context.fetch(FetchDescriptor<FoodEntry>()).first)

@@ -13,7 +13,7 @@ enum StoreLayout {
     static func localConfiguration(in directory: URL) -> ModelConfiguration {
         ModelConfiguration(
             "Local",
-            schema: Schema(SimplyTrackSchemaV10.localModels),
+            schema: Schema(SimplyTrackSchemaV11.localModels),
             url: directory.appendingPathComponent(localStoreName),
             cloudKitDatabase: .none
         )
@@ -25,7 +25,7 @@ enum StoreLayout {
     ) -> ModelConfiguration {
         ModelConfiguration(
             "Synced",
-            schema: Schema(SimplyTrackSchemaV10.syncedModels),
+            schema: Schema(SimplyTrackSchemaV11.syncedModels),
             url: directory.appendingPathComponent(syncedStoreName),
             cloudKitDatabase: cloudKitDatabase
         )
@@ -36,7 +36,7 @@ enum StoreLayout {
         cloudKitDatabase: ModelConfiguration.CloudKitDatabase
     ) throws -> ModelContainer {
         try ModelContainer(
-            for: Schema(SimplyTrackSchemaV10.models),
+            for: Schema(SimplyTrackSchemaV11.models),
             configurations: [
                 localConfiguration(in: directory),
                 syncedConfiguration(in: directory, cloudKitDatabase: cloudKitDatabase)
@@ -45,7 +45,7 @@ enum StoreLayout {
     }
 
     static func unsplitContainer(in directory: URL) throws -> ModelContainer {
-        let schema = Schema(SimplyTrackSchemaV10.models)
+        let schema = Schema(SimplyTrackSchemaV11.models)
         return try ModelContainer(
             for: schema,
             configurations: [
@@ -63,7 +63,7 @@ enum StoreLayout {
         let configuration = isLocal
             ? localConfiguration(in: directory)
             : syncedConfiguration(in: directory, cloudKitDatabase: .none)
-        let models = isLocal ? SimplyTrackSchemaV10.localModels : SimplyTrackSchemaV10.syncedModels
+        let models = isLocal ? SimplyTrackSchemaV11.localModels : SimplyTrackSchemaV11.syncedModels
         return (try? ModelContainer(for: Schema(models), configurations: [configuration])) != nil
     }
 
@@ -188,7 +188,7 @@ enum StoreLayout {
 
     private static func syncedOnlyContainer(in directory: URL) throws -> ModelContainer {
         try ModelContainer(
-            for: Schema(SimplyTrackSchemaV10.syncedModels),
+            for: Schema(SimplyTrackSchemaV11.syncedModels),
             configurations: [syncedConfiguration(in: directory, cloudKitDatabase: .none)]
         )
     }

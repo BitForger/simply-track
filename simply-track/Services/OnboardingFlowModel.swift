@@ -61,7 +61,7 @@ final class OnboardingFlowModel: Identifiable {
     }
 
     private func prefill(from profile: UserProfile, hasHealthAccess: Bool) {
-        if !ProfileStore.hasDefaultBody(profile) {
+        if ProfileStore.hasBody(profile) {
             sex = profile.biologicalSex
             age = profile.age
             heightCm = profile.heightCm
@@ -164,6 +164,7 @@ final class OnboardingFlowModel: Identifiable {
         if let age { profile.age = age }
         if let heightCm { profile.heightCm = heightCm }
         if let weightKg { profile.weightKg = weightKg }
+        if missingFields.isEmpty { profile.hasEnteredBody = true }
         profile.activityMultiplier = activityMultiplier
         profile.nutritionGoal = goal
         profile.weightLossPace = pace

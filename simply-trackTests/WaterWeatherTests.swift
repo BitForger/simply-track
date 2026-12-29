@@ -238,7 +238,7 @@ final class WaterWeatherTargetTests: XCTestCase {
         let suite = "WaterWeatherTargetTests"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let schema = Schema(SimplyTrackSchemaV8.models)
+        let schema = Schema(SimplyTrackSchemaV11.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         let container = try ModelContainer(for: schema, configurations: [configuration])
         container.mainContext.insert(profile())

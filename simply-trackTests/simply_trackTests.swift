@@ -169,7 +169,7 @@ final class simply_trackTests: XCTestCase {
     }
 
     func testUserProfileUsesMifflinStJeorForDefaultTargets() {
-        let profile = SimplyTrackSchemaV8.UserProfile()
+        let profile = UserProfile()
 
         XCTAssertEqual(profile.estimatedBMR(), 1698.75, accuracy: 0.001)
         XCTAssertEqual(profile.estimatedTDEE(), 2335.78125, accuracy: 0.001)
@@ -178,27 +178,27 @@ final class simply_trackTests: XCTestCase {
     }
 
     func testUserProfileUsesOtherEquationPathsAndWeightLossFloor() {
-        let harrisBenedict = SimplyTrackSchemaV8.UserProfile(
+        let harrisBenedict = UserProfile(
             sexRawValue: BiologicalSex.female.rawValue,
             tdeeEquationRawValue: TDEEEquation.harrisBenedict.rawValue
         )
         XCTAssertEqual(harrisBenedict.estimatedBMR(), 1553.368, accuracy: 0.001)
         XCTAssertEqual(harrisBenedict.estimatedTDEE(), 2135.881, accuracy: 0.001)
 
-        let katchFallback = SimplyTrackSchemaV8.UserProfile(
+        let katchFallback = UserProfile(
             tdeeEquationRawValue: TDEEEquation.katchMcArdle.rawValue,
             leanBodyMassKg: nil
         )
         XCTAssertEqual(katchFallback.estimatedBMR(), 1698.75, accuracy: 0.001)
 
-        let katchWithLeanBodyMass = SimplyTrackSchemaV8.UserProfile(
+        let katchWithLeanBodyMass = UserProfile(
             tdeeEquationRawValue: TDEEEquation.katchMcArdle.rawValue,
             leanBodyMassKg: 60
         )
         XCTAssertEqual(katchWithLeanBodyMass.estimatedBMR(), 1666, accuracy: 0.001)
         XCTAssertEqual(katchWithLeanBodyMass.estimatedTDEE(), 2290.75, accuracy: 0.001)
 
-        let aggressiveCut = SimplyTrackSchemaV8.UserProfile(
+        let aggressiveCut = UserProfile(
             heightCm: 155,
             weightKg: 45,
             activityMultiplier: 1.2,

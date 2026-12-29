@@ -142,7 +142,7 @@ final class WaterWidgetSyncTests: XCTestCase {
     override func setUp() async throws {
         directory = try temporaryDirectory()
         store = WaterWidgetStore(directory: directory)
-        let schema = Schema(SimplyTrackSchemaV10.models)
+        let schema = Schema(SimplyTrackSchemaV11.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, configurations: [configuration])
         context = ModelContext(container)

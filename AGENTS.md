@@ -130,6 +130,7 @@ pasa/
 │       ├── SimplyTrackSchemaV8.swift
 │       ├── SimplyTrackSchemaV9.swift
 │       ├── SimplyTrackSchemaV10.swift
+│       ├── SimplyTrackSchemaV11.swift
 │       └── SimplyTrackMigrationPlan.swift
 └── PasaApp.swift
 PasaShared/            (app and widget extension)
@@ -163,7 +164,7 @@ PasaWidgets/           (widget extension)
 | Dishes, foods typed in Pasa, Suggested foods | `synced.store` | iCloud |
 | Foods from Apple Health (`OnDeviceFood`) | `default.store` | Never, unless the user saves one in iCloud |
 
-App Review guideline 5.1.3 doesn't allow personal health information in iCloud. **Never put a meal, a drink, or a body detail in a model listed in `SimplyTrackSchemaV10.syncedModels`.** The same goes for food data from Apple Health: it's saved as an `OnDeviceFood`, and only the user moves one to iCloud, with Save in iCloud in Edit Food. One used as a dish ingredient is copied into the dish, which syncs.
+App Review guideline 5.1.3 doesn't allow personal health information in iCloud. **Never put a meal, a drink, or a body detail in a model listed in `SimplyTrackSchemaV11.syncedModels`.** The same goes for food data from Apple Health: it's saved as an `OnDeviceFood`, and only the user moves one to iCloud, with Save in iCloud in Edit Food. One used as a dish ingredient is copied into the dish, which syncs.
 
 ## Core Domain Models
 
@@ -205,6 +206,7 @@ App Review guideline 5.1.3 doesn't allow personal health information in iCloud. 
 - Water: `tracksWater` (off), `customWaterTargetMl` (nil follows the estimate), `waterClimate`, `sweatLevel`, `adjustsWaterForActivity`, `adjustsWaterForWeather` (off).
 - Water volumes are always stored in mL. `WaterVolume` shows mL or fl oz following `BodyUnits`.
 - Height and weight are always stored in cm and kg. `BodyUnits` (UserDefaults `bodyUnits`, US by default in US-measurement locales) only changes how they're shown.
+- `hasEnteredBody` records that someone gave their body details. Set them through `enterBody(_:_:)`, and ask `ProfileStore.hasBody(_:)`, which also counts a body from before V11 that differs from the defaults. Never compare with the defaults directly.
 - Read it through `ProfileStore.best(in:)`, never `profiles.first`, and handle there being none (before launch has made one).
 
 ### SyncedSettings (`Services/SettingsSync.swift`)
@@ -475,7 +477,7 @@ The root is a short list: four links with a value each (Profile, Targets, Water,
 
 ### App entry (`PasaApp.swift`)
 
-- Builds the SwiftData container from `SimplyTrackSchemaV10.models` with two stores in the app's own Application Support (`Services/StoreLayout.swift`): `default.store`, never opened with iCloud, and `synced.store`, which is a plain local file unless iCloud sync is on. Turning iCloud on or off opens the same two files.
+- Builds the SwiftData container from `SimplyTrackSchemaV11.models` with two stores in the app's own Application Support (`Services/StoreLayout.swift`): `default.store`, never opened with iCloud, and `synced.store`, which is a plain local file unless iCloud sync is on. Turning iCloud on or off opens the same two files.
 - Every `ModelConfiguration` gives its full URL. The default resolves into the App Group now that the app has one, and would open an empty store in place of the user's history. Backup and recovery assume this location too.
 - SwiftData makes every table in both files but reads and writes each model only in its own. A test reads `synced.store` to check it has no meal, drink or profile rows.
 - **The split.** Earlier builds kept everything in `default.store`. At launch, if it still holds foods or dishes, it is backed up (`pre-split`), they are copied to `synced.store`, checked on disk, and only then removed. Earlier builds didn't mark imported foods, so one of Your Foods goes there only if a meal logged in Pasa has its name and no meal from another app does. The rest become `OnDeviceFood`s. An interrupted split runs again and matches by ID. If it fails, `default.store` is opened whole, on this device only, and the next launch tries again; iCloud can't be turned on until it succeeds.
@@ -492,8 +494,8 @@ The root is a short list: four links with a value each (Profile, Targets, Water,
 
 Current active schema:
 
-- `SimplyTrackSchemaV10` (`Schema.Version(10, 0, 0)`): V8's and V9's models plus `OnDeviceFood` and `SyncedSettings`, over two stores (`localModels`, `syncedModels`).
-- `SimplyTrackSchemaV9` (`Dish`) and `SimplyTrackSchemaV8` (everything else) hold models V10 still uses.
+- `SimplyTrackSchemaV11` (`Schema.Version(11, 0, 0)`): V10's models with a new `UserProfile` that adds `hasEnteredBody`, over two stores (`localModels`, `syncedModels`).
+- `SimplyTrackSchemaV10` (`OnDeviceFood`, `SyncedSettings`), `SimplyTrackSchemaV9` (`Dish`) and `SimplyTrackSchemaV8` (meals, Your Foods and water) hold models V11 still uses. V8's `UserProfile` is only there for opening earlier stores.
 
 CloudKit schema:
 
@@ -540,21 +542,21 @@ Other files:
 - `DishTests.swift`: calories, portions, stored and unreadable ingredients, wording, suggestions with dishes, and an on-disk V8 store opening as V9.
 - `DishDraftTests.swift`: editor validation, half-typed ingredients, round trip and saving.
 - `DishPortionTests.swift`: the portion sheet's choices, reasons and time, and dishes left out of the Health import.
-- `WaterTests.swift`: turnover and target (paper and plan examples, heat, sweat, activity, cap, own number), volume text and conversion, daily total boundaries, and an on-disk V7 store opening as V8.
+- `WaterTests.swift`: turnover and target (paper and plan examples, heat, sweat, activity, cap, own number), volume text and conversion, daily total boundaries, and an on-disk V7 store opening as V11.
 - `WaterWeatherTests.swift`: with fake location and weather, the day cache, once a day, retry delay, denied, no prompt on refresh, what is stored; weather against preset, clamping, cold days, the widget base target and reminders.
 - `WaterWidgetTests.swift`: inbox round trip, two appends and a corrupt file; snapshot round trip; intent logging off and on; no group container; `displayTotal` with a just-imported log and across midnight; import (same ID and time, twice adds nothing, failed save keeps the files, water off); publish only on change; the store staying out of the App Group.
 - `OnboardingGateTests.swift`: who sees setup, including every kind of earlier use.
-- `ProfileStoreTests.swift`: scoring, redundant-only deletion, a finished profile arriving beside a default one.
+- `ProfileStoreTests.swift`: scoring, redundant-only deletion, a finished profile arriving beside a default one, and body details that match the defaults.
 - `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
 - `WaterHealthTests.swift`: sample mapping, merge, what needs pushing, deleted water not returning, switches, access and when it's asked for.
-- `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun, Cancel and a restore write, and that a failed save finishes nothing and can be tried again.
+- `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun, Cancel and a restore write, that a failed save finishes nothing and can be tried again, and that someone who matches the default body counts as having answered.
 - `YourFoodsTests.swift`: imported and re-logged Health foods staying on the device, editing with and without Save in iCloud, deleting.
 - `CloudStorageQuotaTests.swift`: which upload errors mean a full iCloud account, and the reason coming and going with them.
-- `StoreLayoutTests.swift`: on-disk V8, V9 and iCloud-mode stores splitting with nothing lost, an interrupted and a failed split, iCloud on and off, and what each file holds.
+- `StoreLayoutTests.swift`: on-disk V8, V9 and iCloud-mode stores splitting and V10 stores opening with nothing lost, an interrupted and a failed split, iCloud on and off, and what each file holds.
 - `SettingsSyncTests.swift`: two devices, each with its own store: joining, merging, placeholders, clearing a value, sync turned off for a while.
 - `HealthChangesTests.swift`: which deletions are followed, the first look, erased Health data, anchors, remembered deletions, body values.
 
-Most recent run in this workspace context: 333 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
+Most recent run in this workspace context: 348 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
 
 ## Operational Notes
 
@@ -567,7 +569,7 @@ Most recent run in this workspace context: 333 passed, 0 failed on the iOS 18.6 
 ---
 
 Last updated: December 28, 2026
-Active schema version: 10.0.0
+Active schema version: 11.0.0
 
 ## Recent Behavior Note (Oct 2026)
 

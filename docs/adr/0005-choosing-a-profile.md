@@ -14,6 +14,8 @@ Builds before 2027.0 could create dozens of profiles on first launch. Those are 
 - `useHealthSync` doesn't count. Older builds turned it on by default and this one turns it off, so it says nothing about which profile was used.
 - On a tie the first one wins, which is the one earlier builds showed. Finished profiles that tie go by lowest ID.
 - A duplicate is deleted only when nothing can be lost: it holds nothing a person entered, it has no setting switched that the winner lacks, and the winner has the same water choices. When in doubt, both stay.
+- `hasEnteredBody` records that someone gave their body details. Setup sets it once all four are answered, and so does changing any of them in Profile settings, where all four are on screen. Comparing with the default body can't tell: a man of 30, 175 cm and 75 kg looked like nobody.
+- Profiles from before schema V11 don't have that record, so a body that differs from the default one still counts as entered. Someone who matches the defaults has to answer once more.
 - A new profile starts with Health sync off, unless this device already had Health access.
 
 ## Consequences
@@ -24,5 +26,7 @@ Builds before 2027.0 could create dozens of profiles on first launch. Those are 
 ## Applies to
 
 - `simply-track/ContentView.swift`
+- `simply-track/Models/Schemas/SimplyTrackSchemaV11.swift`
 - `simply-track/Services/ProfileStore.swift`
+- `simply-track/Settings/ProfileSettingsView.swift`
 - `simply-trackTests/ProfileStoreTests.swift`

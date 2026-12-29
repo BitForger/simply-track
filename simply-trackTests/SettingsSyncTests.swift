@@ -25,7 +25,7 @@ final class SettingsSyncTests: XCTestCase {
     }
 
     private func makeDevice() throws -> Device {
-        let schema = Schema(SimplyTrackSchemaV10.models)
+        let schema = Schema(SimplyTrackSchemaV11.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         let suite = "SettingsSyncTests-\(UUID().uuidString)"
         suites.append(suite)
@@ -69,7 +69,7 @@ final class SettingsSyncTests: XCTestCase {
         XCTAssertEqual(new.profile.customWaterTargetMl, 2_100)
         XCTAssertTrue(new.profile.tracksWater)
         XCTAssertTrue(new.profile.hasCompletedQuickStart)
-        XCTAssertTrue(ProfileStore.hasDefaultBody(new.profile))
+        XCTAssertFalse(ProfileStore.hasBody(new.profile))
         XCTAssertFalse(new.profile.useHealthSync)
         XCTAssertEqual(old.profile.age, 34)
     }

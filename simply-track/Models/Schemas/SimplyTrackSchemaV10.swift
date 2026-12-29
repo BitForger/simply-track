@@ -7,7 +7,7 @@ enum SimplyTrackSchemaV10: VersionedSchema {
     static var models: [any PersistentModel.Type] { localModels + syncedModels }
 
     static var localModels: [any PersistentModel.Type] {
-        [FoodEntry.self, WaterEntry.self, UserProfile.self, OnDeviceFood.self]
+        [FoodEntry.self, WaterEntry.self, SimplyTrackSchemaV8.UserProfile.self, OnDeviceFood.self]
     }
 
     static var syncedModels: [any PersistentModel.Type] {

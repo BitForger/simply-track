@@ -13,7 +13,7 @@ ADR-0002 needs two stores. Every earlier build kept everything in `default.store
 - Both stores are opened with full URLs. Without one, SwiftData puts a store in the App Group once the app has one, which would open an empty store in place of the user's history.
 - SwiftData makes every table in both files, but reads and writes each model only in the store its configuration names. A test reads `synced.store` to check that no meal, drink or profile is in it.
 - Turning iCloud on or off opens the same two files and moves nothing.
-- V8, V9 and V10 only add models and fields, so a store migrates without a migration plan. A test opens a V7 store the way the app does.
+- V8 to V11 only add models and fields, so a store migrates without a migration plan. A test opens a V7 store the way the app does.
 
 **The split**
 - The old store itself says whether a split is needed: it is while `default.store` still holds foods or dishes. No separate flag can get out of step with it, even after a restored backup. A table that can't be read counts as holding rows; a store without the dish table counts as holding none.
@@ -45,6 +45,7 @@ ADR-0002 needs two stores. Every earlier build kept everything in `default.store
 ## Applies to
 
 - `simply-track/Models/Schemas/SimplyTrackSchemaV10.swift`
+- `simply-track/Models/Schemas/SimplyTrackSchemaV11.swift`
 - `simply-track/Models/Schemas/SimplyTrackSchemaV9.swift`
 - `simply-track/ContentView.swift`
 - `simply-track/Services/CloudStorageQuota.swift`

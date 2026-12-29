@@ -24,10 +24,10 @@ struct ProfileSettingsView: View {
         Form {
             Section {
                 FillFromHealthButton { values in
-                    if let sex = values.sex { profile.biologicalSex = sex }
-                    if let age = values.age { profile.age = age }
-                    if let heightCm = values.heightCm { profile.heightCm = heightCm }
-                    if let weightKg = values.weightKg { profile.weightKg = weightKg }
+                    profile.enterBody(values.sex, \.biologicalSex)
+                    profile.enterBody(values.age, \.age)
+                    profile.enterBody(values.heightCm, \.heightCm)
+                    profile.enterBody(values.weightKg, \.weightKg)
                 }
 
                 Picker(
@@ -43,7 +43,7 @@ struct ProfileSettingsView: View {
                     "Biological Sex",
                     selection: Binding(
                         get: { profile.biologicalSex },
-                        set: { profile.biologicalSex = $0 }
+                        set: { profile.enterBody($0, \.biologicalSex) }
                     )
                 ) {
                     ForEach(BiologicalSex.allCases) { sex in
@@ -52,9 +52,9 @@ struct ProfileSettingsView: View {
                 }
 
                 BodyMeasurementRows(
-                    age: Binding(get: { profile.age }, set: { if let age = $0 { profile.age = age } }),
-                    heightCm: Binding(get: { profile.heightCm }, set: { if let cm = $0 { profile.heightCm = cm } }),
-                    weightKg: Binding(get: { profile.weightKg }, set: { if let kg = $0 { profile.weightKg = kg } }),
+                    age: Binding(get: { profile.age }, set: { profile.enterBody($0, \.age) }),
+                    heightCm: Binding(get: { profile.heightCm }, set: { profile.enterBody($0, \.heightCm) }),
+                    weightKg: Binding(get: { profile.weightKg }, set: { profile.enterBody($0, \.weightKg) }),
                     units: units
                 )
 
@@ -92,6 +92,7 @@ struct ProfileSettingsView: View {
         .pasaListBackground()
         .navigationTitle("Profile")
         .onDisappear { saveController.flush(modelContext) }
+        .onChange(of: profile.hasEnteredBody) { _, _ in saveController.scheduleSave(modelContext) }
         .onChange(of: profile.age) { _, _ in saveController.scheduleSave(modelContext) }
         .onChange(of: profile.heightCm) { _, _ in saveController.scheduleSave(modelContext) }
         .onChange(of: profile.weightKg) { _, _ in saveController.scheduleSave(modelContext) }

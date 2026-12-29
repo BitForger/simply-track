@@ -311,7 +311,7 @@ struct DishEditorSheet: View {
 #if DEBUG
 @MainActor
 private func dishEditorPreview(_ dish: Dish?) -> some View {
-    let schema = Schema(SimplyTrackSchemaV10.models)
+    let schema = Schema(SimplyTrackSchemaV11.models)
     let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
     let container = try! ModelContainer(for: schema, configurations: [configuration])
     if let dish { container.mainContext.insert(dish) }

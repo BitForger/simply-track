@@ -54,12 +54,12 @@ struct HomeDashboardView: View {
 
     private var showsStartingTarget: Bool {
         skippedSetup
-            && ProfileStore.hasDefaultBody(profile)
+            && !ProfileStore.hasBody(profile)
             && profile.dailyCalorieTarget == ProfileStore.startingDailyTarget
     }
 
     private var lacksBodyDetails: Bool {
-        showsStartingTarget || (asksForBody && ProfileStore.hasDefaultBody(profile))
+        showsStartingTarget || (asksForBody && !ProfileStore.hasBody(profile))
     }
 
     private var firstTrackedIndex: Int {

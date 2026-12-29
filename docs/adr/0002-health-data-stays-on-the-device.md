@@ -26,6 +26,7 @@ Apple Health already carries meals and water between a person's devices. Until s
 ## Applies to
 
 - `simply-track/Models/Schemas/SimplyTrackSchemaV10.swift`
+- `simply-track/Models/Schemas/SimplyTrackSchemaV11.swift`
 - `simply-track/Services/StoreLayout.swift`
 - `simply-track/Services/WaterWeather.swift`
 - `simply-track/Services/YourFoods.swift`

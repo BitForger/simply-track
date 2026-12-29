@@ -63,7 +63,7 @@ In order of importance: **reliability → cleanliness → maintainability.** Nev
 
 ## 4. SwiftData & Persistence Rules (highest-risk area)
 
-- **Active schema is `SimplyTrackSchemaV7`.** Never edit a historical schema (`V1`–`V6`) — they are frozen migration snapshots.
+- **Active schema is `SimplyTrackSchemaV11`.** Never edit a historical schema (`V1`–`V10`) — they are frozen migration snapshots.
 - Any model change requires: a **new** `SimplyTrackSchemaVN+1` enum, a migration stage added to `SimplyTrackMigrationPlan`, and container setup in `PasaApp.swift` pointed at the new version. Lightweight vs. custom migration must be a deliberate choice, recorded in an ADR in `docs/adr/`.
 - Never mutate stored properties of a shipped schema version in place.
 - All writes go through the shared `ModelContext`; save explicitly after mutations that must persist, and keep save failures observable.

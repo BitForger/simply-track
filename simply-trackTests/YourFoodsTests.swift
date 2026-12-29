@@ -32,7 +32,7 @@ final class YourFoodsTests: XCTestCase {
         XCTAssertEqual(added, 1)
         XCTAssertEqual(try onDevice().map(\.name), ["Yogurt"])
         XCTAssertTrue(try synced().isEmpty)
-        XCTAssertFalse(SimplyTrackSchemaV10.syncedModels.contains { $0 == OnDeviceFood.self })
+        XCTAssertFalse(SimplyTrackSchemaV11.syncedModels.contains { $0 == OnDeviceFood.self })
     }
 
     func testImportSkipsFoodsAlreadyOnThisDevice() throws {

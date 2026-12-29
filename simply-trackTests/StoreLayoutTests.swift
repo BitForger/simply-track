@@ -33,11 +33,20 @@ final class StoreLayoutTests: XCTestCase {
     private let foodID = UUID()
     private let dishID = UUID()
 
-    private func fill(_ context: ModelContext, withDish: Bool = true) throws {
+    private func fillEarlier(_ context: ModelContext, withDish: Bool = true) throws {
+        let profile = SimplyTrackSchemaV8.UserProfile(age: 34, weightKg: 68, dailyCalorieTarget: 1_880, tracksWater: true)
+        try fill(context, withDish: withDish, profile: profile)
+    }
+
+    private func fill(
+        _ context: ModelContext,
+        withDish: Bool = true,
+        profile: any PersistentModel = UserProfile(age: 34, weightKg: 68, dailyCalorieTarget: 1_880, tracksWater: true)
+    ) throws {
         context.insert(FoodEntry(id: mealID, foodName: "Pandesal", amountDescription: "2 pieces", calories: 240))
         context.insert(FoodEntry(foodName: "turon ", amountDescription: "2 pieces", calories: 380, consumedAt: .distantPast))
         context.insert(WaterEntry(id: waterID, milliliters: 500))
-        context.insert(UserProfile(age: 34, weightKg: 68, dailyCalorieTarget: 1_880, tracksWater: true))
+        context.insert(profile)
         context.insert(FoodCatalogItem(id: foodID, name: "Turon", defaultAmountDescription: "2 pieces", caloriesPerDefaultAmount: 380, isUserAdded: true))
         context.insert(FoodCatalogItem(name: "Rice", defaultAmountDescription: "1 cup", caloriesPerDefaultAmount: 205))
         if withDish {
@@ -88,7 +97,7 @@ final class StoreLayoutTests: XCTestCase {
     }
 
     func testV9StoreSplitsWithNothingLost() throws {
-        try fill(ModelContext(earlierContainer(SimplyTrackSchemaV9.models)))
+        try fillEarlier(ModelContext(earlierContainer(SimplyTrackSchemaV9.models)))
         XCTAssertTrue(StoreLayout.needsSplit(in: directory))
 
         try assertNothingLost(openSplit())
@@ -97,12 +106,38 @@ final class StoreLayoutTests: XCTestCase {
     }
 
     func testV8StoreSplitsWithNothingLost() throws {
-        try fill(ModelContext(earlierContainer(SimplyTrackSchemaV8.models)), withDish: false)
+        try fillEarlier(ModelContext(earlierContainer(SimplyTrackSchemaV8.models)), withDish: false)
         try assertNothingLost(openSplit(), withDish: false)
     }
 
+    func testV10StoresOpenWithNothingLost() throws {
+        try {
+            let container = try ModelContainer(
+                for: Schema(SimplyTrackSchemaV10.models),
+                configurations: [
+                    ModelConfiguration(
+                        "Local", schema: Schema(SimplyTrackSchemaV10.localModels),
+                        url: directory.appendingPathComponent("default.store"), cloudKitDatabase: .none
+                    ),
+                    ModelConfiguration(
+                        "Synced", schema: Schema(SimplyTrackSchemaV10.syncedModels),
+                        url: directory.appendingPathComponent("synced.store"), cloudKitDatabase: .none
+                    )
+                ]
+            )
+            try fillEarlier(ModelContext(container))
+        }()
+
+        XCTAssertFalse(StoreLayout.needsSplit(in: directory))
+        let context = try openSplit()
+        try assertNothingLost(context)
+        let profile = try XCTUnwrap(context.fetch(FetchDescriptor<UserProfile>()).first)
+        XCTAssertFalse(profile.hasEnteredBody)
+        XCTAssertTrue(ProfileStore.hasBody(profile))
+    }
+
     func testStoreThatWasSyncingSplitsWithNothingLost() throws {
-        try fill(ModelContext(earlierContainer(SimplyTrackSchemaV9.models, cloudKitDatabase: .private("iCloud.dev.bitforger.simplytrack"))))
+        try fillEarlier(ModelContext(earlierContainer(SimplyTrackSchemaV9.models, cloudKitDatabase: .private("iCloud.dev.bitforger.simplytrack"))))
 
         let context = try openSplit()
         try assertNothingLost(context)
@@ -113,7 +148,7 @@ final class StoreLayoutTests: XCTestCase {
 
     func testASplitThatWasCutShortRunsAgainWithoutDuplicates() throws {
         let foods = directory.appendingPathComponent("default.store")
-        try fill(ModelContext(earlierContainer(SimplyTrackSchemaV9.models)))
+        try fillEarlier(ModelContext(earlierContainer(SimplyTrackSchemaV9.models)))
         let before = directory.appendingPathComponent("before.sqlite")
         try simply_trackApp.createSQLiteSnapshot(from: foods, to: before)
         try StoreLayout.split(in: directory)
@@ -152,7 +187,7 @@ final class StoreLayoutTests: XCTestCase {
     }
 
     func testDeletedFoodStaysDeleted() throws {
-        try fill(ModelContext(earlierContainer(SimplyTrackSchemaV9.models)))
+        try fillEarlier(ModelContext(earlierContainer(SimplyTrackSchemaV9.models)))
         let context = try openSplit()
         try context.fetch(FetchDescriptor<FoodCatalogItem>()).forEach(context.delete)
         try context.save()
@@ -161,7 +196,7 @@ final class StoreLayoutTests: XCTestCase {
     }
 
     func testStoreThatCannotBeSplitStillOpensWhole() throws {
-        try fill(ModelContext(earlierContainer(SimplyTrackSchemaV9.models)))
+        try fillEarlier(ModelContext(earlierContainer(SimplyTrackSchemaV9.models)))
         let blocked = directory.appendingPathComponent(StoreLayout.syncedStoreName)
         try FileManager.default.createDirectory(at: blocked, withIntermediateDirectories: true)
 
@@ -189,8 +224,8 @@ final class StoreLayoutTests: XCTestCase {
             XCTAssertEqual(try rows(table, in: "default.store"), table == "ZFOODENTRY" ? 2 : 1, table)
         }
 
-        let settings = try XCTUnwrap(Schema(SimplyTrackSchemaV10.syncedModels).entities.first { $0.name == "SyncedSettings" })
-        for name in ["age", "sexRawValue", "heightCm", "weightKg", "leanBodyMassKg"] {
+        let settings = try XCTUnwrap(Schema(SimplyTrackSchemaV11.syncedModels).entities.first { $0.name == "SyncedSettings" })
+        for name in ["age", "sexRawValue", "heightCm", "weightKg", "leanBodyMassKg", "hasEnteredBody"] {
             XCTAssertFalse(settings.attributes.contains { $0.name == name }, name)
         }
     }

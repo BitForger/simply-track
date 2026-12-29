@@ -315,7 +315,7 @@ final class WaterReminderActionTests: XCTestCase {
     private let now = Date.now
 
     override func setUp() async throws {
-        let schema = Schema(SimplyTrackSchemaV8.models)
+        let schema = Schema(SimplyTrackSchemaV11.models)
         container = try ModelContainer(
             for: schema,
             configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)]

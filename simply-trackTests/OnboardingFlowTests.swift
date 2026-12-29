@@ -10,7 +10,7 @@ final class OnboardingFlowTests: XCTestCase {
     private let suiteName = "OnboardingFlowTests"
 
     override func setUp() async throws {
-        let schema = Schema(SimplyTrackSchemaV10.models)
+        let schema = Schema(SimplyTrackSchemaV11.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, configurations: [configuration])
         defaults = UserDefaults(suiteName: suiteName)
@@ -125,7 +125,7 @@ final class OnboardingFlowTests: XCTestCase {
         let profile = try XCTUnwrap(stored().first)
         XCTAssertEqual(profile.dailyCalorieTarget, 2_000)
         XCTAssertEqual(profile.weeklyCalorieTarget, 14_000)
-        XCTAssertTrue(ProfileStore.hasDefaultBody(profile))
+        XCTAssertFalse(ProfileStore.hasBody(profile))
         XCTAssertTrue(profile.hasCompletedQuickStart)
         XCTAssertFalse(profile.useHealthSync)
         XCTAssertFalse(profile.enableReminders)
@@ -224,7 +224,7 @@ final class OnboardingFlowTests: XCTestCase {
 
         try OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
 
-        XCTAssertTrue(ProfileStore.hasDefaultBody(profile))
+        XCTAssertFalse(ProfileStore.hasBody(profile))
         XCTAssertEqual(profile.dailyCalorieTarget, ProfileStore.factoryDailyTarget)
     }
 
@@ -324,6 +324,45 @@ final class OnboardingFlowTests: XCTestCase {
         try OnboardingCompletion.finishRestore(nil, context: context, defaults: defaults)
         XCTAssertEqual(try stored().map(\.dailyCalorieTarget), [2_000])
         XCTAssertTrue(defaults.bool(forKey: OnboardingGate.doneKey))
+    }
+
+    private func modelMatchingTheDefaults(_ mode: OnboardingFlowModel.Mode = .firstRun, profile: UserProfile? = nil) -> OnboardingFlowModel {
+        let model = OnboardingFlowModel(mode: mode, profile: profile, units: .metric)
+        model.fill(from: HealthBodyValues(sex: .male, age: 30, heightCm: 175, weightKg: 75))
+        return model
+    }
+
+    func testSomeoneWhoMatchesTheDefaultsHasEnteredTheirBody() throws {
+        try OnboardingCompletion.finishFirstRun(modelMatchingTheDefaults(), skipped: false, context: context, defaults: defaults)
+
+        let profile = try XCTUnwrap(stored().first)
+        XCTAssertTrue(ProfileStore.hasBody(profile))
+        XCTAssertTrue(ProfileStore.hasOwnData(profile))
+        let again = OnboardingFlowModel(mode: .rerun, profile: profile, units: .metric)
+        XCTAssertTrue(again.missingFields.isEmpty)
+        XCTAssertEqual(again.sex, .male)
+        XCTAssertEqual(again.age, 30)
+    }
+
+    func testARestoreEndsForSomeoneWhoMatchesTheDefaults() throws {
+        try arrive()
+        let restored = OnboardingCompletion.adoptRestoredSettings(context: context, defaults: defaults)
+        XCTAssertFalse(ProfileStore.hasBody(restored))
+
+        try OnboardingCompletion.finishRestore(modelMatchingTheDefaults(.restored, profile: restored), context: context, defaults: defaults)
+
+        XCTAssertTrue(ProfileStore.hasBody(try XCTUnwrap(stored().first)))
+    }
+
+    func testOneAnswerThatMatchesTheDefaultsIsNotAWholeBody() throws {
+        let profile = UserProfile(useHealthSync: true)
+        context.insert(profile)
+        let model = OnboardingFlowModel(mode: .rerun, profile: profile, units: .metric)
+        model.sex = .male
+
+        try OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
+
+        XCTAssertFalse(ProfileStore.hasBody(profile))
     }
 
     private func arrive() throws {

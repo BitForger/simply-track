@@ -71,7 +71,7 @@ pasa/
 - `Dish`: a meal made from ingredients, logged by the serving.
 - `SyncedSettings`: the copy of targets and settings that iCloud sync carries.
 
-Active schema is `SimplyTrackSchemaV10`.
+Active schema is `SimplyTrackSchemaV11`.
 
 ## Testing
 

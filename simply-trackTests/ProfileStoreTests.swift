@@ -8,7 +8,7 @@ final class ProfileStoreTests: XCTestCase {
     private var context: ModelContext { container.mainContext }
 
     override func setUp() async throws {
-        let schema = Schema(SimplyTrackSchemaV10.models)
+        let schema = Schema(SimplyTrackSchemaV11.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, configurations: [configuration])
     }
@@ -113,6 +113,7 @@ final class ProfileStoreTests: XCTestCase {
             { $0.autoSaveToCatalog = false },
             { $0.useHealthSync = true },
             { $0.age = 41 },
+            { $0.enterBody(30, \.age) },
             { $0.activityMultiplier = 1.55 },
             { $0.nutritionGoal = .loseWeight },
             { $0.weightLossPace = .halfPoundPerWeek },
@@ -172,6 +173,23 @@ final class ProfileStoreTests: XCTestCase {
         let second = finished()
 
         XCTAssertTrue(ProfileStore.best(in: [first, second]) === ProfileStore.best(in: [second, first]))
+    }
+
+    func testABodyDetailEnteredByHandCountsEvenWhenItMatchesTheDefault() {
+        let profile = freshDefault()
+        XCTAssertFalse(ProfileStore.hasBody(profile))
+
+        profile.enterBody(nil, \.weightKg)
+        XCTAssertFalse(ProfileStore.hasBody(profile))
+
+        profile.enterBody(75, \.weightKg)
+        XCTAssertTrue(ProfileStore.hasBody(profile))
+        XCTAssertTrue(ProfileStore.best(in: [oldDefault(), profile]) === profile)
+    }
+
+    func testABodyFromAnEarlierBuildCountsWhenItDiffersFromTheDefaults() {
+        XCTAssertTrue(ProfileStore.hasBody(UserProfile(weightKg: 90)))
+        XCTAssertFalse(UserProfile(weightKg: 90).hasEnteredBody)
     }
 
     func testFactoryTargetMatchesTheModelDefaults() {
