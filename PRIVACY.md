@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Effective date:** September 18, 2026
+**Effective date:** December 28, 2026
 
 Pasa ("Pasa," "we," or "the app") is a calorie-tracking app maintained by Bitforger. This Privacy Policy explains what information the app handles and how it is used.
 
@@ -10,8 +10,11 @@ Depending on the features you use, Pasa may handle:
 
 - Profile information, such as your age, biological sex, height, weight, activity level, nutrition goal, and weight-loss pace.
 - Food and calorie entries, including food names, amounts, calorie values, dates, and times.
-- App preferences, such as whether HealthKit synchronization, reminders, or burn-adjusted calorie targets are enabled.
-- Health information made available through Apple Health, including dietary energy consumed and active energy burned, when you grant permission.
+- Dishes you create, including their names, ingredients, servings, calories, and recipes.
+- Water entries, including amounts, dates, and times, and the settings used to estimate your water target, such as climate and how much you sweat. Water tracking is off until you turn it on.
+- App preferences, such as whether HealthKit synchronization, iCloud sync, reminders, or burn-adjusted calorie targets are enabled.
+- Health information made available through Apple Health, including dietary energy consumed, water consumed, and active energy burned, when you grant permission.
+- Your approximate location, only if you turn on "Heat where you are" for your water target and allow location access.
 
 You choose what information to enter and which optional permissions to grant. The app does not require an account.
 
@@ -19,37 +22,53 @@ You choose what information to enter and which optional permissions to grant. Th
 
 The app uses this information only to provide its features, including:
 
-- Calculating daily and weekly calorie targets.
-- Recording and displaying food entries and progress.
-- Synchronizing dietary calorie entries with Apple Health when enabled.
-- Reading active energy burned from Apple Health when enabled, so burn-adjusted targets can be calculated.
+- Calculating daily and weekly calorie targets, and a daily water target if you track water.
+- Recording and displaying food and water entries, dishes, and progress.
+- Synchronizing food and water entries with Apple Health when enabled.
+- Reading active energy burned from Apple Health when enabled, so burn-adjusted calorie targets and activity-adjusted water targets can be calculated.
+- Synchronizing your data between your own devices through iCloud when enabled.
+- Checking the day's heat and humidity near you when "Heat where you are" is on, so your water target can account for it.
 - Scheduling local reminders when you enable reminders.
 
 The app does not use your information for advertising, profiling, or sale.
 
 ## Storage and Sharing
 
-Pasa stores its app data locally on your device using Apple's SwiftData framework. Based on the current app implementation, Pasa does not operate a developer-controlled server, user account system, analytics service, or advertising SDK, and it does not send your personal or health information to Bitforger.
+Pasa stores its app data locally on your device using Apple's SwiftData framework. If you add a Pasa widget, the water information it shows and the drinks you log from it are also kept on your device. Based on the current app implementation, Pasa does not operate a developer-controlled server, user account system, analytics service, or advertising SDK, and it does not send your personal or health information to Bitforger.
 
-When you enable HealthKit features, information is exchanged with Apple Health according to the permissions you approve in Apple's HealthKit authorization prompt. The app may read dietary energy and active energy, and may write dietary energy entries to Apple Health. Apple handles HealthKit data under Apple's own terms and privacy policies.
+When you enable HealthKit features, information is exchanged with Apple Health according to the permissions you approve in Apple's HealthKit authorization prompt. The app may read dietary energy, water, and active energy, and may write dietary energy and water entries to Apple Health. Apple handles HealthKit data under Apple's own terms and privacy policies.
 
-Except for the Apple Health exchange you explicitly authorize, Pasa does not share your information with other companies. The project may include links to third-party websites, including Ko-fi. Opening those links takes you outside the app and is subject to the third party's privacy policy and terms.
+### iCloud
+
+iCloud sync is off unless you turn it on or choose to restore your data from iCloud. When it is on, your profile, food entries, saved foods, dishes, and water entries are stored in the private iCloud database of your own Apple Account so they can sync between your devices. This includes food and water entries that Pasa read from Apple Health. During first-time setup, Pasa checks whether your iCloud already holds Pasa data so it can offer to restore it. Bitforger cannot see the contents of your private iCloud database. Apple handles iCloud data under its own terms and privacy policy.
+
+### Location and Weather
+
+"Heat where you are" is optional and off by default. When it is on and you allow location access, Pasa asks your device for its approximate location while you are using the app, usually once a day, and sends that location to Apple's WeatherKit service to get the day's weather. Pasa keeps only the date, temperature, and humidity on your device. It does not save your location or keep a location history. Apple handles weather requests under its own terms and privacy policy.
+
+### Other Companies
+
+Except for the Apple services described above, which you choose to turn on, Pasa does not share your information with other companies. The project may include links to third-party websites, including Ko-fi. Opening those links takes you outside the app and is subject to the third party's privacy policy and terms.
 
 ## Notifications
 
-If you enable reminders, the app requests notification permission and schedules recurring local notifications on your device at the times you choose. Reminder content is generated by the app and does not require sending your data to a notification server.
+If you enable reminders, the app requests notification permission and schedules local notifications on your device. Meal reminders arrive at the times you choose. Water reminders are scheduled from the water you've logged, your target, and the hours you choose. Reminder content is generated by the app and does not require sending your data to a notification server.
+
+When iCloud sync is on, Apple may also send Pasa silent notifications that your data changed on another device. These are only used to sync and are not shown to you.
 
 ## Your Choices and Deletion
 
 You can:
 
 - Decline or revoke HealthKit permission in Apple's device settings.
+- Turn off "Heat where you are" in the app's water settings, or revoke location access in Apple's device settings.
+- Turn iCloud sync on or off in the app's settings. Turning it off stops syncing but does not delete what is already in iCloud. You can delete that from the iCloud storage settings on your device.
 - Disable reminders in the app's settings or device notification settings.
-- Delete food entries using the app's controls.
-- Delete the app's locally stored data by deleting the app from your device, subject to Apple's device behavior and backups.
+- Delete food entries, water entries, dishes, and saved foods using the app's controls.
+- Delete the app's locally stored data by deleting the app from your device, subject to Apple's device behavior and backups. This does not delete data in iCloud or Apple Health.
 - Manage or delete the app's HealthKit entries through the app and Apple Health.
 
-Because the app does not maintain a developer-controlled account or server, Bitforger does not have a separate copy of your locally stored app data to retrieve or delete.
+Because the app does not maintain a developer-controlled account or server, Bitforger does not have a copy of your app data to retrieve or delete.
 
 ## Children's Privacy
 
