@@ -110,11 +110,7 @@ struct SettingsView: View {
                     .pasaRowBackground()
                 }
             } else {
-                Section {
-                    Text("Your settings are loading.")
-                        .foregroundStyle(.secondary)
-                        .pasaRowBackground()
-                }
+                SettingsLoadingSection()
             }
 
             Section {
@@ -163,6 +159,16 @@ struct SettingsView: View {
                 Image(systemName: systemImage)
                     .foregroundStyle(color)
             }
+        }
+    }
+}
+
+struct SettingsLoadingSection: View {
+    var body: some View {
+        Section {
+            Text("Your settings are loading.")
+                .foregroundStyle(.secondary)
+                .pasaRowBackground()
         }
     }
 }

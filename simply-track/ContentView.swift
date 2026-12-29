@@ -74,28 +74,7 @@ struct ContentView: View {
     var body: some View {
         TabView {
             NavigationViewWrapper {
-                HomeDashboardView(
-                    entries: entries,
-                    includeActiveCaloriesInMax: includeActiveCaloriesInMax,
-                    dailyActiveCaloriesBurned: dailyActiveCaloriesBurned,
-                    weeklyActiveCaloriesBurned: weeklyActiveCaloriesBurned,
-                    weeklyActiveCaloriesByDay: weeklyActiveCaloriesByDay,
-                    activeCaloriesFallbackMessage: activeCaloriesFallbackMessage,
-                    syncPhase: syncCoordinator.phase(useHealthSync: useHealthSync),
-                    lastSyncedAt: syncCoordinator.lastSuccessfulSyncAt,
-                    lastSyncError: syncCoordinator.lastErrorDescription,
-                    onPersonalizeTarget: { openSetup(.personalize) },
-                    onAddEntry: { showingAddEntrySheet = true },
-                    savesNewFoodsByDefault: profile?.autoSaveToCatalog ?? true,
-                    onLog: { addEntry($0) },
-                    onUndoLog: { deleteEntries(ids: [$0]) },
-                    onSyncNow: syncNow,
-                    onAllowHealthAccess: { _ = await authorizeAndSyncHealthKit() },
-                    waterEntries: waterEntries,
-                    today: currentDay,
-                    onLogWater: { addWater(milliliters: $0, consumedAt: $1) },
-                    onUndoWater: { deleteWater(id: $0) }
-                )
+                home
             }
             .tabItem {
                 Label("Home", systemImage: "house")
@@ -235,6 +214,37 @@ struct ContentView: View {
             currentDay = .now
             guard waterUsesActiveCalories else { return }
             Task { await refreshActiveCaloriesBurned(requestAuthorizationIfNeeded: false) }
+        }
+    }
+
+    @ViewBuilder
+    private var home: some View {
+        if let profile {
+            HomeDashboardView(
+                profile: profile,
+                entries: entries,
+                dailyActiveCaloriesBurned: dailyActiveCaloriesBurned,
+                weeklyActiveCaloriesBurned: weeklyActiveCaloriesBurned,
+                weeklyActiveCaloriesByDay: weeklyActiveCaloriesByDay,
+                activeCaloriesFallbackMessage: activeCaloriesFallbackMessage,
+                syncPhase: syncCoordinator.phase(useHealthSync: useHealthSync),
+                lastSyncedAt: syncCoordinator.lastSuccessfulSyncAt,
+                lastSyncError: syncCoordinator.lastErrorDescription,
+                onPersonalizeTarget: { openSetup(.personalize) },
+                onAddEntry: { showingAddEntrySheet = true },
+                onLog: { addEntry($0) },
+                onUndoLog: { deleteEntries(ids: [$0]) },
+                onSyncNow: syncNow,
+                onAllowHealthAccess: { _ = await authorizeAndSyncHealthKit() },
+                waterEntries: waterEntries,
+                today: currentDay,
+                onLogWater: { addWater(milliliters: $0, consumedAt: $1) },
+                onUndoWater: { deleteWater(id: $0) }
+            )
+        } else {
+            List { SettingsLoadingSection() }
+                .pasaListBackground()
+                .navigationTitle("Pasa")
         }
     }
 

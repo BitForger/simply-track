@@ -20,12 +20,13 @@ Builds before 2027.0 could create dozens of profiles on first launch. Those are 
 
 ## Consequences
 
-- There is no profile until the launch task has run, so views have to handle none.
+- There is no profile until the launch task has run, so views have to handle none. They say that the settings are loading instead of standing in a made-up profile, whose 2,000 target would look like someone's own.
 - A new profile field has to be considered in `isRedundant`, or a duplicate that holds it could be deleted.
 
 ## Applies to
 
 - `simply-track/ContentView.swift`
+- `simply-track/HomeDashboardView.swift`
 - `simply-track/Models/Schemas/SimplyTrackSchemaV11.swift`
 - `simply-track/Services/ProfileStore.swift`
 - `simply-track/Settings/ProfileSettingsView.swift`

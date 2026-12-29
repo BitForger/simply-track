@@ -1,11 +1,9 @@
 import SwiftUI
-import SwiftData
 
 struct HomeDashboardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
-    @Query private var profiles: [UserProfile]
 
     @State private var displayedTodayTotal: Double?
     @State private var displayedDay: Date?
@@ -21,8 +19,8 @@ struct HomeDashboardView: View {
     @AppStorage(OnboardingGate.startingTargetKey) private var skippedSetup = false
     @AppStorage(OnboardingGate.asksForBodyKey) private var asksForBody = false
 
+    let profile: UserProfile
     let entries: [FoodEntry]
-    let includeActiveCaloriesInMax: Bool
     let dailyActiveCaloriesBurned: Double
     let weeklyActiveCaloriesBurned: Double
     let weeklyActiveCaloriesByDay: [Double]
@@ -32,7 +30,6 @@ struct HomeDashboardView: View {
     let lastSyncError: String?
     let onPersonalizeTarget: () -> Void
     let onAddEntry: () -> Void
-    let savesNewFoodsByDefault: Bool
     let onLog: (AddFoodEntryPayload) -> UUID
     let onUndoLog: (UUID) -> Void
     let onSyncNow: () async -> Void
@@ -44,13 +41,7 @@ struct HomeDashboardView: View {
 
     private var units: BodyUnits { BodyUnits.resolve(storedUnits) }
 
-    private var profile: UserProfile {
-        ProfileStore.best(in: profiles) ?? UserProfile(
-            dailyCalorieTarget: ProfileStore.startingDailyTarget,
-            weeklyCalorieTarget: ProfileStore.startingWeeklyTarget,
-            useHealthSync: false
-        )
-    }
+    private var includeActiveCaloriesInMax: Bool { profile.includeActiveCaloriesInMax }
 
     private var showsStartingTarget: Bool {
         skippedSetup
@@ -262,7 +253,7 @@ struct HomeDashboardView: View {
     }
 
     private func logRecent(_ food: FoodSuggestion) {
-        let payload = food.payload(consumedAt: .now, saveToCatalog: savesNewFoodsByDefault)
+        let payload = food.payload(consumedAt: .now, saveToCatalog: profile.autoSaveToCatalog)
         let id = onLog(payload)
         withAnimation {
             lastLogged = LoggedEntryNotice(entryID: id, name: payload.foodName, calories: payload.calories)
