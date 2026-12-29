@@ -27,8 +27,8 @@ struct RootView: View {
                     requestHealth: requestHealth,
                     onReminderOn: {},
                     onRestore: restore,
-                    onFinish: { finish(skipped: false) },
-                    onSkip: { finish(skipped: true) }
+                    onFinish: { try finish(skipped: false) },
+                    onSkip: { try finish(skipped: true) }
                 )
             case .restoring:
                 RestoreWaitingView(onFinish: restored)
@@ -66,10 +66,10 @@ struct RootView: View {
         return true
     }
 
-    private func restored(hasArrived: Bool) {
+    private func restored(hasArrived: Bool) throws {
         guard stage == .restoring else { return }
         guard hasArrived else {
-            OnboardingCompletion.finishRestore(nil, context: modelContext)
+            try OnboardingCompletion.finishRestore(nil, context: modelContext)
             stage = .app
             return
         }
@@ -81,16 +81,16 @@ struct RootView: View {
         stage = .finishingRestore
     }
 
-    private func finishRestore() {
+    private func finishRestore() throws {
         guard stage == .finishingRestore else { return }
-        OnboardingCompletion.finishRestore(setup, context: modelContext)
+        try OnboardingCompletion.finishRestore(setup, context: modelContext)
         stage = .app
     }
 
-    private func finish(skipped: Bool) {
+    private func finish(skipped: Bool) throws {
         guard stage == .setup else { return }
+        try OnboardingCompletion.finishFirstRun(setup, skipped: skipped, context: modelContext)
         stage = .app
-        OnboardingCompletion.finishFirstRun(setup, skipped: skipped, context: modelContext)
         if setup.iCloudSync, !persistence.enableCloudSync() {
             UserDefaults.standard.set(true, forKey: "useCloudKitPersistence")
         }

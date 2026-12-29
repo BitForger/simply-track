@@ -99,7 +99,7 @@ final class OnboardingFlowTests: XCTestCase {
         model.includeActiveCalories = true
         model.reminder = .on
 
-        OnboardingCompletion.finishFirstRun(model, skipped: false, context: context, defaults: defaults)
+        try OnboardingCompletion.finishFirstRun(model, skipped: false, context: context, defaults: defaults)
 
         XCTAssertEqual(try stored().count, 1)
         let profile = try XCTUnwrap(stored().first)
@@ -120,7 +120,7 @@ final class OnboardingFlowTests: XCTestCase {
     }
 
     func testSkippingWritesTheStartingTargetAndNothingAboutThePerson() throws {
-        OnboardingCompletion.finishFirstRun(filledModel(), skipped: true, context: context, defaults: defaults)
+        try OnboardingCompletion.finishFirstRun(filledModel(), skipped: true, context: context, defaults: defaults)
 
         let profile = try XCTUnwrap(stored().first)
         XCTAssertEqual(profile.dailyCalorieTarget, 2_000)
@@ -136,7 +136,7 @@ final class OnboardingFlowTests: XCTestCase {
     func testSkippingNeverOverwritesAProfileThatArrivedDuringSetup() throws {
         context.insert(UserProfile(weightKg: 90, dailyCalorieTarget: 1_500, weeklyCalorieTarget: 10_500))
 
-        OnboardingCompletion.finishFirstRun(filledModel(), skipped: true, context: context, defaults: defaults)
+        try OnboardingCompletion.finishFirstRun(filledModel(), skipped: true, context: context, defaults: defaults)
 
         XCTAssertEqual(try stored().count, 1)
         XCTAssertEqual(try XCTUnwrap(stored().first).dailyCalorieTarget, 1_500)
@@ -146,7 +146,7 @@ final class OnboardingFlowTests: XCTestCase {
     func testFinishingKeepsAProfileThatArrivedDuringSetup() throws {
         context.insert(UserProfile(weightKg: 90, dailyCalorieTarget: 1_500, weeklyCalorieTarget: 10_500))
 
-        OnboardingCompletion.finishFirstRun(filledModel(), skipped: false, context: context, defaults: defaults)
+        try OnboardingCompletion.finishFirstRun(filledModel(), skipped: false, context: context, defaults: defaults)
 
         XCTAssertEqual(try stored().count, 2)
         XCTAssertTrue(try stored().contains { $0.dailyCalorieTarget == 1_500 && $0.weightKg == 90 })
@@ -168,7 +168,7 @@ final class OnboardingFlowTests: XCTestCase {
         let profile = existingProfile(daily: daily, weekly: weekly)
         let model = OnboardingFlowModel(mode: .rerun, profile: profile, units: .metric, hasHealthAccess: true)
 
-        OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
+        try OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
 
         XCTAssertEqual(profile.dailyCalorieTarget, daily, file: file, line: line)
         XCTAssertEqual(profile.weeklyCalorieTarget, weekly, file: file, line: line)
@@ -193,7 +193,7 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertTrue(model.showsOwnNumber)
         model.weightKg = 80
 
-        OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
+        try OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
 
         XCTAssertEqual(profile.weightKg, 80)
         XCTAssertEqual(profile.dailyCalorieTarget, 1_700)
@@ -206,7 +206,7 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertFalse(model.showsOwnNumber)
         model.goal = .loseWeight
 
-        OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
+        try OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
 
         XCTAssertEqual(profile.dailyCalorieTarget, 1_380)
         XCTAssertEqual(profile.weeklyCalorieTarget, 9_660)
@@ -222,14 +222,14 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertTrue(model.canContinueFromAboutYou)
         XCTAssertTrue(model.showsOwnNumber)
 
-        OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
+        try OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
 
         XCTAssertTrue(ProfileStore.hasDefaultBody(profile))
         XCTAssertEqual(profile.dailyCalorieTarget, ProfileStore.factoryDailyTarget)
     }
 
     func testPersonalizingNeedsTheBodyAnswersAndReplacesTheStartingTarget() throws {
-        OnboardingCompletion.finishFirstRun(filledModel(), skipped: true, context: context, defaults: defaults)
+        try OnboardingCompletion.finishFirstRun(filledModel(), skipped: true, context: context, defaults: defaults)
         let profile = try XCTUnwrap(stored().first)
         let model = OnboardingFlowModel(mode: .personalize, profile: profile, units: .metric)
         XCTAssertFalse(model.canContinueFromAboutYou)
@@ -238,10 +238,92 @@ final class OnboardingFlowTests: XCTestCase {
         model.age = 34
         model.heightCm = 163
         model.weightKg = 68
-        OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
+        try OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
 
         XCTAssertEqual(profile.dailyCalorieTarget, 1_880)
         XCTAssertFalse(defaults.bool(forKey: OnboardingGate.startingTargetKey))
+    }
+
+    private struct SaveFailure: Error {}
+
+    private func failing(at call: Int) -> OnboardingCompletion.Save {
+        var calls = 0
+        return { context in
+            calls += 1
+            if calls == call { throw SaveFailure() }
+            try context.save()
+        }
+    }
+
+    func testASetupThatCannotBeSavedIsNotFinishedAndCanBeTriedAgain() throws {
+        for call in [1, 2] {
+            for skipped in [false, true] {
+                try stored().forEach(context.delete)
+                try context.save()
+                defaults.removePersistentDomain(forName: suiteName)
+                XCTAssertEqual(OnboardingGate.evaluate(context: context, defaults: defaults), .show)
+                let model = filledModel()
+
+                XCTAssertThrowsError(try OnboardingCompletion.finishFirstRun(
+                    model, skipped: skipped, context: context, defaults: defaults, save: failing(at: call)
+                ))
+                XCTAssertFalse(try stored().contains { $0.hasCompletedQuickStart })
+                XCTAssertFalse(context.hasChanges && call == 2)
+                XCTAssertFalse(defaults.bool(forKey: OnboardingGate.doneKey))
+                XCTAssertNil(defaults.object(forKey: OnboardingGate.startingTargetKey))
+                XCTAssertNil(defaults.object(forKey: FirstUseDay.defaultsKey))
+                XCTAssertEqual(OnboardingGate.evaluate(context: context, defaults: defaults), .show)
+
+                try OnboardingCompletion.finishFirstRun(model, skipped: skipped, context: context, defaults: defaults)
+                XCTAssertEqual(try stored().map(\.dailyCalorieTarget), [skipped ? 2_000 : 1_880])
+                XCTAssertEqual(OnboardingGate.evaluate(context: context, defaults: defaults), .skip)
+            }
+        }
+    }
+
+    func testAnswersBesideAnEarlierProfileAreAddedOnceWhenTheFirstSaveFails() throws {
+        context.insert(UserProfile(weightKg: 90, dailyCalorieTarget: 1_500, weeklyCalorieTarget: 10_500))
+        let model = filledModel()
+
+        XCTAssertThrowsError(try OnboardingCompletion.finishFirstRun(
+            model, skipped: false, context: context, defaults: defaults, save: failing(at: 2)
+        ))
+        XCTAssertEqual(try stored().map(\.dailyCalorieTarget), [1_500])
+
+        try OnboardingCompletion.finishFirstRun(model, skipped: false, context: context, defaults: defaults)
+        XCTAssertEqual(try stored().map(\.dailyCalorieTarget).sorted(), [1_500, 1_880])
+    }
+
+    func testRunningSetupAgainThatCannotBeSavedChangesNothingButKeepsWhatWasWaiting() throws {
+        let profile = existingProfile(daily: 1_880, weekly: 13_160)
+        try context.save()
+        let model = OnboardingFlowModel(mode: .rerun, profile: profile, units: .metric)
+        model.goal = .loseWeight
+        profile.tracksWater = true
+
+        XCTAssertThrowsError(try OnboardingCompletion.finishAgain(
+            model, context: context, defaults: defaults, save: failing(at: 2)
+        ))
+        XCTAssertEqual(profile.dailyCalorieTarget, 1_880)
+        XCTAssertEqual(profile.nutritionGoal, .maintain)
+        XCTAssertTrue(profile.tracksWater)
+        XCTAssertNil(defaults.object(forKey: BodyUnits.defaultsKey))
+
+        try OnboardingCompletion.finishAgain(model, context: context, defaults: defaults)
+        XCTAssertEqual(profile.dailyCalorieTarget, 1_380)
+    }
+
+    func testARestoreThatCannotBeSavedIsNotFinished() throws {
+        XCTAssertThrowsError(try OnboardingCompletion.finishRestore(
+            nil, context: context, defaults: defaults, save: failing(at: 2)
+        ))
+        XCTAssertFalse(defaults.bool(forKey: OnboardingGate.doneKey))
+        XCTAssertNil(defaults.object(forKey: OnboardingGate.asksForBodyKey))
+        XCTAssertFalse(try stored().contains { $0.hasCompletedQuickStart })
+
+        try OnboardingCompletion.finishRestore(nil, context: context, defaults: defaults)
+        XCTAssertEqual(try stored().map(\.dailyCalorieTarget), [2_000])
+        XCTAssertTrue(defaults.bool(forKey: OnboardingGate.doneKey))
     }
 
     private func arrive() throws {
@@ -262,7 +344,7 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertTrue(model.canContinueFromAboutYou)
 
         model.fill(from: HealthBodyValues(sex: .female, age: 34, heightCm: 163, weightKg: 68))
-        OnboardingCompletion.finishRestore(model, context: context, defaults: defaults)
+        try OnboardingCompletion.finishRestore(model, context: context, defaults: defaults)
 
         let profile = try XCTUnwrap(stored().first)
         XCTAssertEqual(try stored().count, 1)
@@ -279,7 +361,7 @@ final class OnboardingFlowTests: XCTestCase {
     func testRestoreWithoutBodyAnswersKeepsTheTarget() throws {
         try arrive()
         let restored = OnboardingCompletion.adoptRestoredSettings(context: context, defaults: defaults)
-        OnboardingCompletion.finishRestore(OnboardingFlowModel(mode: .restored, profile: restored, units: .metric), context: context, defaults: defaults)
+        try OnboardingCompletion.finishRestore(OnboardingFlowModel(mode: .restored, profile: restored, units: .metric), context: context, defaults: defaults)
 
         XCTAssertEqual(try stored().first?.dailyCalorieTarget, 1_880)
         XCTAssertTrue(defaults.bool(forKey: OnboardingGate.asksForBodyKey))
@@ -287,7 +369,7 @@ final class OnboardingFlowTests: XCTestCase {
     }
 
     func testGoingOnBeforeARestoreArrivesUsesAPlaceholderThatGivesWay() throws {
-        OnboardingCompletion.finishRestore(nil, context: context, defaults: defaults)
+        try OnboardingCompletion.finishRestore(nil, context: context, defaults: defaults)
         XCTAssertEqual(try stored().first?.dailyCalorieTarget, 2_000)
         XCTAssertTrue(defaults.bool(forKey: OnboardingGate.startingTargetKey))
 

@@ -21,6 +21,8 @@ Setup must appear on a new install and never for someone who already uses Pasa. 
 - Targets are written only if the number on screen changed, so running setup again resets nothing, not even an unrounded recommendation. With a target already set, setup can continue without body answers.
 - If a profile already holds someone's data, which shouldn't happen, it is kept and the answers go into one beside it.
 - Run Setup Again and Personalize Target offer no restore, and Cancel writes nothing. Run Setup Again only records the iCloud choice, as the Settings toggle does.
+- Setup is finished only once the answers are saved. Whatever else was waiting is saved first, so that a rollback takes back only the answers (ADR-0008). If either save fails, setup stays open and says so, nothing is written to UserDefaults, and the next launch shows setup again.
+- After a rollback, a model already in memory keeps the changed values until it is fetched again (seen on iOS 18.6 and 26.5). So the profile is fetched right after, or Home would show answers that were never saved.
 - When setup turns on iCloud, that happens after the save, so the new profile is in the store that sync opens.
 - After a skip, Home calls the target a placeholder and shows nothing personal until it changes.
 - In a first run each permission has its own Not Now, so the last step has no Skip.
@@ -44,6 +46,7 @@ Setup must appear on a new install and never for someone who already uses Pasa. 
 - `simply-track/Onboarding/OnboardingFlowView.swift`
 - `simply-track/Onboarding/PermissionsStepView.swift`
 - `simply-track/Onboarding/RestoreWaitingView.swift`
+- `simply-track/Onboarding/SetupSaveAlert.swift`
 - `simply-track/RootView.swift`
 - `simply-track/Services/ICloudRestoreDetector.swift`
 - `simply-track/Services/OnboardingCompletion.swift`

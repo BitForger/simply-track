@@ -2,10 +2,11 @@ import SwiftUI
 import SwiftData
 
 struct RestoreWaitingView: View {
-    let onFinish: (_ hasArrived: Bool) -> Void
+    let onFinish: (_ hasArrived: Bool) throws -> Void
 
     @Query private var settings: [SyncedSettings]
     @State private var isSlow = false
+    @State private var showingSaveError = false
     @ScaledMetric(relativeTo: .largeTitle) private var markHeight: CGFloat = 88
 
     var body: some View {
@@ -24,7 +25,7 @@ struct RestoreWaitingView: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     if isSlow {
-                        OnboardingPrimaryButton(title: "Continue", action: { onFinish(false) })
+                        OnboardingPrimaryButton(title: "Continue", action: { finish(hasArrived: false) })
                             .controlSize(.large)
                     }
                 }
@@ -40,7 +41,16 @@ struct RestoreWaitingView: View {
             isSlow = true
         }
         .onChange(of: settings.isEmpty, initial: true) { _, isEmpty in
-            if !isEmpty { onFinish(true) }
+            if !isEmpty { finish(hasArrived: true) }
+        }
+        .setupSaveAlert(isPresented: $showingSaveError)
+    }
+
+    private func finish(hasArrived: Bool) {
+        do {
+            try onFinish(hasArrived)
+        } catch {
+            showingSaveError = true
         }
     }
 }

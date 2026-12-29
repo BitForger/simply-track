@@ -9,12 +9,13 @@ struct OnboardingFlowView: View {
     let requestHealth: () async -> Bool
     let onReminderOn: () -> Void
     let onRestore: () -> Bool
-    let onFinish: () -> Void
-    let onSkip: () -> Void
+    let onFinish: () throws -> Void
+    let onSkip: () throws -> Void
 
     @State private var path: [Step] = []
     @State private var showingSkipAlert = false
     @State private var showingRestoreError = false
+    @State private var showingSaveError = false
 
     private var isFirstRun: Bool { model.mode == .firstRun }
     private var exitTitle: String { isFirstRun ? "Skip" : "Cancel" }
@@ -28,7 +29,7 @@ struct OnboardingFlowView: View {
                 }
         }
         .alert("Skip Setup?", isPresented: $showingSkipAlert) {
-            Button("Skip", action: onSkip)
+            Button("Skip") { attempt(onSkip) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Pasa will start with 2,000 a day. You can personalize it any time in Settings.")
@@ -38,6 +39,7 @@ struct OnboardingFlowView: View {
         } message: {
             Text("Your data is still in iCloud. Try again, or start fresh and turn on sync later in Settings.")
         }
+        .setupSaveAlert(isPresented: $showingSaveError)
     }
 
     @ViewBuilder
@@ -71,7 +73,7 @@ struct OnboardingFlowView: View {
                 buttonTitle: model.mode == .personalize ? "Save" : "Continue"
             ) {
                 if model.mode == .personalize {
-                    onFinish()
+                    attempt(onFinish)
                 } else {
                     path.append(.permissions)
                 }
@@ -82,12 +84,12 @@ struct OnboardingFlowView: View {
                 model: model,
                 requestHealth: requestHealth,
                 onReminderOn: onReminderOn,
-                onFinish: onFinish
+                onFinish: { attempt(onFinish) }
             )
             .toolbar {
                 if model.mode == .rerun {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Cancel", action: onSkip)
+                        Button("Cancel") { attempt(onSkip) }
                     }
                 }
             }
@@ -98,7 +100,15 @@ struct OnboardingFlowView: View {
         if isFirstRun {
             showingSkipAlert = true
         } else {
-            onSkip()
+            attempt(onSkip)
+        }
+    }
+
+    private func attempt(_ action: () throws -> Void) {
+        do {
+            try action()
+        } catch {
+            showingSaveError = true
         }
     }
 }

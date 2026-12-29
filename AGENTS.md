@@ -50,6 +50,7 @@ pasa/
 │   ├── TargetStepView.swift
 │   ├── PermissionsStepView.swift
 │   ├── RestoreWaitingView.swift
+│   ├── SetupSaveAlert.swift
 │   └── OnboardingChrome.swift
 ├── SyncDetailsView.swift
 ├── TDEEEquationSettingsView.swift
@@ -364,6 +365,7 @@ The `PasaWidgets` extension (`dev.bitforger.simplytrack.widgets`) has one "Water
 - `RootView` stages: setup, restoring, finishing the restore, app. `ContentView` isn't mounted during setup, so nothing is created or requested early.
 - Four steps (`Onboarding/`): Welcome, About You, Your Target, Optional (Apple Health, reminder, iCloud). Permissions are only requested from their buttons.
 - `OnboardingFlowModel` holds the answers and writes them only at the end. Skip writes 2,000 / 14,000 and Home says the target is a placeholder, above "Personalize Target", until they change. `OnboardingCompletion` never overwrites a profile that already holds entered data.
+- `OnboardingCompletion.finish…` throws when the answers can't be saved. Nothing counts as finished then: the answers are rolled back, no key is written, setup stays open with "Couldn't Save Setup", and it comes back on the next launch.
 - The same flow runs from Settings (Run Setup Again) and Home (Personalize Target: About You, then Your Target). Cancel writes no answers; Health and reminder buttons take effect when tapped. Targets are written only if the shown number changed.
 - Restore: `ICloudRestoreDetector` looks for the SwiftData CloudKit zone (3 s limit). Restore switches the container in place and waits in `RestoreWaitingView` for `SyncedSettings`. Then the same flow in `.restored` mode asks for what iCloud doesn't carry: About You (Continue works without answers) and Apple Health, which brings the meals back. Going on before anything arrives leaves the 2,000 placeholder, which gives way when the settings come. No Suggested foods are seeded during that launch. Until the body details are entered, Home shows BMR and TDEE as "Not set" (`asksForBodyKey`).
 
@@ -545,7 +547,7 @@ Other files:
 - `ProfileStoreTests.swift`: scoring, redundant-only deletion, a finished profile arriving beside a default one.
 - `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
 - `WaterHealthTests.swift`: sample mapping, merge, what needs pushing, deleted water not returning, switches, access and when it's asked for.
-- `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun, Cancel and a restore write.
+- `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun, Cancel and a restore write, and that a failed save finishes nothing and can be tried again.
 - `YourFoodsTests.swift`: imported and re-logged Health foods staying on the device, editing with and without Save in iCloud, deleting.
 - `CloudStorageQuotaTests.swift`: which upload errors mean a full iCloud account, and the reason coming and going with them.
 - `StoreLayoutTests.swift`: on-disk V8, V9 and iCloud-mode stores splitting with nothing lost, an interrupted and a failed split, iCloud on and off, and what each file holds.

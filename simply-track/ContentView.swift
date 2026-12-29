@@ -268,7 +268,7 @@ struct ContentView: View {
             onReminderOn: { profile?.enableReminders = true },
             onRestore: { false },
             onFinish: {
-                OnboardingCompletion.finishAgain(model, context: modelContext)
+                try OnboardingCompletion.finishAgain(model, context: modelContext)
                 if model.mode == .rerun {
                     UserDefaults.standard.set(model.iCloudSync, forKey: "useCloudKitPersistence")
                 }
