@@ -55,6 +55,16 @@ final class HealthSourceTests: XCTestCase {
         XCTAssertEqual(result.updatedAt, start.addingTimeInterval(60))
     }
 
+    func testAnUnnamedSampleIsNeverSuggestedOrImported() {
+        let unnamed = payload(metadata: [:])
+        let stored = entry(source: FoodEntrySource.healthKit, sampleID: UUID().uuidString, name: unnamed.foodName, amount: unnamed.amountDescription)
+        stored.consumedAt = start
+
+        XCTAssertTrue(FoodSuggestionService.recents(from: [stored], now: start).isEmpty)
+        XCTAssertTrue(HealthImportCandidateService.importedCandidates(from: [unnamed], existingCatalog: []).isEmpty)
+        XCTAssertTrue(HealthImportCandidateService.localFallbackCandidates(from: [stored], existingCatalog: []).isEmpty)
+    }
+
     func testInvalidLocalEntryIDIsTreatedAsForeign() {
         let result = payload(metadata: ["localEntryID": "not-a-uuid", "foodName": "Rice"])
 

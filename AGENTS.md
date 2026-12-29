@@ -116,6 +116,7 @@ pasa/
 │   ├── FoodEntryFormValidation.swift
 │   ├── NutritionGoal.swift
 │   ├── TDEEEquation.swift
+│   ├── UnnamedHealthMeal.swift
 │   ├── WeightLossPace.swift
 │   ├── WaterClimate.swift
 │   ├── SweatLevel.swift
@@ -275,7 +276,8 @@ Important behavior:
 
 ### FoodSuggestionService (`Services/FoodSuggestionService.swift`)
 
-- `recents(from:now:calendar:days:limit:)`: most often logged name + amount pairs of the last 30 days; values come from the newest entry. Placeholder Health samples ("Health Entry" / "Imported") are left out.
+- `recents(from:now:calendar:days:limit:)`: most often logged name + amount pairs of the last 30 days; values come from the newest entry. Health meals without a name are left out.
+- `UnnamedHealthMeal` (`Models/`) is the one place for the name and amount such a meal is stored with ("Health Entry" / "Imported"). Entries already in the store carry those words, so changing them needs a migration.
 - `isNewFood(_:catalog:dishes:)`: a trimmed, case-insensitive name that isn't in the catalog or a dish yet (blank is false). Gates "Save to Your Foods" in the sheet and the Log form.
 - `inlineMatches(query:recents:catalog:dishes:amount:calories:limit:)`: name matches for the Add Entry field, dishes first, then recents, Your Foods and Suggested. A dish hides a recent of the same name and has the origin `.dish(id)`, which opens the portion sheet instead of filling the form.
 - `dishMatches(_:query:)`: the dishes that can be logged, for All Foods.
@@ -538,7 +540,7 @@ Other files:
 - `TodayStrokeAnimationTests.swift`: none / grow / cross-fade planning.
 - `ReminderManagerTests.swift`: scheduling without prompting, turning off, per-meal times, and the saved schedule.
 - `WaterReminderTests.swift`: schedule defaults and clamping, planner (pace, slack, hour pause, future days, amount cap, DST), manager (meal requests untouched, removal, prompting, overlap) and the notification actions.
-- `HealthSourceTests.swift`: sample-to-payload source mapping, merge keeping `manual`, launch repair, import candidate filtering.
+- `HealthSourceTests.swift`: sample-to-payload source mapping, unnamed samples staying out of recents and the import, merge keeping `manual`, launch repair, import candidate filtering.
 - `DishTests.swift`: calories, portions, stored and unreadable ingredients, wording, suggestions with dishes, and an on-disk V8 store opening as V9.
 - `DishDraftTests.swift`: editor validation, half-typed ingredients, round trip and saving.
 - `DishPortionTests.swift`: the portion sheet's choices, reasons and time, and dishes left out of the Health import.

@@ -51,7 +51,7 @@ enum HealthImportCandidateService {
     ) -> [HealthImportCandidateRecord] {
         let healthKitEntries = entries.filter {
             $0.isFromAppleHealth
-                && !FoodSuggestionService.isHealthPlaceholder(name: $0.foodName, amount: $0.amountDescription)
+                && !UnnamedHealthMeal.matches(name: $0.foodName, amount: $0.amountDescription)
         }
         var latestByName: [String: FoodEntry] = [:]
 
@@ -86,7 +86,7 @@ enum HealthImportCandidateService {
         for payload in payloads {
             let key = normalizedKey(payload.foodName)
             guard !key.isEmpty,
-                  !FoodSuggestionService.isHealthPlaceholder(name: payload.foodName, amount: payload.amountDescription)
+                  !UnnamedHealthMeal.matches(name: payload.foodName, amount: payload.amountDescription)
             else { continue }
             if let existing = latestByName[key], existing.consumedAt >= payload.consumedAt {
                 continue

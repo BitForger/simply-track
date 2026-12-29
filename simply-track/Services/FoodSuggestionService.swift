@@ -32,10 +32,6 @@ struct FoodSuggestion: Identifiable, Hashable {
 }
 
 enum FoodSuggestionService {
-    static func isHealthPlaceholder(name: String, amount: String) -> Bool {
-        name == "Health Entry" && amount == "Imported"
-    }
-
     static func recents(
         from entries: [FoodEntry],
         now: Date,
@@ -50,7 +46,7 @@ enum FoodSuggestionService {
         var groups: [String: (count: Int, newest: FoodEntry)] = [:]
         for entry in entries where entry.consumedAt >= start && entry.consumedAt <= now {
             let name = trimmed(entry.foodName)
-            guard !name.isEmpty, !isHealthPlaceholder(name: name, amount: entry.amountDescription) else { continue }
+            guard !name.isEmpty, !UnnamedHealthMeal.matches(name: name, amount: entry.amountDescription) else { continue }
 
             let key = "\(name.lowercased())|\(trimmed(entry.amountDescription).lowercased())"
             if let group = groups[key] {

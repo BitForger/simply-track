@@ -186,8 +186,8 @@ final class HealthKitService {
         let localID = (metadata["localEntryID"] as? String).flatMap(UUID.init(uuidString:))
         return CalorieEntryPayload(
             id: localID ?? sampleUUID,
-            foodName: metadata["foodName"] as? String ?? "Health Entry",
-            amountDescription: metadata["amount"] as? String ?? "Imported",
+            foodName: metadata["foodName"] as? String ?? UnnamedHealthMeal.name,
+            amountDescription: metadata["amount"] as? String ?? UnnamedHealthMeal.amount,
             calories: kilocalories,
             consumedAt: start,
             updatedAt: metadata["updatedAt"] as? Date ?? end,

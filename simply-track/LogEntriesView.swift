@@ -523,7 +523,7 @@ private enum LogPreviewData {
 
     static let today = [
         entry("Pandesal", "1 piece", 240, hour: 7, minute: 15),
-        entry("Health Entry", "Imported", 230, hour: 10, minute: 5, fromHealth: true),
+        entry(UnnamedHealthMeal.name, UnnamedHealthMeal.amount, 230, hour: 10, minute: 5, fromHealth: true),
         entry("Chicken adobo", "1 cup", 410, hour: 12, minute: 30)
     ]
 
