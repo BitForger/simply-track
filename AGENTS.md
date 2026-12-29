@@ -560,7 +560,7 @@ Other files:
 - `SettingsSyncTests.swift`: two devices, each with its own store: joining, merging, placeholders, clearing a value, sync turned off for a while.
 - `HealthChangesTests.swift`: which deletions are followed, the first look, erased Health data, anchors, remembered deletions, body values.
 
-Most recent run in this workspace context: 348 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
+Most recent run in this workspace context: 352 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
 
 ## Operational Notes
 
