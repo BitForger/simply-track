@@ -199,21 +199,25 @@ def comments_by_file(names):
     return {name: comments for name, comments in found.items() if comments}
 
 
+def line_count(comments):
+    return sum(comment["last"] - comment["first"] + 1 for comment in comments)
+
+
 def problems(found, baseline):
     messages = []
     for name in sorted(found.keys() | baseline.keys()):
-        count, allowed = len(found.get(name, [])), baseline.get(name, 0)
+        count, allowed = line_count(found.get(name, [])), baseline.get(name, 0)
         if count > allowed:
             messages += [f"{name}:{comment['first']}: error: {ADVICE}" for comment in found[name]]
             if allowed:
-                messages.append(f"{name}: error: {count} comments, the baseline allows {allowed}")
+                messages.append(f"{name}: error: {count} comment lines, the baseline allows {allowed}")
         elif count < allowed:
-            messages.append(f"{name}: error: down to {count} from {allowed}, run Scripts/comments.py update")
+            messages.append(f"{name}: error: down to {count} comment lines from {allowed}, run Scripts/comments.py update")
     return messages
 
 
 def lowered(found, baseline):
-    counts = {name: min(len(found.get(name, [])), allowed) for name, allowed in baseline.items()}
+    counts = {name: min(line_count(found.get(name, [])), allowed) for name, allowed in baseline.items()}
     return {name: count for name, count in sorted(counts.items()) if count}
 
 

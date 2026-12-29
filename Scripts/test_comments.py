@@ -68,6 +68,11 @@ class Ratchet(unittest.TestCase):
         self.assertEqual(len(problems(self.found, {"a.swift": 3})), 1)
         self.assertEqual(len(problems({}, {"gone.swift": 1})), 1)
 
+    def test_a_comment_that_grows_fails(self):
+        grown = {"a.swift": find_comments("// b\n// more\nlet c = 1\n", ".swift")}
+        self.assertEqual(len(problems(grown, {"a.swift": 1})), 2)
+        self.assertEqual(problems(grown, {"a.swift": 2}), [])
+
     def test_lowering_never_raises(self):
         self.assertEqual(lowered(self.found, {"a.swift": 5, "gone.swift": 1}), {"a.swift": 2})
         self.assertEqual(lowered(self.found, {"a.swift": 1}), {"a.swift": 1})

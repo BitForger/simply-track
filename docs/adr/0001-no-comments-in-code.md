@@ -15,7 +15,7 @@ Code in this repository has no comments. That includes documentation comments, `
 - Why it is that way goes into an ADR here.
 - What is wrong with it goes into an issue.
 
-`Scripts/comments.py lint` enforces this, and `.github/workflows/comments.yml` runs it on every pull request. It works as a ratchet: `Scripts/comments-baseline.json` holds the number of comments each file may still have. A file over its number fails. A file under its number also fails until `Scripts/comments.py update` lowers the baseline, and that command never raises one.
+`Scripts/comments.py lint` enforces this, and `.github/workflows/comments.yml` runs it on every pull request. It works as a ratchet: `Scripts/comments-baseline.json` holds the number of comment lines each file may still have. A file over its number fails. A file under its number also fails until `Scripts/comments.py update` lowers the baseline, and that command never raises one.
 
 The `/delete-comment` skill sorts and removes comments that arrive another way, such as a merge.
 
