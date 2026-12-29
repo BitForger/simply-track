@@ -79,8 +79,16 @@ struct WaterTargetCalculator {
     }
 
     static func customTarget(fromInput input: String, units: BodyUnits) -> Double? {
-        guard let value = Double(TargetInput.sanitize(input)) else { return nil }
-        return clampedCustomTarget(WaterVolume.milliliters(fromDisplayValue: value, units: units))
+        milliliters(fromInput: input, units: units).map(clampedCustomTarget)
+    }
+
+    static func typedCustomTarget(_ input: String, units: BodyUnits) -> Double? {
+        guard let value = milliliters(fromInput: input, units: units), value >= customRange.lowerBound else { return nil }
+        return clampedCustomTarget(value)
+    }
+
+    private static func milliliters(fromInput input: String, units: BodyUnits) -> Double? {
+        Double(TargetInput.sanitize(input)).map { WaterVolume.milliliters(fromDisplayValue: $0, units: units) }
     }
 
     static func clampedCustomTarget(_ milliliters: Double) -> Double {

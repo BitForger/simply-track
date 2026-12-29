@@ -134,7 +134,7 @@ struct PrivacySyncSettingsView: View {
         }
         .pasaListBackground()
         .navigationTitle("Privacy & Sync")
-        .onDisappear { saveController.flush(modelContext) }
+        .onDisappear { saveController.commitNow(modelContext) }
         .task { await refreshReminderPermission() }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }

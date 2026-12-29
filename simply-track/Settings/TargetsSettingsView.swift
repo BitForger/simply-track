@@ -20,14 +20,24 @@ struct TargetsSettingsView: View {
     private var dailyTargetTextBinding: Binding<String> {
         Binding(
             get: { dailyTargetInput },
-            set: { dailyTargetInput = TargetInput.sanitize($0) }
+            set: { text in
+                dailyTargetInput = TargetInput.sanitize(text)
+                if isEdited(text, from: profile.dailyCalorieTarget), let typed = TargetInput.typed(daily: text) {
+                    profile.dailyCalorieTarget = typed
+                }
+            }
         )
     }
 
     private var weeklyTargetTextBinding: Binding<String> {
         Binding(
             get: { weeklyTargetInput },
-            set: { weeklyTargetInput = TargetInput.sanitize($0) }
+            set: { text in
+                weeklyTargetInput = TargetInput.sanitize(text)
+                if isEdited(text, from: profile.weeklyCalorieTarget), let typed = TargetInput.typed(weekly: text) {
+                    profile.weeklyCalorieTarget = typed
+                }
+            }
         )
     }
 
@@ -153,10 +163,7 @@ struct TargetsSettingsView: View {
             dailyTargetInput = formattedCalories(profile.dailyCalorieTarget)
             weeklyTargetInput = formattedCalories(profile.weeklyCalorieTarget)
         }
-        .onDisappear {
-            if hasUncommittedTargetEdits { commitTargetFieldEdits() }
-            saveController.flush(modelContext)
-        }
+        .onDisappear(perform: commitTargetFieldEdits)
         .onChange(of: focusedTargetField) { oldValue, newValue in
             if oldValue != nil && newValue == nil {
                 commitTargetFieldEdits()
@@ -172,11 +179,13 @@ struct TargetsSettingsView: View {
             if focusedTargetField != .daily {
                 dailyTargetInput = formattedCalories(newValue)
             }
+            saveController.scheduleSave(modelContext)
         }
         .onChange(of: profile.weeklyCalorieTarget) { _, newValue in
             if focusedTargetField != .weekly {
                 weeklyTargetInput = formattedCalories(newValue)
             }
+            saveController.scheduleSave(modelContext)
         }
         .onChange(of: profile.nutritionGoal) { _, _ in saveController.scheduleSave(modelContext) }
         .onChange(of: profile.weightLossPace) { _, _ in saveController.scheduleSave(modelContext) }
@@ -188,26 +197,21 @@ struct TargetsSettingsView: View {
         }
     }
 
-    private var hasUncommittedTargetEdits: Bool {
-        dailyTargetInput != formattedCalories(profile.dailyCalorieTarget)
-            || weeklyTargetInput != formattedCalories(profile.weeklyCalorieTarget)
+    private func isEdited(_ text: String, from stored: Double) -> Bool {
+        TargetInput.sanitize(text) != TargetInput.sanitize(formattedCalories(stored))
     }
 
     private func commitTargetFieldEdits() {
-        if let daily = TargetInput.clamp(daily: dailyTargetInput) {
+        if isEdited(dailyTargetInput, from: profile.dailyCalorieTarget),
+           let daily = TargetInput.clamp(daily: dailyTargetInput) {
             profile.dailyCalorieTarget = daily
-            dailyTargetInput = formattedCalories(daily)
-        } else {
-            dailyTargetInput = formattedCalories(profile.dailyCalorieTarget)
         }
-
-        if let weekly = TargetInput.clamp(weekly: weeklyTargetInput) {
+        if isEdited(weeklyTargetInput, from: profile.weeklyCalorieTarget),
+           let weekly = TargetInput.clamp(weekly: weeklyTargetInput) {
             profile.weeklyCalorieTarget = weekly
-            weeklyTargetInput = formattedCalories(weekly)
-        } else {
-            weeklyTargetInput = formattedCalories(profile.weeklyCalorieTarget)
         }
-
+        dailyTargetInput = formattedCalories(profile.dailyCalorieTarget)
+        weeklyTargetInput = formattedCalories(profile.weeklyCalorieTarget)
         saveController.commitNow(modelContext)
     }
 

@@ -91,7 +91,7 @@ struct ProfileSettingsView: View {
         }
         .pasaListBackground()
         .navigationTitle("Profile")
-        .onDisappear { saveController.flush(modelContext) }
+        .onDisappear { saveController.commitNow(modelContext) }
         .onChange(of: profile.hasEnteredBody) { _, _ in saveController.scheduleSave(modelContext) }
         .onChange(of: profile.age) { _, _ in saveController.scheduleSave(modelContext) }
         .onChange(of: profile.heightCm) { _, _ in saveController.scheduleSave(modelContext) }

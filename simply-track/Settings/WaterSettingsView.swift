@@ -30,7 +30,12 @@ struct WaterSettingsView: View {
     private var customInputBinding: Binding<String> {
         Binding(
             get: { customInput },
-            set: { customInput = TargetInput.sanitize($0) }
+            set: { text in
+                customInput = TargetInput.sanitize(text)
+                if isCustomTargetEdited(text), let typed = WaterTargetCalculator.typedCustomTarget(text, units: units) {
+                    profile.customWaterTargetMl = typed
+                }
+            }
         )
     }
 
@@ -75,10 +80,7 @@ struct WaterSettingsView: View {
             }
         }
         .onAppear { customInput = formattedCustomTarget }
-        .onDisappear {
-            if hasUncommittedEdit { commitCustomTarget() }
-            saveController.flush(modelContext)
-        }
+        .onDisappear(perform: commitCustomTarget)
         .onChange(of: isCustomFocused) { _, focused in
             if focused {
                 customInput = TargetInput.sanitize(customInput)
@@ -245,13 +247,13 @@ struct WaterSettingsView: View {
         return WaterVolume.numberText(milliliters: custom, units: units)
     }
 
-    private var hasUncommittedEdit: Bool {
+    private func isCustomTargetEdited(_ text: String) -> Bool {
         profile.customWaterTargetMl != nil
-            && TargetInput.sanitize(customInput) != TargetInput.sanitize(formattedCustomTarget)
+            && TargetInput.sanitize(text) != TargetInput.sanitize(formattedCustomTarget)
     }
 
     private func commitCustomTarget() {
-        if hasUncommittedEdit, let typed = WaterTargetCalculator.customTarget(fromInput: customInput, units: units) {
+        if isCustomTargetEdited(customInput), let typed = WaterTargetCalculator.customTarget(fromInput: customInput, units: units) {
             profile.customWaterTargetMl = typed
         }
         customInput = formattedCustomTarget

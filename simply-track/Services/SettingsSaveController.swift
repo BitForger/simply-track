@@ -39,13 +39,4 @@ final class SettingsSaveController {
             print("Warning: Failed to save profile changes: \(error)")
         }
     }
-
-    func flush(_ context: ModelContext) {
-        pendingSaveTask?.cancel()
-        pendingSaveTask = nil
-        Task { @MainActor in
-            await Task.yield()
-            commitNow(context)
-        }
-    }
 }

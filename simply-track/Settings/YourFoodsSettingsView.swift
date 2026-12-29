@@ -171,7 +171,7 @@ struct YourFoodsSettingsView: View {
             }
             .tint(.accentColor)
         }
-        .onDisappear { saveController.flush(modelContext) }
+        .onDisappear { saveController.commitNow(modelContext) }
         .onChange(of: profile.autoSaveToCatalog) { _, _ in saveController.scheduleSave(modelContext) }
         .alert("Couldn't Save Settings", isPresented: $saveController.showingSaveError) {
             Button("OK", role: .cancel) {}
