@@ -93,8 +93,10 @@ def objection(call):
     if len(messages) > len(shown):
         shown.append(f"and {len(messages) - len(shown)} more")
     return "\n".join([
-        f"The pull request was not created: {head or 'this branch'} has comments that Scripts/comments.py lint rejects.",
+        f"The pull request was not created: {head or 'this branch'} at {commit[:7]} has comments that Scripts/comments.py lint rejects.",
         "Run the /delete-comment skill on that branch now, commit and push the result, then create the pull request again.",
+        "Do that once. If this refusal comes back after the sweep, stop and tell the user which comments are left, or that the hook "
+        "is looking at another commit than the one you pushed. Don't sweep again.",
         *shown,
     ])
 

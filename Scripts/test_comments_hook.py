@@ -51,6 +51,14 @@ class PullRequestHook(unittest.TestCase):
         self.assertIn("été.swift:1:", reason)
         self.assertNotIn("d.sh", reason)
 
+    def test_says_which_commit_it_read_and_when_to_stop(self):
+        commit = subprocess.run(
+            ["git", "-C", str(self.repository), "rev-parse", "commented"], check=True, capture_output=True, text=True
+        ).stdout
+        reason = self.tool(head="commented")
+        self.assertIn(f"commented at {commit[:7]}", reason)
+        self.assertIn("Don't sweep again.", reason)
+
     def test_a_clean_branch_passes(self):
         self.assertIsNone(self.tool(head="main"))
         self.assertIsNone(self.tool())

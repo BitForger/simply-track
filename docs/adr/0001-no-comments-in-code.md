@@ -21,6 +21,8 @@ The `/delete-comment` skill sorts and removes comments that arrive another way, 
 
 A Claude Code hook (`.claude/settings.json`, `Scripts/comments_hook.py`) runs before Claude opens a pull request with `gh` or an MCP tool. If the branch has comments the lint rejects, the hook refuses and tells Claude to run the skill first. It refuses instead of running the skill itself, because sorting comments means reading the code and filing issues, and that should happen in the session where someone can see it. It reads the commit the pull request would use, not the working folder, which can be on another branch.
 
+The hook can't loop on its own. It runs once for each attempt, starts nothing and only refuses. So that Claude doesn't keep sweeping and retrying either, the refusal names the commit it read and says to stop after one sweep and tell the user.
+
 ## Consequences
 
 - Xcode's jump bar has no `MARK:` sections and Quick Help has no text for our own types. A file that is hard to move around in is a reason to split it.

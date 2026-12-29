@@ -11,6 +11,8 @@ If the request names files, a folder or a branch, sweep only that. Otherwise swe
 
 If a hook sent you here because it stopped a pull request, sweep the branch it named, commit, push, and then create the pull request again. Its description should say how the comments were sorted and which issues and ADRs came out of it.
 
+Do this once for each pull request. If the hook refuses again after the sweep, the skill can't fix it: either a comment has to stay and needs its number set by hand (see step 2), or the hook read another commit than the one you pushed. Its message names the commit. Stop there and tell the user.
+
 ## 1. List them
 
 ```sh
