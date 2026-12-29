@@ -27,7 +27,11 @@ enum SettingsSummary {
         return "\(WaterVolume.text(milliliters: targetMl, units: units, locale: locale)) a day"
     }
 
-    static func privacyValue(useHealthSync: Bool) -> String {
-        useHealthSync ? "Health on" : "Health off"
+    static func privacyValue(useHealthSync: Bool, iCloudError: PersistenceStatus.PersistenceError? = nil) -> String {
+        switch iCloudError {
+        case .cloudKitQuotaExceeded: "iCloud full"
+        case .cloudKitUnavailable: "iCloud not syncing"
+        case nil: useHealthSync ? "Health on" : "Health off"
+        }
     }
 }

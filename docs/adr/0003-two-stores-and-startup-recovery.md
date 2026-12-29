@@ -30,6 +30,13 @@ ADR-0002 needs two stores. Every earlier build kept everything in `default.store
 - `AppPersistence.enableCloudSync` reopens the stores while the app runs. It never runs recovery, which must not remove files from a store that is open. If it fails, the current container stays.
 - Views are keyed on `AppPersistence.generation`, so they remount against the new container.
 
+**When iCloud is full or can't be opened**
+- The Settings tab gets a badge, the Privacy & Sync row says what is wrong, and the reason is under the iCloud switch. Everything stays usable on the device, so nothing interrupts, covers or moves the app. The banner this replaced covered the title and the Back button of every screen.
+- Turning the switch off clears all three, because then nothing is waiting to sync.
+- Opening the store doesn't contact iCloud, so it succeeds even when iCloud is full. The failure comes later, in the event Core Data posts when an upload ends. `AppPersistence` listens for that from launch, and the reason stays until an upload succeeds.
+- Only `CKError.quotaExceeded` counts, whether it is the error itself, one of the errors by item, or an underlying error. `limitExceeded` is about the size of one request.
+- iOS can report the failure as a bare `partialFailure` with no errors inside. [Developers have reported this, and one sees the full error from iOS 27.2](https://developer.apple.com/forums/thread/830420). A bare one could have any cause, so Pasa says nothing rather than guess.
+
 ## Consequences
 
 - Backup, recovery and the split all assume the stores are in the app's own Application Support folder.
@@ -39,7 +46,13 @@ ADR-0002 needs two stores. Every earlier build kept everything in `default.store
 
 - `simply-track/Models/Schemas/SimplyTrackSchemaV10.swift`
 - `simply-track/Models/Schemas/SimplyTrackSchemaV9.swift`
+- `simply-track/ContentView.swift`
+- `simply-track/Services/CloudStorageQuota.swift`
+- `simply-track/Services/SettingsSummary.swift`
 - `simply-track/Services/StoreLayout.swift`
+- `simply-track/Settings/PrivacySyncSettingsView.swift`
+- `simply-track/SettingsView.swift`
 - `simply-track/simply_trackApp.swift`
+- `simply-trackTests/CloudStorageQuotaTests.swift`
 - `simply-trackTests/StoreLayoutTests.swift`
 - `simply-trackTests/WaterTests.swift`

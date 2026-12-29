@@ -30,6 +30,8 @@ final class SettingsSummaryTests: XCTestCase {
     func testPrivacyValue() {
         XCTAssertEqual(SettingsSummary.privacyValue(useHealthSync: true), "Health on")
         XCTAssertEqual(SettingsSummary.privacyValue(useHealthSync: false), "Health off")
+        XCTAssertEqual(SettingsSummary.privacyValue(useHealthSync: true, iCloudError: .cloudKitQuotaExceeded), "iCloud full")
+        XCTAssertEqual(SettingsSummary.privacyValue(useHealthSync: true, iCloudError: .cloudKitUnavailable), "iCloud not syncing")
     }
 }
 

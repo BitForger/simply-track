@@ -9,6 +9,7 @@ struct PrivacySyncSettingsView: View {
 
     let profile: UserProfile
     let hasHealthKitAccess: Bool
+    let iCloudError: PersistenceStatus.PersistenceError?
     let onRunSetup: () -> Void
     let onRequestHealthKit: () async -> Void
 
@@ -32,6 +33,11 @@ struct PrivacySyncSettingsView: View {
                         Image(systemName: "icloud")
                             .foregroundStyle(Color.pasaWeekly)
                     }
+                }
+                if let reason = iCloudError?.errorDescription {
+                    Text(reason)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             } header: {
                 Text("iCloud")

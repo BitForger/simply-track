@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import CoreData
 import SQLite3
 
 @Observable final class PersistenceStatus {
@@ -12,43 +13,26 @@ import SQLite3
 
     var mode: Mode = .localOnly
     var error: PersistenceError?
-    var isCloudKitQuotaError: Bool = false
 
-    enum PersistenceError: LocalizedError {
+    func recordUpload(error uploadError: (any Error)?) {
+        guard mode == .cloudKitBacked else { return }
+        if let uploadError {
+            if CloudStorageQuota.isExceeded(uploadError) { error = .cloudKitQuotaExceeded }
+        } else if error == .cloudKitQuotaExceeded {
+            error = nil
+        }
+    }
+
+    enum PersistenceError: LocalizedError, Equatable {
         case cloudKitQuotaExceeded
-        case cloudKitUnavailable(String)
-        case localStorageFailed(String)
+        case cloudKitUnavailable
 
         var errorDescription: String? {
             switch self {
             case .cloudKitQuotaExceeded:
-                return "iCloud Storage Full"
-            case .cloudKitUnavailable(let details):
-                return "CloudKit Unavailable: \(details)"
-            case .localStorageFailed(let details):
-                return "Local Storage Error: \(details)"
-            }
-        }
-
-        var failureReason: String? {
-            switch self {
-            case .cloudKitQuotaExceeded:
-                return "You don't have enough iCloud storage space. Free up space in iCloud Settings, then relaunch the app."
+                "iCloud is full. New changes stay on this device until there's room."
             case .cloudKitUnavailable:
-                return "CloudKit sync is unavailable. Data is stored locally on this device."
-            case .localStorageFailed(let details):
-                return details
-            }
-        }
-
-        var recoverySuggestion: String? {
-            switch self {
-            case .cloudKitQuotaExceeded:
-                return "Delete files or photos from iCloud, or upgrade your iCloud storage plan."
-            case .cloudKitUnavailable:
-                return "You can keep using the app locally, or turn CloudKit sync back on in Settings after checking your iCloud account settings."
-            case .localStorageFailed:
-                return "Try restarting the app. If the problem persists, contact support."
+                "Pasa couldn't open iCloud. New changes stay on this device, and it tries again the next time you open Pasa."
             }
         }
     }
@@ -62,9 +46,25 @@ final class AppPersistence {
     let status = PersistenceStatus()
     private(set) var container: ModelContainer
     private(set) var generation = 0
+    @ObservationIgnored private var uploadObserver: (any NSObjectProtocol)?
 
     init() {
+        uploadObserver = Self.observeUploads(status)
         container = simply_trackApp.createModelContainer(persistenceStatus: status)
+    }
+
+    private static func observeUploads(_ status: PersistenceStatus) -> any NSObjectProtocol {
+        NotificationCenter.default.addObserver(
+            forName: NSPersistentCloudKitContainer.eventChangedNotification,
+            object: nil,
+            queue: .main
+        ) { [weak status] notification in
+            let event = notification.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
+            guard let event = event as? NSPersistentCloudKitContainer.Event,
+                  event.type == .export, event.endDate != nil else { return }
+            let error = event.error
+            MainActor.assumeIsolated { status?.recordUpload(error: error) }
+        }
     }
 
     @discardableResult
@@ -80,7 +80,6 @@ final class AppPersistence {
             }
             status.mode = .cloudKitBacked
             status.error = nil
-            status.isCloudKitQuotaError = false
             generation += 1
         }
         UserDefaults.standard.set(true, forKey: simply_trackApp.cloudKitPersistenceEnabledKey)
@@ -243,13 +242,6 @@ struct simply_trackApp: App {
         }
     }
 
-    private static func isCloudKitQuotaError(_ error: Error) -> Bool {
-        let nsError = error as NSError
-        let isQuotaCode = nsError.code == 5 || nsError.code == 10
-        let isCloudKitDomain = nsError.domain == "CKErrorDomain" || nsError.domain == "com.apple.cloudkit.error"
-        return isQuotaCode && isCloudKitDomain
-    }
-
     private static var isCloudKitPersistenceEnabled: Bool {
         UserDefaults.standard.bool(forKey: cloudKitPersistenceEnabledKey)
     }
@@ -289,20 +281,13 @@ struct simply_trackApp: App {
                 let container = try makeCloudKitContainer()
                 persistenceStatus.mode = .cloudKitBacked
                 persistenceStatus.error = nil
-                persistenceStatus.isCloudKitQuotaError = false
                 print("INFO: Successfully initialized CloudKit-backed store")
                 return container
             } catch {
-                let isQuotaError = Self.isCloudKitQuotaError(error)
-                persistenceStatus.isCloudKitQuotaError = isQuotaError
-
-                if isQuotaError {
-                    print("ERROR: CloudKit storage quota exceeded: \(error)")
-                    persistenceStatus.error = .cloudKitQuotaExceeded
-                } else {
-                    print("WARNING: Failed to open CloudKit-backed SwiftData store: \(error)")
-                    persistenceStatus.error = .cloudKitUnavailable(error.localizedDescription)
-                }
+                print("WARNING: Failed to open CloudKit-backed SwiftData store: \(error)")
+                persistenceStatus.error = CloudStorageQuota.isExceeded(error)
+                    ? .cloudKitQuotaExceeded
+                    : .cloudKitUnavailable
             }
         }
 
@@ -330,13 +315,11 @@ struct simply_trackApp: App {
                 if !useCloudKit {
                     persistenceStatus.error = nil
                 }
-                persistenceStatus.isCloudKitQuotaError = false
                 print("INFO: Successfully recovered local-only persistent store after cleanup")
                 return recoveredContainer
             } catch {
                 print("ERROR: Local persistent store recovery failed: \(error)")
                 persistenceStatus.mode = .localOnly
-                persistenceStatus.error = .localStorageFailed(error.localizedDescription)
                 preconditionFailure("Could not create a persistent ModelContainer after local storage recovery failure: \(error)")
             }
         }

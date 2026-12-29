@@ -67,6 +67,7 @@ pasa/
 ├── Services/
 │   ├── CalorieSummaryCalculator.swift
 │   ├── CatalogSeeder.swift
+│   ├── CloudStorageQuota.swift
 │   ├── DishCalculator.swift
 │   ├── FirstUseDay.swift
 │   ├── FoodEntryDeletionService.swift
@@ -461,7 +462,7 @@ The root is a short list: four links with a value each (Profile, Targets, Water,
 - `TargetsSettingsView`: Your Targets (daily and weekly fields, "Done" while one is focused), Goal, Recommendations, Active Calories. Field text is clamped by `TargetInput` (800–6,000 and 5,600–42,000). Leaving the page with a field focused commits the text before the save is flushed. Field widths scale with Dynamic Type.
 - `WaterSettingsView`: Track water; then, only when on, today's total, How It Adds Up (hidden with an own number), Adjust For (Heat where you are, climate, sweat, Active days, which needs Health sync) and Use my own number, with the estimate disclaimer and source link.
 - `WaterReminderSection` (between Adjust For and Use my own number): Remind me when I'm behind, From, Until, At most. Turning it on asks for notification permission and stays off if refused. It shares `NotificationPermissionNotice` with Privacy & Sync.
-- `PrivacySyncSettingsView`: iCloud, Apple Health (the Health toggle with its reason or Allow Health Access row right under it), Reminders (permission-aware message, then a switch and time per meal while reminders are on), Setup (Run Setup Again).
+- `PrivacySyncSettingsView`: iCloud (the switch, with a reason under it when iCloud is full or couldn't be opened), Apple Health (the Health toggle with its reason or Allow Health Access row right under it), Reminders (permission-aware message, then a switch and time per meal while reminders are on), Setup (Run Setup Again).
 - `YourFoodsSettingsView` (opened from Kitchen): Saving (auto-save toggle), Apple Health import (reason rows from `ImportBlockReason`), the saved foods, which open `FoodEditorSheet` on a tap, with swipe to delete and Edit. A food that isn't in iCloud says "On this device", and its editor has Save in iCloud, off by default. The import sheet is presented from this page.
 - `SettingsSaveController` (`@Observable`, owned by the root and passed to each destination with `.environment`; pushed pages don't inherit environment set inside the list) owns the debounced save, the immediate save, the flush on `onDisappear` and the "Couldn't Save Settings" alert state. Every page attaches `.onChange` save hooks for its own fields and its own alert.
 - `HealthFoodImportModel` (`@Observable`, owned by `KitchenView`) holds the scan state, the 10-minute cache and the status message, so the cache survives leaving Your Foods.
@@ -483,6 +484,7 @@ The root is a short list: four links with a value each (Profile, Targets, Water,
   - removes stale SQLite sidecars, only of a store that doesn't open by itself
   - retries local container creation
 - `AppPersistence` owns the container and `PersistenceStatus`, both passed through the environment. `enableCloudSync()` reopens the same store with iCloud while the app runs and bumps `generation`, which remounts the views. It never runs the recovery above, which must not touch sidecar files while a container is open.
+- Opening the store never contacts iCloud, so a full iCloud account shows up later, as a failed upload. `AppPersistence` listens for those events, and `PersistenceStatus.recordUpload(error:)` keeps `error` set until an upload succeeds. `CloudStorageQuota.isExceeded(_:)` finds the reason in nested errors. If iOS leaves it out, nothing is reported. While iCloud sync is on, `ContentView` passes `error` to Settings as `iCloudError`: a "!" badge on the Settings tab, "iCloud full" with a mark on the Privacy & Sync row, and the reason under the iCloud switch. Nothing covers or moves the app.
 
 ## Schema and Migration
 
@@ -528,7 +530,7 @@ Other files:
 - `SteamTallyGeometryTests.swift`: default vs accessibility bowl geometry, stroke spacing and containment, stroke height.
 - `DailyLimitTests.swift`: `burnMultiplier`, `dailyLimit` with and without active calories, `remainingAfterMeal` (left, over, other day, no limit, zero limit, no calories).
 - `WeekConsistencyTests.swift`: the worked examples (Sunday, normal midweek, forgotten day, heavy start, Saturday party, burn bonus, weekly target ≠ 7 × daily), band and boundary cases, zero/negative target guards, and the bowl's VoiceOver text ("Tuesday not logged").
-- `SettingsSummaryTests.swift`: root values, target clamping, debounced/immediate/flush saves.
+- `SettingsSummaryTests.swift`: root values (including an iCloud problem), target clamping, debounced/immediate/flush saves.
 - `TodayStrokeAnimationTests.swift`: none / grow / cross-fade planning.
 - `ReminderManagerTests.swift`: scheduling without prompting, turning off, per-meal times, and the saved schedule.
 - `WaterReminderTests.swift`: schedule defaults and clamping, planner (pace, slack, hour pause, future days, amount cap, DST), manager (meal requests untouched, removal, prompting, overlap) and the notification actions.
@@ -545,6 +547,7 @@ Other files:
 - `WaterHealthTests.swift`: sample mapping, merge, what needs pushing, deleted water not returning, switches, access and when it's asked for.
 - `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun, Cancel and a restore write.
 - `YourFoodsTests.swift`: imported and re-logged Health foods staying on the device, editing with and without Save in iCloud, deleting.
+- `CloudStorageQuotaTests.swift`: which upload errors mean a full iCloud account, and the reason coming and going with them.
 - `StoreLayoutTests.swift`: on-disk V8, V9 and iCloud-mode stores splitting with nothing lost, an interrupted and a failed split, iCloud on and off, and what each file holds.
 - `SettingsSyncTests.swift`: two devices, each with its own store: joining, merging, placeholders, clearing a value, sync turned off for a while.
 - `HealthChangesTests.swift`: which deletions are followed, the first look, erased Health data, anchors, remembered deletions, body values.

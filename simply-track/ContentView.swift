@@ -6,6 +6,7 @@ struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
     @Environment(PersistenceStatus.self) private var persistenceStatus
+    @AppStorage("useCloudKitPersistence") private var useCloudKitPersistence = false
     @Query private var profiles: [UserProfile]
     @Query(sort: \FoodEntry.consumedAt, order: .reverse) private var entries: [FoodEntry]
     @Query(sort: \FoodCatalogItem.name) private var foodCatalog: [FoodCatalogItem]
@@ -64,11 +65,14 @@ struct ContentView: View {
         )
     }
 
+    private var iCloudError: PersistenceStatus.PersistenceError? {
+        useCloudKitPersistence ? persistenceStatus.error : nil
+    }
+
     private var savedFoods: [any SavedFood] { foodCatalog + onDeviceFoods }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            TabView {
+        TabView {
             NavigationViewWrapper {
                 HomeDashboardView(
                     entries: entries,
@@ -144,17 +148,14 @@ struct ContentView: View {
                         _ = await authorizeAndSyncHealthKit()
                     },
                     hasHealthKitAccess: syncCoordinator.hasHealthKitAccess,
+                    iCloudError: iCloudError,
                     todayActiveCalories: dailyActiveCaloriesBurned
                 )
             }
             .tabItem {
                 Label("Settings", systemImage: "gear")
             }
-            }
-            
-            if let error = persistenceStatus.error {
-                PersistenceStatusBannerView(error: error, status: persistenceStatus)
-            }
+            .badge(iCloudError == nil ? nil : Text("!"))
         }
         .tint(.accentColor)
         .waterWidgetSync(profile: profile, entries: waterEntries, activeCalories: dailyActiveCaloriesBurned, day: currentDay)
@@ -535,56 +536,6 @@ struct ContentView: View {
 }
 
 
-
-private struct PersistenceStatusBannerView: View {
-    let error: PersistenceStatus.PersistenceError
-    let status: PersistenceStatus
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                Image(systemName: status.isCloudKitQuotaError ? "icloud.slash" : "exclamationmark.circle.fill")
-                    .foregroundStyle(status.isCloudKitQuotaError ? Color.pasaBelow : Color.pasaAbove)
-                    .font(.title3)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(error.errorDescription ?? "Storage Error")
-                        .font(.headline)
-
-                    Text(modeDescription)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-            }
-
-            if let failureReason = error.failureReason {
-                Text(failureReason)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            if let recoverySuggestion = error.recoverySuggestion {
-                Text(recoverySuggestion)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .padding()
-        .background(Color.pasaCard)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-    }
-
-    private var modeDescription: String {
-        switch status.mode {
-        case .cloudKitBacked:
-            return "CloudKit sync is active for this device."
-        case .localOnly:
-            return "The app is using local on-disk storage, so changes stay on this device unless CloudKit sync is enabled."
-        }
-    }
-}
 
 #Preview {
     ContentView()
