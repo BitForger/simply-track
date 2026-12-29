@@ -4,7 +4,6 @@ import SwiftData
 struct OnboardingSignals: Equatable {
     var onboardingDone = false
     var interrupted = false
-    /// A profile finished setup, here or on another device.
     var quickStartDone = false
     var ranBefore = false
     var hasEntries = false

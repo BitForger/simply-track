@@ -1,10 +1,6 @@
 import Foundation
 import SwiftData
 
-/// The one place a `UserProfile` is chosen, created and de-duplicated.
-///
-/// Older builds could insert several profiles on first launch, and iCloud can bring a second one in from
-/// another device. The store picks the best one and deletes another only when nothing would be lost.
 enum ProfileStore {
     /// What a profile holds when nobody has set a target: the Mifflin-St Jeor TDEE of the init defaults.
     static let factoryDailyTarget = 2335.78125
@@ -61,8 +57,6 @@ enum ProfileStore {
         return score
     }
 
-    /// The profile to show and edit. Ties keep the first one, which is the one earlier builds showed.
-    /// Two finished profiles are ordered by ID instead, so every device picks the same one.
     static func best(in profiles: [UserProfile]) -> UserProfile? {
         guard var best = profiles.first else { return nil }
         for candidate in profiles.dropFirst() {

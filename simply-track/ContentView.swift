@@ -247,7 +247,6 @@ struct ContentView: View {
         }
     }
 
-    /// In order: the profile, legacy preferences, entry repair, Suggested foods, reminder, Health.
     private func runLaunchTasks() async {
         let profile = ProfileStore.current(in: modelContext, newProfileUsesHealth: syncCoordinator.hasHealthKitAccess)
         LegacyProfilePreferencesMigrationService.migrateIfNeeded(profile: profile)

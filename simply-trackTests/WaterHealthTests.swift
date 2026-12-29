@@ -172,7 +172,6 @@ final class WaterHealthTests: XCTestCase {
     func testADrinkImportedOnTwoDevicesCountsAndSyncsOnce() async throws {
         let context = try makeContext()
         let id = UUID()
-        // iCloud brought a second record with the same ID; this device's copy was edited since.
         context.insert(WaterEntry(id: id, milliliters: 250, consumedAt: now, updatedAt: now - 60))
         context.insert(WaterEntry(id: id, milliliters: 300, consumedAt: now, updatedAt: now))
 
