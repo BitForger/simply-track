@@ -63,6 +63,40 @@ enum DishCalorieText {
     }
 }
 
+struct DishAddButtonFollower: Equatable {
+    struct Form: Equatable {
+        var focus: EntryFormField?
+        var ingredientCount = 0
+        var entry = IngredientDraft()
+    }
+
+    struct Layout: Equatable {
+        var visibleHeight: CGFloat
+        var contentHeight: CGFloat
+    }
+
+    private var isFollowing = false
+    private var hasTyped = false
+
+    mutating func scrolls(afterFormChangeFrom old: Form, to new: Form) -> Bool {
+        guard old.focus != new.focus || old.ingredientCount != new.ingredientCount else {
+            hasTyped = true
+            return false
+        }
+        isFollowing = new.focus != nil
+        hasTyped = false
+        return isFollowing
+    }
+
+    func scrolls(afterLayoutChangeFrom old: Layout, to new: Layout) -> Bool {
+        isFollowing && (!hasTyped || old.visibleHeight != new.visibleHeight)
+    }
+
+    mutating func userScrolled() {
+        isFollowing = false
+    }
+}
+
 struct DishIngredientAddRows: View {
     static let actionRowID = "ingredientAction"
 

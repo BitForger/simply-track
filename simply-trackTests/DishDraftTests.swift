@@ -135,6 +135,37 @@ final class DishDraftTests: XCTestCase {
         }
     }
 
+    private typealias Follower = DishAddButtonFollower
+    private let open = Follower.Layout(visibleHeight: 690, contentHeight: 580)
+    private let withKeyboard = Follower.Layout(visibleHeight: 390, contentHeight: 580)
+    private let withSuggestions = Follower.Layout(visibleHeight: 390, contentHeight: 760)
+
+    func testAddButtonIsFollowedWhileTheKeyboardOpens() {
+        var follower = Follower()
+        XCTAssertFalse(follower.scrolls(afterLayoutChangeFrom: open, to: withKeyboard))
+        XCTAssertTrue(follower.scrolls(afterFormChangeFrom: .init(), to: .init(focus: .name)))
+        XCTAssertTrue(follower.scrolls(afterLayoutChangeFrom: open, to: withKeyboard))
+        XCTAssertTrue(follower.scrolls(afterFormChangeFrom: .init(focus: .name), to: .init(focus: .name, ingredientCount: 1)))
+        XCTAssertFalse(follower.scrolls(afterFormChangeFrom: .init(focus: .name), to: .init()))
+        XCTAssertFalse(follower.scrolls(afterLayoutChangeFrom: withKeyboard, to: open))
+    }
+
+    func testSuggestionsDoNotScrollTheFieldAway() {
+        var follower = Follower()
+        XCTAssertTrue(follower.scrolls(afterFormChangeFrom: .init(), to: .init(focus: .name)))
+        XCTAssertFalse(follower.scrolls(afterFormChangeFrom: .init(focus: .name), to: .init(focus: .name, entry: typed("R", ""))))
+        XCTAssertFalse(follower.scrolls(afterLayoutChangeFrom: withKeyboard, to: withSuggestions))
+        XCTAssertTrue(follower.scrolls(afterLayoutChangeFrom: open, to: withKeyboard))
+    }
+
+    func testDraggingTheFormStopsFollowing() {
+        var follower = Follower()
+        XCTAssertTrue(follower.scrolls(afterFormChangeFrom: .init(), to: .init(focus: .name)))
+        follower.userScrolled()
+        XCTAssertFalse(follower.scrolls(afterLayoutChangeFrom: withKeyboard, to: open))
+        XCTAssertTrue(follower.scrolls(afterFormChangeFrom: .init(focus: .name), to: .init(focus: .amount)))
+    }
+
     func testNewDishIsInserted() throws {
         let context = try makeContext()
         var draft = validDraft()

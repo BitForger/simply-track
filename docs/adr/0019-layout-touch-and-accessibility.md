@@ -17,7 +17,8 @@ Pasa uses system lists and forms. These are the places where the default didn't 
 
 **Text sizes**
 - At accessibility sizes, labels with a value and a stepper stack, and a reminder's time goes under its name.
-- The dish editor doesn't scroll to its Add button at those sizes. The rows don't fit together, and the field being typed in would scroll away.
+- The dish editor keeps its Add button above the keyboard by scrolling when the visible area changes, not after a delay. It stops as soon as someone drags the form, and suggestions that appear while typing don't scroll it, because the field being typed in would move away. `DishAddButtonFollower` holds these rules.
+- The dish editor doesn't scroll to its Add button at accessibility sizes. The rows don't fit together, and the field being typed in would scroll away.
 - Quantity and Add share a row, so both stay above the keyboard.
 - The restore screen scrolls only when the largest text doesn't fit, and stays centered otherwise.
 

@@ -30,6 +30,7 @@ struct DishEditorSheet: View {
     @State private var confirmingDiscard = false
     @State private var confirmingDelete = false
     @State private var failure: Failure?
+    @State private var follower = DishAddButtonFollower()
     @FocusState private var focus: EntryFormField?
 
     init(editing: Dish? = nil, foodCatalog: [any SavedFood], onDeleted: @escaping () -> Void = {}) {
@@ -45,6 +46,10 @@ struct DishEditorSheet: View {
     }
 
     private var isChanged: Bool { draft.isChanged(from: original) }
+
+    private var addForm: DishAddButtonFollower.Form {
+        .init(focus: focus, ingredientCount: draft.ingredients.count, entry: draft.entry)
+    }
 
     var body: some View {
         NavigationStack {
@@ -63,11 +68,19 @@ struct DishEditorSheet: View {
                 }
                 .pasaListBackground()
                 .scrollDismissesKeyboard(.interactively)
-                .onChange(of: focus) { _, field in
-                    if field != nil { showAddButton(proxy) }
+                .onChange(of: addForm) { old, new in
+                    if follower.scrolls(afterFormChangeFrom: old, to: new) { showAddButton(proxy) }
                 }
-                .onChange(of: draft.ingredients.count) { _, _ in
-                    if focus != nil { showAddButton(proxy) }
+                .onScrollGeometryChange(for: DishAddButtonFollower.Layout.self) { scroll in
+                    DishAddButtonFollower.Layout(
+                        visibleHeight: scroll.containerSize.height - scroll.contentInsets.top - scroll.contentInsets.bottom,
+                        contentHeight: scroll.contentSize.height
+                    )
+                } action: { old, new in
+                    if follower.scrolls(afterLayoutChangeFrom: old, to: new) { showAddButton(proxy) }
+                }
+                .onScrollPhaseChange { _, phase in
+                    if phase == .interacting { follower.userScrolled() }
                 }
             }
             .navigationTitle(editing == nil ? "New Dish" : "Edit Dish")
@@ -260,10 +273,7 @@ struct DishEditorSheet: View {
 
     private func showAddButton(_ proxy: ScrollViewProxy) {
         guard !dynamicTypeSize.isAccessibilitySize else { return }
-        Task {
-            try? await Task.sleep(for: .milliseconds(400))
-            withAnimation { proxy.scrollTo(DishIngredientAddRows.actionRowID, anchor: .bottom) }
-        }
+        withAnimation { proxy.scrollTo(DishIngredientAddRows.actionRowID, anchor: .bottom) }
     }
 
     private func addIngredient() {
