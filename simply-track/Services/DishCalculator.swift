@@ -29,9 +29,8 @@ enum DishCalculator {
         return calories
     }
 
-    static func payload(for dish: Dish, portion: Double, consumedAt: Date) -> AddFoodEntryPayload? {
-        guard let perServing = dish.caloriesPerServing,
-              let calories = loggedCalories(perServing: perServing, portion: portion) else { return nil }
+    static func payload(for dish: DishPortionSnapshot, portion: Double, consumedAt: Date) -> AddFoodEntryPayload? {
+        guard let calories = loggedCalories(perServing: dish.caloriesPerServing, portion: portion) else { return nil }
         return AddFoodEntryPayload(
             foodName: dish.name,
             amountDescription: servingsText(portion),

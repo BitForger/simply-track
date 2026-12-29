@@ -22,13 +22,23 @@ final class DishPortionTests: XCTestCase {
         XCTAssertNil(portion.reason)
     }
 
-    func testQuickPortionsLogWhatDishCalculatorWould() throws {
+    func testEveryQuickPortionLogsAPlainEntryThatIsNotSavedToYourFoods() throws {
         var portion = try portion()
-        for value in DishCalculator.quickPortions {
+        let expected: [(amount: String, calories: Double)] = [
+            ("½ serving", 189), ("1 serving", 377), ("1½ servings", 566), ("2 servings", 754)
+        ]
+        XCTAssertEqual(DishCalculator.quickPortions.count, expected.count)
+        for (value, logged) in zip(DishCalculator.quickPortions, expected) {
             portion.choice = .quick(value)
             XCTAssertEqual(
                 portion.payload(now: now),
-                DishCalculator.payload(for: try dish(), portion: value, consumedAt: now)
+                AddFoodEntryPayload(
+                    foodName: "Chicken Adobo",
+                    amountDescription: logged.amount,
+                    calories: logged.calories,
+                    consumedAt: now,
+                    saveToCatalog: false
+                )
             )
         }
         portion.choice = .quick(1.5)

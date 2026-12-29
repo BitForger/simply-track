@@ -48,14 +48,9 @@ struct DishPortion {
     }
 
     func payload(now: Date) -> AddFoodEntryPayload? {
-        guard let servings, let calories else { return nil }
-        return AddFoodEntryPayload(
-            foodName: dish.name,
-            amountDescription: DishCalculator.servingsText(servings),
-            calories: calories,
-            consumedAt: min(chosenTime ?? now, now),
-            saveToCatalog: false
-        )
+        servings.flatMap {
+            DishCalculator.payload(for: dish, portion: $0, consumedAt: min(chosenTime ?? now, now))
+        }
     }
 
     var buttonTitle: String {

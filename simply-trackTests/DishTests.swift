@@ -32,16 +32,6 @@ final class DishTests: XCTestCase {
         XCTAssertNil(DishCalculator.loggedCalories(perServing: 300, portion: 0))
     }
 
-    func testPayloadIsAPlainEntryThatIsNotSavedToYourFoods() throws {
-        let time = Date(timeIntervalSince1970: 1_000)
-        let payload = try XCTUnwrap(DishCalculator.payload(for: dish(), portion: 1.5, consumedAt: time))
-        XCTAssertEqual(payload.foodName, "Chicken Adobo")
-        XCTAssertEqual(payload.amountDescription, "1½ servings")
-        XCTAssertEqual(payload.calories, 566)
-        XCTAssertEqual(payload.consumedAt, time)
-        XCTAssertFalse(payload.saveToCatalog)
-    }
-
     func testIngredientsRoundTrip() throws {
         XCTAssertEqual(DishIngredients.decode(try DishIngredients.encode(adobo)), adobo)
         XCTAssertEqual(DishIngredients.decode(try DishIngredients.encode([])), [])
@@ -52,7 +42,7 @@ final class DishTests: XCTestCase {
             let dish = Dish(name: "From the future", servings: 2, ingredientsData: data)
             XCTAssertNil(dish.ingredients)
             XCTAssertNil(dish.caloriesPerServing)
-            XCTAssertNil(DishCalculator.payload(for: dish, portion: 1, consumedAt: .now))
+            XCTAssertNil(DishPortionSnapshot(dish))
             XCTAssertTrue(FoodSuggestionService.dishMatches([dish], query: "").isEmpty)
         }
     }
