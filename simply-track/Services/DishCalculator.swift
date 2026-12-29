@@ -1,10 +1,8 @@
 import Foundation
 
 extension Dish {
-    /// Nil when this version of Pasa can't read them. Such a dish can't be logged or edited, only deleted.
     var ingredients: [DishIngredient]? { DishIngredients.decode(ingredientsData) }
 
-    /// Exact, not rounded. Nil when the ingredients can't be read.
     var caloriesPerServing: Double? {
         ingredients.flatMap { DishCalculator.caloriesPerServing($0, servings: servings) }
     }
@@ -24,7 +22,6 @@ enum DishCalculator {
         return totalCalories(ingredients) / servings
     }
 
-    /// What logging this many servings adds. Rounded once, after multiplying. Nil when an entry can't hold it.
     static func loggedCalories(perServing: Double, portion: Double) -> Double? {
         let calories = (perServing * portion).rounded()
         guard portion > 0, calories >= FoodEntryFormValidation.minCalories,
@@ -32,8 +29,6 @@ enum DishCalculator {
         return calories
     }
 
-    /// The entry for a portion of a dish. It's a snapshot, so later edits to the dish leave it alone, and it's
-    /// never saved to Your Foods, where it would be a second copy.
     static func payload(for dish: Dish, portion: Double, consumedAt: Date) -> AddFoodEntryPayload? {
         guard let perServing = dish.caloriesPerServing,
               let calories = loggedCalories(perServing: perServing, portion: portion) else { return nil }
@@ -56,7 +51,6 @@ enum DishCalculator {
     }
 
     static func servingsText(_ value: Double, locale: Locale = .current) -> String {
-        // Compared as shown, so 1.001 doesn't read "1 servings".
         let shown = (value * 100).rounded() / 100
         return "\(quantityText(shown, locale: locale)) \(shown <= 1 ? "serving" : "servings")"
     }

@@ -1,7 +1,6 @@
 import SwiftUI
 import SwiftData
 
-/// Shown while iCloud brings the targets, foods and dishes back. It creates nothing.
 struct RestoreWaitingView: View {
     let onFinish: (_ hasArrived: Bool) -> Void
 
@@ -10,7 +9,6 @@ struct RestoreWaitingView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var markHeight: CGFloat = 88
 
     var body: some View {
-        // Scrolls only when the largest text sizes don't fit, and stays centered otherwise.
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 16) {

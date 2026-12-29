@@ -1,10 +1,5 @@
 import SwiftUI
 
-/// The app icon's mark: three tally strokes of steam, struck through, over a half-circle bowl.
-///
-/// The numbers match the icon that ships (`AppIcon.icon`, including its layer offsets), in its
-/// 1024 × 1024 box. The older SVGs in `IconAssets/TallyBowl` place the strokes and bowl differently.
-/// Size it with a height; the width follows.
 struct PasaMark: View {
     private static let strokes: [(x: CGFloat, top: CGFloat)] = [(432, 255), (512.5, 220), (595, 255)]
     private static let strokeBase: CGFloat = 495

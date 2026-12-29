@@ -17,7 +17,6 @@ final class HealthChangesTests: XCTestCase {
         XCTAssertTrue(HealthDeletions.candidates(among: entries, deletedSampleIDs: [], hasEarlierAnchor: true).isEmpty)
     }
 
-    /// Meals deleted in Health before Pasa followed deletions were kept, and stay.
     func testTheFirstLookDeletesNothing() {
         XCTAssertTrue(HealthDeletions.candidates(among: entries(3), deletedSampleIDs: ["sample-1"], hasEarlierAnchor: false).isEmpty)
     }

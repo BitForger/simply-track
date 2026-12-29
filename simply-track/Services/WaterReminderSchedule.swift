@@ -1,6 +1,5 @@
 import Foundation
 
-/// When water reminders may arrive. Kept in UserDefaults, so each device has its own.
 nonisolated struct WaterReminderSchedule: Codable, Equatable, Sendable {
     static let defaultsKey = "waterReminderSchedule"
     static let maxPerDayChoices = 2...6
@@ -58,7 +57,6 @@ nonisolated struct WaterReminderSchedule: Codable, Equatable, Sendable {
         }
     }
 
-    /// A time on a fixed winter day, so a daylight saving change can't shift it.
     static func time(minutes: Int, calendar: Calendar = .current) -> Date {
         let day = Date(timeIntervalSinceReferenceDate: 0)
         return calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day) ?? day

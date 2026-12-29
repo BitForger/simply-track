@@ -106,7 +106,6 @@ enum HealthImportCandidateService {
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    /// Leaves out foods named like a dish: Pasa's own logged dishes come back from Health.
     static func excluding<Item>(_ dishNames: [String], from items: [Item], name: (Item) -> String) -> [Item] {
         let dishKeys = Set(dishNames.map { normalizedKey($0) })
         return items.filter { !dishKeys.contains(normalizedKey(name($0))) }

@@ -40,9 +40,6 @@ enum ProfileStore {
         abs(lhs - rhs) < tolerance
     }
 
-    /// Entered data outranks a finished setup, which outranks settings someone switched.
-    /// `useHealthSync` is left out: older builds defaulted it on and this one defaults it off, so it
-    /// says nothing about which profile the person used.
     private static func score(_ profile: UserProfile) -> Int {
         var score = 0
         if hasOwnData(profile) { score += 100_000 }
@@ -70,8 +67,6 @@ enum ProfileStore {
         return best
     }
 
-    /// True only when deleting `loser` cannot lose anything: it holds nothing a person entered, no
-    /// setting is switched in it that `winner` doesn't also have, and `winner` holds its water choices.
     static func isRedundant(_ loser: UserProfile, keeping winner: UserProfile) -> Bool {
         guard hasDefaultMetabolismAndGoal(loser) else { return false }
 
@@ -111,8 +106,6 @@ enum ProfileStore {
         return winner
     }
 
-    /// The profile to use, creating one if the store has none. New profiles start with Health sync off
-    /// unless this device already had Health access.
     @discardableResult
     static func current(in context: ModelContext, newProfileUsesHealth: Bool = false) -> UserProfile {
         if let existing = deduplicate(in: context) { return existing }

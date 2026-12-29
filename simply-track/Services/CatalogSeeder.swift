@@ -18,9 +18,6 @@ enum CatalogSeeder {
         }
     }
 
-    /// Each device seeds its own copy, so iCloud can leave two of every Suggested food. Removes copies
-    /// that match in name, amount and calories, keeping the lowest ID so every device keeps the same one.
-    /// Your Foods are never touched.
     static func removeDuplicateSuggestions(in context: ModelContext) {
         let suggested = FetchDescriptor<FoodCatalogItem>(predicate: #Predicate { !$0.isUserAdded })
         guard let items = try? context.fetch(suggested) else { return }

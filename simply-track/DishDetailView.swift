@@ -2,9 +2,7 @@ import SwiftData
 import SwiftUI
 
 extension ModelContext {
-    /// Deletes and saves. A failed save puts the model back.
     func deleteAndSave(_ model: some PersistentModel) throws {
-        // Saved first, so the rollback can only take back the delete.
         try save()
         delete(model)
         do {
@@ -20,7 +18,6 @@ struct DishDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    // Queried here: a pushed page doesn't reliably hear of changes to what its parent passed in.
     @Query private var matches: [Dish]
     @Query private var entries: [FoodEntry]
     @ScaledMetric(relativeTo: .body) private var stepNumberSize: CGFloat = 28

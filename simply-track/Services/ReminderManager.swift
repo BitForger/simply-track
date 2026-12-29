@@ -36,8 +36,6 @@ nonisolated struct SystemNotificationCenter: ReminderNotificationCenter {
     }
 }
 
-/// Schedules the reminders in `ReminderSchedule`. It never changes the preference: `UserProfile.enableReminders` is
-/// shared between devices, while permission to notify belongs to each one.
 actor ReminderManager {
     enum ReminderUpdateStatus {
         case scheduled
@@ -65,7 +63,6 @@ actor ReminderManager {
         self.loadSchedule = loadSchedule
     }
 
-    /// Never shows a prompt.
     func permission() async -> Permission {
         switch await center.authorizationStatus() {
         case .notDetermined: .notAsked
@@ -74,7 +71,6 @@ actor ReminderManager {
         }
     }
 
-    /// Pass `promptIfNeeded: false` anywhere the user didn't just ask for a reminder.
     func updateReminderSchedule(enabled: Bool, promptIfNeeded: Bool = true) async -> ReminderUpdateStatus {
         guard enabled else {
             removeAll()
@@ -97,13 +93,11 @@ actor ReminderManager {
 
         for meal in ReminderMeal.allCases {
             center.removePending(identifier: meal.notificationIdentifier)
-            // Read for each meal: the schedule can change while an earlier one is being added.
             let schedule = loadSchedule()
             guard schedule.isOn(meal) else { continue }
             do {
                 try await center.add(Self.request(for: meal, minutes: schedule.minutes(for: meal)))
             } catch {
-                // All or nothing, so a failed setup leaves no reminder behind.
                 removeAll()
                 return .error(error)
             }

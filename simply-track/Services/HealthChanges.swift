@@ -4,7 +4,6 @@ import HealthKit
 struct HealthChanges<Payload> {
     var added: [Payload] = []
     var deletedSampleIDs: Set<String> = []
-    /// Where the next look starts. Save it only after the changes are in the store.
     var anchor: Data?
 
     static func read(
@@ -25,13 +24,6 @@ struct HealthChanges<Payload> {
 }
 
 enum HealthDeletions {
-    /// - Parameters:
-    ///   - entries: every local entry's ID and the Health sample it was last matched with.
-    ///   - hasEarlierAnchor: false on the first look, where Health also lists deletions from before Pasa followed
-    ///     them. Those entries were kept until now, so they stay.
-    ///
-    /// Health losing most of its data at once isn't someone deleting meals: it's Health data being erased, or
-    /// Health's iCloud sync being switched off with "Delete from iPhone". Pasa keeps its own copy then.
     static func candidates(
         among entries: [(id: UUID, sampleID: String?)],
         deletedSampleIDs: Set<String>,
@@ -45,8 +37,6 @@ enum HealthDeletions {
     }
 }
 
-/// Remembers how far Pasa has read Health's changes. The file is left out of backups: an anchor belongs to one
-/// device's Health data, and a restored phone must read its history afresh.
 struct HealthAnchorStore {
     enum Kind: String {
         case meals, water
@@ -76,8 +66,6 @@ struct HealthAnchorStore {
     }
 }
 
-/// IDs of Pasa's own entries deleted here, so a sample that is still in Health can't bring one back, even after
-/// a relaunch. The newest thousand are kept.
 struct DeletedEntryIDs {
     private static let limit = 1_000
 

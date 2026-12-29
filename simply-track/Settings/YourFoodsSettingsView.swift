@@ -214,7 +214,6 @@ private struct HealthKitCatalogImportSheet: View {
                         Image(systemName: selectedIDs.contains(candidate.id) ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(selectedIDs.contains(candidate.id) ? Color.pasaWeekly : Color.secondary)
                     }
-                    // Makes the whole row tappable, not only the text.
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

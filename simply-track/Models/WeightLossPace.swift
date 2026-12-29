@@ -8,7 +8,6 @@ enum WeightLossPace: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// "Moderate (0.5 kg a week)" or "Moderate (1 lb a week)". The deficits are the same either way.
     func title(for units: BodyUnits) -> String {
         switch self {
         case .halfPoundPerWeek: return units == .us ? "Light (0.5 lb a week)" : "Light (0.25 kg a week)"

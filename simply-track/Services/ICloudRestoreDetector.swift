@@ -3,10 +3,8 @@ import Foundation
 
 enum ICloudRestoreDetector {
     private static let containerIdentifier = "iCloud.dev.bitforger.simplytrack"
-    /// The zone SwiftData's CloudKit sync keeps its records in.
     private static let zoneName = "com.apple.coredata.cloudkit.zone"
 
-    /// False when there's no account, no synced data, an error, or no answer within `timeout`.
     static func hasData(timeout: Duration = .seconds(3)) async -> Bool {
         await firstAnswer(within: timeout) {
             let container = CKContainer(identifier: containerIdentifier)
@@ -16,8 +14,6 @@ enum ICloudRestoreDetector {
         }
     }
 
-    /// Returns `false` if `check` is still running after `timeout`. CloudKit calls don't always stop when
-    /// cancelled, so this doesn't wait for them.
     static func firstAnswer(within timeout: Duration, _ check: @escaping @Sendable () async -> Bool) async -> Bool {
         let (stream, continuation) = AsyncStream.makeStream(of: Bool.self)
         let work = Task.detached { continuation.yield(await check()) }

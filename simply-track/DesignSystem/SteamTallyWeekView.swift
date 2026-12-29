@@ -1,19 +1,11 @@
 import SwiftUI
 
 struct SteamTallyWeekView: View, Animatable {
-    /// Totals for the days before today and the real total for today. Today's value here is only used
-    /// for the accessibility description; the stroke is drawn from `todayTotal`.
     let dailyTotals: [Double?]
-    /// The total drawn for today. This is the animatable value: `Canvas` redraws on every frame from
-    /// the interpolated number, so the stroke grows and turns terracotta as it crosses the dashed line.
     var todayTotal: Double
-    /// Each day's limit: the daily target plus that day's burn bonus. A stroke is forest within its day's
-    /// limit and terracotta over it.
     let dailyLimits: [Double]
-    /// Days with at least one entry. A finished day that isn't in here draws as a dot, like a future day.
     let loggedDays: Set<Int>
     let todayIndex: Int
-    /// Days before this one with nothing logged draw nothing: Pasa wasn't in use yet.
     let firstTrackedIndex: Int
 
     init(
@@ -37,7 +29,6 @@ struct SteamTallyWeekView: View, Animatable {
         dailyLimits.indices.contains(index) ? dailyLimits[index] : 0
     }
 
-    /// The dashed line marks today's limit, the number on the Today card, and every stroke is scaled to it.
     private var scaleTarget: Double { limit(for: todayIndex) }
 
     var animatableData: Double {
@@ -60,7 +51,6 @@ struct SteamTallyWeekView: View, Animatable {
     var body: some View {
         Group {
             if isAccessibilitySize {
-                // The bowl is too shallow for letters at these sizes, so they sit in a row under it.
                 VStack(spacing: 6) {
                     bowlCanvas.frame(height: Self.viewHeight)
                     letterRow
@@ -86,9 +76,6 @@ struct SteamTallyWeekView: View, Animatable {
         }
     }
 
-    /// Where everything sits. At default sizes the bowl is narrow and holds the day letters. At
-    /// accessibility sizes it is wide and shallow, so the strokes are far enough apart for large
-    /// letters placed under the rim.
     struct Geometry {
         let bowlWidth: CGFloat
         let bowlRadius: CGFloat
@@ -100,7 +87,6 @@ struct SteamTallyWeekView: View, Animatable {
         let maxHeight: CGFloat
 
         init(size: CGSize, isAccessibilitySize: Bool = false) {
-            // Capped so a wide card (iPad, landscape) can't push the rim above the 132 pt canvas.
             bowlWidth = min(size.width * (isAccessibilitySize ? 0.90 : 0.52), isAccessibilitySize ? 400 : 224)
             bowlRadius = bowlWidth / 2
             bowlLeft = (size.width - bowlWidth) / 2
@@ -133,8 +119,6 @@ struct SteamTallyWeekView: View, Animatable {
             }
         }
         .frame(height: letterRowHeight)
-        // A caption2 "W" at the largest sizes is wider than the gap between days. VoiceOver reads full
-        // day names from the bowl's accessibility value.
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
     }
 
@@ -181,7 +165,6 @@ struct SteamTallyWeekView: View, Animatable {
             drawDay(index, in: &context, geometry: geometry, targetY: targetY)
         }
 
-        // Last, so the strokes rise from behind the rim.
         let rimWidth = geometry.bowlWidth + 12
         let rimRect = CGRect(
             x: (size.width - rimWidth) / 2,
@@ -205,7 +188,6 @@ struct SteamTallyWeekView: View, Animatable {
         } else if index < dailyTotals.count, let past = dailyTotals[index], loggedDays.contains(index) {
             total = past
         } else {
-            // Raised a point so most of the dot shows above the rim.
             let dot = CGRect(x: positionX - 3, y: geometry.baseY - 4, width: 6, height: 6)
             context.fill(Path(ellipseIn: dot), with: .color(faint))
             return

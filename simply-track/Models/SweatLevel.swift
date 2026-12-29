@@ -1,6 +1,5 @@
 import Foundation
 
-/// How much someone sweats. It scales only the heat and activity additions to the water target.
 enum SweatLevel: String, CaseIterable, Identifiable {
     case light
     case typical

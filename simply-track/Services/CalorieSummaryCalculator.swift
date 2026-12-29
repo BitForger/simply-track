@@ -32,8 +32,6 @@ struct CalorieSummaryCalculator {
         includesActiveCalories ? target + activeCalories * goal.burnMultiplier : target
     }
 
-    /// What's left of today's limit after a meal. Nil when there's no calorie value or limit to compare with,
-    /// or when the meal isn't on today's date. Negative means over.
     static func remainingAfterMeal(
         calories: Double?,
         consumedAt: Date,

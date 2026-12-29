@@ -12,7 +12,6 @@ enum HealthSyncPhase: Equatable {
 
 @MainActor
 final class HealthKitSyncCoordinator: ObservableObject {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
     @Published private(set) var lastSuccessfulSyncAt: Date?
@@ -78,7 +77,6 @@ final class HealthKitSyncCoordinator: ObservableObject {
         defaults.removeObject(forKey: Self.lastErrorKey)
     }
 
-    /// Without access HealthKit returns nothing instead of failing, which isn't a sync.
     private func recordSuccessIfAuthorized() {
         if hasHealthKitAccess { recordSuccess() }
     }
@@ -124,7 +122,6 @@ final class HealthKitSyncCoordinator: ObservableObject {
         }
     }
 
-    /// Nil when Health couldn't be read, for example while the phone is locked. The next look catches up.
     func pullChanges(since anchor: Data?) async -> HealthChanges<CalorieEntryPayload>? {
         activeOperationCount += 1
         defer { activeOperationCount -= 1 }
@@ -157,7 +154,6 @@ final class HealthKitSyncCoordinator: ObservableObject {
         }
     }
 
-    /// A failed read doesn't touch the sync status; Home and Sync details show it as "Unavailable".
     func pullActiveCaloriesByDay(from weekStart: Date, to endDate: Date) async -> ActiveCaloriesByDayResult {
         do {
             let calories = try await healthKitService.fetchActiveCaloriesByDay(from: weekStart, to: endDate)

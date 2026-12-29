@@ -259,7 +259,6 @@ struct DishEditorSheet: View {
     }
 
     private func showAddButton(_ proxy: ScrollViewProxy) {
-        // At these sizes the rows don't fit together, and the field being typed in would scroll away.
         guard !dynamicTypeSize.isAccessibilitySize else { return }
         Task {
             try? await Task.sleep(for: .milliseconds(400))

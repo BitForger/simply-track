@@ -56,7 +56,6 @@ final class OnboardingGateTests: XCTestCase {
         }
     }
 
-    /// An earlier build created a profile and seeded foods on its first launch, even if nothing was logged.
     func testStoreFromAnEarlierBuildSkips() {
         context.insert(UserProfile())
         XCTAssertEqual(decision(), .skip)

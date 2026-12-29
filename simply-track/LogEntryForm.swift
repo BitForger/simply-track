@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The one-line entry form at the top of the Log list. Returns list sections, so it belongs inside a `List`.
 struct LogEntryForm: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 

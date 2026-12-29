@@ -5,8 +5,6 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @Query private var profiles: [UserProfile]
 
-    /// Shared by the pages so edits made on any of them are saved the same way. Pushed pages don't inherit
-    /// environment values set inside the list, so each destination gets it explicitly.
     @State private var saveController = SettingsSaveController()
     @AppStorage(BodyUnits.defaultsKey) private var storedUnits = ""
     @AppStorage(DayWeather.defaultsKey) private var weatherData: Data?

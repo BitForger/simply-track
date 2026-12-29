@@ -1,27 +1,19 @@
 import Foundation
 import SwiftData
 
-/// Splits the models over two stores and adds `OnDeviceFood` and `SyncedSettings`. The other models are V8's and V9's, unchanged.
-///
-/// Meals, water and the profile, which holds age, sex, height and weight, never go to iCloud. Apple Health
-/// carries meals and water between devices.
 enum SimplyTrackSchemaV10: VersionedSchema {
     static var versionIdentifier = Schema.Version(10, 0, 0)
 
     static var models: [any PersistentModel.Type] { localModels + syncedModels }
 
-    /// `default.store`. Never opened with iCloud.
     static var localModels: [any PersistentModel.Type] {
         [FoodEntry.self, WaterEntry.self, UserProfile.self, OnDeviceFood.self]
     }
 
-    /// `synced.store`. A plain local file until iCloud sync is on.
     static var syncedModels: [any PersistentModel.Type] {
         [FoodCatalogItem.self, Dish.self, SyncedSettings.self]
     }
 
-    /// One of Your Foods that came from Apple Health, or may have. It never goes to iCloud unless the user edits
-    /// it and chooses to save it there, which makes it a `FoodCatalogItem` (`YourFoods.update`).
     @Model
     final class OnDeviceFood {
         var id: UUID = UUID()
@@ -37,8 +29,6 @@ enum SimplyTrackSchemaV10: VersionedSchema {
         }
     }
 
-    /// The targets and settings of a `UserProfile` as they travel through iCloud (`SettingsSync`). Written only
-    /// while iCloud sync is on. **Never add body details, meals or water here.**
     @Model
     final class SyncedSettings {
         var id: UUID = UUID()

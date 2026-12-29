@@ -1,12 +1,10 @@
 import SwiftUI
 
-/// What the portion sheet keeps of a dish. Values, because iCloud can delete the dish while the sheet is up.
 struct DishPortionSnapshot: Identifiable, Hashable {
     let id: UUID
     let name: String
     let caloriesPerServing: Double
 
-    /// Nil when the dish can't be read, so it can't be logged.
     init?(_ dish: Dish) {
         guard let calories = dish.caloriesPerServing else { return nil }
         id = dish.id
@@ -24,7 +22,6 @@ struct DishPortion {
     let dish: DishPortionSnapshot
     var choice = Choice.quick(1)
     var otherText = ""
-    /// Nil means now, resolved at the moment of logging.
     var chosenTime: Date?
 
     var servings: Double? {
@@ -104,7 +101,6 @@ struct DishPortionSheet: View {
     }
 
     var body: some View {
-        // One value for the picker and its upper bound, or "now" would start out past it.
         let now = Date.now
 
         NavigationStack {

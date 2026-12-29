@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// Age, height and weight as rows that open a wheel, shared by Settings › Profile and first-launch setup.
-/// A nil value reads "Choose"; opening its wheel picks a starting value that can then be changed.
-/// Height and weight are bound in centimetres and kilograms whatever the units.
 struct BodyMeasurementRows: View {
     @Binding var age: Int?
     @Binding var heightCm: Double?
@@ -117,13 +114,11 @@ struct BodyMeasurementRows: View {
             } label: {
                 Text(title)
             }
-            // Without this, only the text is tappable and the gap in the middle of the row is dead.
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
-    /// The wheel shows a value as soon as it opens, so the row has to say the same.
     private func chooseStartingValue(for field: Field) {
         switch field {
         case .age:

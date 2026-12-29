@@ -1,8 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// The targets and settings that may go to iCloud. Age, sex, height, weight and lean body mass are left out on
-/// purpose, and so is `useHealthSync`, because Health permission belongs to each device.
 nonisolated struct SharedSettingsValues: Codable, Equatable {
     var dailyCalorieTarget: Double
     var weeklyCalorieTarget: Double
@@ -20,8 +18,6 @@ nonisolated struct SharedSettingsValues: Codable, Equatable {
     var adjustsWaterForActivity: Bool
     var adjustsWaterForWeather: Bool
 
-    /// Three-way merge: what changed here since `base` stays, and everything else follows `remote`. So two
-    /// devices that each change a different setting both keep their change.
     func merged(base: Self, remote: Self) -> Self {
         var result = remote
         func keep<Value: Equatable>(_ field: WritableKeyPath<Self, Value>) {
@@ -123,8 +119,6 @@ extension SharedSettingsValues {
         record.adjustsWaterForWeather = adjustsWaterForWeather
     }
 
-    /// True for what a new profile or a skipped setup holds. It isn't anyone's choice, so it's never sent and
-    /// never wins over settings that arrive.
     var isUntouched: Bool {
         for (daily, weekly) in [
             (ProfileStore.startingDailyTarget, ProfileStore.startingWeeklyTarget),
@@ -138,25 +132,16 @@ extension SharedSettingsValues {
     }
 }
 
-/// Keeps the profile's targets and settings the same on every device with iCloud sync on.
-///
-/// The profile on the device is always the one the app reads. `SyncedSettings` is only its copy in iCloud, so
-/// with iCloud off, or before anything arrives, the app has everything it needs.
 @MainActor
 enum SettingsSync {
-    /// What the profile and iCloud last agreed on, on this device.
     static let baselineKey = "settingsSyncBaseline"
-    /// When targets were last set up here before this device had a baseline.
     static let setupDateKey = "settingsSyncSetupDate"
 
-    /// Setup answers given just now win over older settings that are already in iCloud.
     static func recordSetup(at date: Date = .now, defaults: UserDefaults = .standard) {
         defaults.set(date.timeIntervalSinceReferenceDate, forKey: setupDateKey)
         defaults.removeObject(forKey: baselineKey)
     }
 
-    /// The newest edit. Settings nobody has edited since sync was turned on tie, and then the first device's stay.
-    /// Every device picks the same one. Extra records are harmless and are left alone.
     static func newest(of records: [SyncedSettings]) -> SyncedSettings? {
         records.min {
             if $0.updatedAt != $1.updatedAt { return $0.updatedAt > $1.updatedAt }
@@ -169,7 +154,6 @@ enum SettingsSync {
         ((try? context.fetchCount(FetchDescriptor<SyncedSettings>())) ?? 0) > 0
     }
 
-    /// Call only while iCloud sync is on.
     static func reconcile(in context: ModelContext, defaults: UserDefaults = .standard, now: Date = .now) {
         do {
             guard let profile = ProfileStore.best(in: try context.fetch(FetchDescriptor<UserProfile>())) else { return }
@@ -182,7 +166,6 @@ enum SettingsSync {
                 result = resolve(local: local, base: base, remote: SharedSettingsValues(record), remoteDate: record.updatedAt, defaults: defaults)
                 if result != SharedSettingsValues(record) {
                     result.write(to: record)
-                    // Never older than what it replaces, even if another device's clock runs ahead.
                     record.updatedAt = max(now, record.updatedAt.addingTimeInterval(1))
                 }
                 if result != local {
@@ -200,12 +183,10 @@ enum SettingsSync {
             if context.hasChanges { try context.save() }
             defaults.set(try JSONEncoder().encode(result), forKey: baselineKey)
             if result != local, defaults.bool(forKey: OnboardingGate.startingTargetKey) {
-                // The placeholder gave way to a real target.
                 defaults.set(false, forKey: OnboardingGate.startingTargetKey)
                 defaults.set(true, forKey: OnboardingGate.asksForBodyKey)
             }
         } catch {
-            // Nothing is recorded as agreed, so the next change or launch tries again.
             print("Warning: Could not sync settings: \(error)")
         }
     }
@@ -218,7 +199,6 @@ enum SettingsSync {
         defaults: UserDefaults
     ) -> SharedSettingsValues {
         if let base { return local.merged(base: base, remote: remote) }
-        // This device joins. Its own settings win only if they were set up after the last change in iCloud.
         guard !local.isUntouched, let setupDate = setupDate(defaults), setupDate > remoteDate else { return remote }
         return local
     }
@@ -253,7 +233,6 @@ private struct SettingsSyncModifier: ViewModifier {
     func body(content: Content) -> some View {
         content.task(id: inputs) {
             guard inputs.isOn else { return }
-            // Typing a target or turning a wheel changes the profile many times.
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             SettingsSync.reconcile(in: modelContext)

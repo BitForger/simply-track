@@ -182,7 +182,6 @@ final class OnboardingFlowTests: XCTestCase {
 
     func testRunningSetupAgainWithoutChangesResetsNothing() throws {
         try assertUnchanged(by: 1_700, 15_000)
-        // Settings' "Use Recommended Targets" stores the unrounded estimate.
         try assertUnchanged(by: 1_880.66, 13_164.62)
         try assertUnchanged(by: 1_880, 12_000)
         try assertUnchanged(by: 700, 4_900)

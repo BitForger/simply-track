@@ -1,8 +1,6 @@
 import Foundation
 import HealthKit
 
-/// Age, sex, height and weight as Apple Health has them. Nil where it has nothing, or Pasa may not read it:
-/// HealthKit never says which.
 struct HealthBodyValues: Equatable {
     var sex: BiologicalSex?
     var age: Int?
@@ -18,7 +16,6 @@ struct HealthBodyValues: Equatable {
         self.weightKg = weightKg
     }
 
-    /// Leaves out anything Pasa's own pickers don't offer.
     init(sex: HKBiologicalSex?, birthday: DateComponents?, heightCm: Double?, weightKg: Double?, now: Date = .now) {
         switch sex {
         case .female: self.sex = .female
@@ -31,19 +28,15 @@ struct HealthBodyValues: Equatable {
             age = years
         }
         self.heightCm = heightCm.flatMap { BodyUnits.metricHeightRange.contains(Int($0.rounded())) ? $0.rounded() : nil }
-        // One decimal, so a weight in pounds doesn't come back a pound off.
         self.weightKg = weightKg.flatMap { BodyUnits.metricWeightRange.contains(Int($0.rounded())) ? ($0 * 10).rounded() / 10 : nil }
     }
 }
 
-/// Reads the body details once, when the user asks. Pasa never writes them and never reads them otherwise.
 final class HealthBodyReader {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
     private let store = HKHealthStore()
 
-    /// Raises the Health sheet the first time. Call only from a button.
     func read() async throws -> HealthBodyValues {
         try await store.requestAuthorization(toShare: [], read: [
             HKCharacteristicType(.biologicalSex),

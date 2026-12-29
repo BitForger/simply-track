@@ -8,7 +8,6 @@ struct LoggedEntryNotice: Equatable {
 
 enum QuickLogLayout {
     static let sectionSpacing: CGFloat = 12
-    /// Lets 44 pt buttons reach into the row's own padding, so the row keeps its normal height.
     static let rowOverlap: CGFloat = 11
 }
 

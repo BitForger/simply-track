@@ -1,7 +1,6 @@
 import Foundation
 import SwiftData
 
-/// Adds `Dish`. The other models are V8's, unchanged, so the store migrates without a plan.
 enum SimplyTrackSchemaV9: VersionedSchema {
     static var versionIdentifier = Schema.Version(9, 0, 0)
 
@@ -14,8 +13,6 @@ enum SimplyTrackSchemaV9: VersionedSchema {
         var id: UUID = UUID()
         var name: String = ""
         var servings: Double = 1
-        /// The ingredients as JSON (`DishIngredients`). Kept inside the dish so iCloud can't deliver a dish with
-        /// only some of them, which would show too few calories.
         var ingredientsData: Data = Data()
         var recipeText: String = ""
         var createdAt: Date = Foundation.Date.distantPast

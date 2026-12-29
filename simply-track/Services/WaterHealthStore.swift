@@ -23,7 +23,6 @@ extension WaterSamplePayload {
     }
 }
 
-/// Whether Pasa may save water. Separate from meal access, and HealthKit never says what can be read.
 enum WaterHealthAccess: Equatable {
     case notAsked
     case granted
@@ -32,10 +31,8 @@ enum WaterHealthAccess: Equatable {
 
 protocol WaterHealthStore {
     func access() -> WaterHealthAccess
-    /// Raises the Health sheet. Only a user action may lead here.
     func requestAccess() async throws
     func samples(from start: Date, to end: Date) async throws -> [WaterSamplePayload]
-    /// Every change since `anchor`. Without one, all the water in Health.
     func changes(since anchor: Data?) async throws -> HealthChanges<WaterSamplePayload>
     func entriesWithSamples(among ids: Set<UUID>) async throws -> Set<UUID>
     func replace(_ entries: [WaterSamplePayload]) async throws
@@ -43,7 +40,6 @@ protocol WaterHealthStore {
 }
 
 final class HealthKitWaterStore: WaterHealthStore {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
     private let store = HKHealthStore()
@@ -73,7 +69,6 @@ final class HealthKitWaterStore: WaterHealthStore {
     }
 
     func replace(_ entries: [WaterSamplePayload]) async throws {
-        // Saved first, so an edited drink is never missing from Health, which would look like a deletion.
         let samples = entries.map(Self.sample(for:))
         try await store.save(samples)
         try await delete(ids: Set(entries.map(\.id)), keeping: Set(samples.map(\.uuid)))
@@ -116,7 +111,6 @@ final class HealthKitWaterStore: WaterHealthStore {
         )
     }
 
-    /// As with meals, a valid `localEntryID` marks Pasa's own sample; anything else is another app's.
     static func payload(from sample: HKQuantitySample) -> WaterSamplePayload {
         let localID = (sample.metadata?["localEntryID"] as? String).flatMap(UUID.init(uuidString:))
         return WaterSamplePayload(

@@ -9,7 +9,6 @@ struct WaterWidgetView: View {
 
     var body: some View {
         content
-            // Widgets can't scroll, so larger text stops growing here.
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .containerBackground(Color.pasaCard, for: .widget)
     }
@@ -41,14 +40,12 @@ extension WaterProgress {
         "Water, \(WaterVolume.spokenText(milliliters: total, units: units)) of \(WaterVolume.spokenText(milliliters: target, units: units))"
     }
 
-    /// Compared as shown, so a total that reads as the target never reads as short.
     fileprivate var remaining: Int {
         WaterVolume.displayValue(milliliters: target, units: units)
             - WaterVolume.displayValue(milliliters: total, units: units)
     }
 }
 
-/// The glass in color, or in the system's foreground where widgets are tinted or vibrant.
 private struct ProgressGlass: View {
     @Environment(\.widgetRenderingMode) private var renderingMode
 
@@ -72,7 +69,6 @@ private struct LogButton: View {
     let isFilled: Bool
 
     var body: some View {
-        // A solid capsule would swallow its label once the system tints both.
         let fullColor = renderingMode == .fullColor
         let background = fullColor
             ? Color.pasaWater.opacity(isFilled ? 1 : 0.11)

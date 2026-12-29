@@ -3,7 +3,6 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Step 4: Apple Health, the reminder and iCloud. Each asks only after saying why, on a tap.
 struct PermissionsStepView: View {
     @Bindable var model: OnboardingFlowModel
     let requestHealth: () async -> Bool
@@ -31,8 +30,6 @@ struct PermissionsStepView: View {
         .navigationTitle("Optional")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            // A reminder that is on elsewhere still needs permission here, so offer the button.
-            // So does one with every meal off, which would never arrive.
             if model.reminder == .on {
                 let isAllowed = await reminderManager.permission() == .allowed
                 if !isAllowed || ReminderSchedule.load().enabledMeals.isEmpty {
@@ -172,7 +169,6 @@ struct PermissionsStepView: View {
         } header: {
             Text("iCloud")
         } footer: {
-            // Running setup again only records the choice, like the Settings toggle.
             Text(model.mode == .firstRun
                  ? "Keeps your dishes, foods, targets and settings the same on your iPhone and iPad. Meals, water and body details never go to iCloud."
                  : "Keeps your dishes, foods, targets and settings the same on your iPhone and iPad. Meals, water and body details never go to iCloud. Takes effect the next time you open Pasa.")

@@ -12,7 +12,6 @@ struct FoodSuggestion: Identifiable, Hashable {
     let origin: Origin
 
     var id: String {
-        // Two dishes can share a name.
         if case .dish(let dishID) = origin { return dishID.uuidString }
         return "\(name.lowercased())|\(amountDescription.lowercased())"
     }
@@ -81,8 +80,6 @@ enum FoodSuggestionService {
             }
     }
 
-    /// Foods whose name contains the typed text. Dishes win over recents, then Your Foods, then Suggested.
-    /// `amount` and `calories` are the form's current values, so a picked food stops being offered.
     static func inlineMatches(
         query: String,
         recents: [FoodSuggestion],
@@ -98,7 +95,6 @@ enum FoodSuggestionService {
         let sections = catalogSections(catalog, query: "")
         let dishFoods = dishes.compactMap(suggestion(for:))
         let dishNames = Set(dishFoods.map { $0.name.lowercased() })
-        // A dish someone just logged is also a recent, but only the dish can ask for the portion.
         let others = recents
             + sections.yours.map { suggestion(for: $0, origin: .yours) }
             + sections.suggested.map { suggestion(for: $0, origin: .suggested) }

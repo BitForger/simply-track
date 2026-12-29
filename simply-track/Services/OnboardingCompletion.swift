@@ -11,7 +11,6 @@ enum OnboardingCompletion {
         now: Date = .now
     ) {
         let current = ProfileStore.current(in: context)
-        // A new install has nothing in it, so this only guards against setup showing where it shouldn't.
         let hasEarlierData = ProfileStore.hasOwnData(current)
 
         if !hasEarlierData {
@@ -21,7 +20,6 @@ enum OnboardingCompletion {
                 model.commit(to: current)
             }
         } else if !skipped {
-            // Keep what was there and add the answers beside it.
             let profile = UserProfile(useHealthSync: false)
             context.insert(profile)
             model.commit(to: profile)
@@ -55,8 +53,6 @@ enum OnboardingCompletion {
         return profile
     }
 
-    /// The end of a restore. `model` is nil when the user went on before anything arrived; then the target is
-    /// a placeholder that gives way to the real one when it comes.
     static func finishRestore(
         _ model: OnboardingFlowModel?,
         context: ModelContext,

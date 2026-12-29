@@ -37,7 +37,6 @@ struct WaterAmountSheet: View {
     }
 
     private var validMilliliters: Double? {
-        // An untouched amount isn't converted back, which would nudge it in fluid ounces.
         if let original, original.text == amountText { return original.milliliters }
         guard let value = Double(amountText) else { return nil }
         let milliliters = WaterVolume.milliliters(fromDisplayValue: value, units: units)

@@ -83,7 +83,6 @@ enum SimplyTrackSchemaV8: VersionedSchema {
         var includeActiveCaloriesInMax: Bool = false
         var autoSaveToCatalog: Bool = true
         var tracksWater: Bool = false
-        /// The person's own daily water target. Nil follows the estimate.
         var customWaterTargetMl: Double? = nil
         var waterClimateRawValue: String = "mild"
         var sweatLevelRawValue: String = "typical"
@@ -212,7 +211,6 @@ enum SimplyTrackSchemaV8: VersionedSchema {
             recommendedDailyTarget() * 7
         }
     }
-    /// One drink of water. Kept apart from `FoodEntry`, which counts toward streaks, logged days and recents.
     @Model
     final class WaterEntry {
         var id: UUID = UUID()

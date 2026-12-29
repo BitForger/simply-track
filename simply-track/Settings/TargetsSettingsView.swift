@@ -208,7 +208,6 @@ struct TargetsSettingsView: View {
             weeklyTargetInput = formattedCalories(profile.weeklyCalorieTarget)
         }
 
-        // An explicit edit saves right away instead of waiting for the debounce.
         saveController.commitNow(modelContext)
     }
 

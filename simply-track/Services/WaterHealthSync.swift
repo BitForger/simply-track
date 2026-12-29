@@ -2,22 +2,16 @@ import Combine
 import SwiftData
 import SwiftUI
 
-/// Apple Health sync for water: pulls what's recent and what changed since the last look, then pushes each of
-/// Pasa's entries that has no up-to-date sample. Every write runs in order. It never asks for permission.
 final class WaterHealthSync {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
-    /// The same lookback as meals.
     static let pullDays = 2
-    /// Longer, so widget and reminder logs still reach Health after some days away.
     static let pushDays = 14
 
     private let store: any WaterHealthStore
     private let queue = FoodEntryHealthQueue()
     private let anchors: HealthAnchorStore
     private var deletedIDs: DeletedEntryIDs
-    /// Edited entries, pushed even when the edit moved them out of the push window.
     private var changedIDs = Set<UUID>()
 
     init(
@@ -46,14 +40,11 @@ final class WaterHealthSync {
             do {
                 try await run(context: context, now: now)
             } catch {
-                // A locked phone can't be read. The next sync catches up.
                 print("Warning: Could not sync water with Apple Health: \(error)")
             }
         }
     }
 
-    /// Call with the entries about to be deleted. Another app's sample can't be deleted from Pasa, so
-    /// as with meals it isn't remembered and the next pull brings it back.
     @discardableResult
     func delete(_ entries: [WaterEntry]) -> Task<Void, Never>? {
         let ids = Set(entries.filter { $0.source != FoodEntrySource.healthKit }.map(\.id))
@@ -81,7 +72,6 @@ final class WaterHealthSync {
 
         try await applyChanges(context: context)
         let remote = Self.latestByID(try await store.samples(from: pushStart, to: now))
-        // Read the store after the await, so nothing is merged into a stale copy.
         let entries = WaterTargetCalculator.unique(try context.fetch(FetchDescriptor<WaterEntry>()))
         let recent = remote.values.filter { $0.consumedAt >= pullStart && !deletedIDs.contains($0.id) }
         Self.merge(recent, into: entries, insert: context.insert)
@@ -100,8 +90,6 @@ final class WaterHealthSync {
         changedIDs.subtract(changed)
     }
 
-    /// Water Pasa saved to Health from any device, however old, and water deleted in Health or on another device.
-    /// Runs before the push, so a deleted drink isn't written to Health again.
     private func applyChanges(context: ModelContext) async throws {
         let anchor = anchors.load(.water)
         let changes = try await store.changes(since: anchor)
@@ -115,7 +103,6 @@ final class WaterHealthSync {
             hasEarlierAnchor: anchor != nil
         )
         if !candidates.isEmpty {
-            // An edit replaces the sample, which Health also reports as a deletion.
             let gone = candidates.subtracting(try await store.entriesWithSamples(among: candidates))
             try context.fetch(FetchDescriptor<WaterEntry>())
                 .filter { gone.contains($0.id) }
@@ -130,8 +117,6 @@ final class WaterHealthSync {
         Dictionary(payloads.map { ($0.id, $0) }) { $1.updatedAt >= $0.updatedAt ? $1 : $0 }
     }
 
-    /// Pasa's own entries with no sample, or an older one. Another app's water is never written back,
-    /// which would count it twice in Health.
     static func needingPush(local: [WaterSamplePayload], remote: [UUID: WaterSamplePayload]) -> [WaterSamplePayload] {
         local.filter { entry in
             guard entry.source != FoodEntrySource.healthKit, entry.milliliters > 0 else { return false }
@@ -140,7 +125,6 @@ final class WaterHealthSync {
         }
     }
 
-    /// The newer `updatedAt` wins; a sample with no entry becomes one.
     static func merge(
         _ samples: some Collection<WaterSamplePayload>,
         into entries: [WaterEntry],
@@ -163,7 +147,6 @@ final class WaterHealthSync {
             }
 
             let difference = sample.updatedAt.timeIntervalSince(entry.updatedAt)
-            // The same version: only note which sample holds it, so its deletion can be recognized.
             if abs(difference) <= 0.001, entry.healthKitSampleIdentifier != sample.healthKitSampleIdentifier {
                 entry.healthKitSampleIdentifier = sample.healthKitSampleIdentifier
             }

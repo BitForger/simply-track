@@ -88,7 +88,6 @@ struct TargetStepView: View {
         }
     }
 
-    /// A radio row, so each goal reads as something to tap.
     private func goalRow(_ goal: NutritionGoal) -> some View {
         let isSelected = model.goal == goal
         return Button {

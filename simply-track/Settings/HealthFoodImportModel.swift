@@ -15,12 +15,9 @@ struct HealthImportCandidate: Identifiable {
     }
 }
 
-/// State for "Import Foods from Health". The Kitchen tab owns it, so the 10-minute cache of scanned
-/// foods survives leaving and re-opening the Your Foods page.
 @MainActor
 @Observable
 final class HealthFoodImportModel {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
     var showingSheet = false
@@ -44,7 +41,6 @@ final class HealthFoodImportModel {
     ) async {
         guard blockReason == nil else { return }
 
-        // A dish made since the last scan must drop out of the cached results too.
         cachedCandidates = HealthImportCandidateService.excluding(dishNames, from: cachedCandidates, name: \.name)
 
         if HealthImportCandidateService.shouldUseCachedResult(fetchedAt: cachedFetchedAt, ttl: cacheTTL),
@@ -104,7 +100,6 @@ final class HealthFoodImportModel {
         }
     }
 
-    /// Adds the chosen foods to Your Foods, on this device only, skipping names that already exist. Returns how many were added.
     @discardableResult
     func importItems(_ selected: [HealthImportCandidate], existingCatalog: [any SavedFood], into context: ModelContext) -> Int {
         var existingNames = Set(existingCatalog.map { Self.normalizedName($0.name) })

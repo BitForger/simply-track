@@ -3,7 +3,6 @@ import SwiftData
 import SQLite3
 
 @Observable final class PersistenceStatus {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
     enum Mode: Equatable {
@@ -55,12 +54,9 @@ import SQLite3
     }
 }
 
-/// The app's model container. It can be rebuilt with iCloud sync on while the app runs; views that
-/// read the store are keyed on `generation` so they remount against the new container.
 @MainActor
 @Observable
 final class AppPersistence {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
     let status = PersistenceStatus()
@@ -71,13 +67,9 @@ final class AppPersistence {
         container = simply_trackApp.createModelContainer(persistenceStatus: status)
     }
 
-    /// Reopens the stores with iCloud sync for the synced one. If that fails, the current container stays as it is.
-    /// This never runs the launch recovery, which removes SQLite sidecar files and so must not run
-    /// while a container has the store open.
     @discardableResult
     func enableCloudSync() -> Bool {
         if status.mode != .cloudKitBacked {
-            // Before the split, the one store holds meals and body details too, which iCloud never gets.
             guard !StoreLayout.needsSplit(in: simply_trackApp.appSupportURL) else { return false }
             do {
                 try container.mainContext.save()
@@ -102,7 +94,6 @@ struct simply_trackApp: App {
 
     fileprivate static let cloudKitPersistenceEnabledKey = "useCloudKitPersistence"
 
-    /// Decided here, before any view can write to the store or to UserDefaults.
     private let needsSetup: Bool
 
     init() {
@@ -115,7 +106,6 @@ struct simply_trackApp: App {
     fileprivate static let appSupportURL = URL.applicationSupportDirectory
     private static let storeNames = [StoreLayout.localStoreName, StoreLayout.syncedStoreName]
     private static let backupDirectoryName = "StoreBackups"
-    /// Enough for three backups of both stores.
     private static let maxRetainedBackups = 6
     private static let maxBackupAgeDays = 30
 
@@ -126,13 +116,10 @@ struct simply_trackApp: App {
                 withIntermediateDirectories: true
             )
         } catch {
-            // Keep startup resilient; persistent store setup handles failure explicitly.
             print("Warning: Could not ensure Application Support directory: \(error)")
         }
     }
 
-    /// Creates a transactionally consistent SQLite snapshot and prunes old backups.
-    /// This should only be invoked for major events (e.g. store recovery paths), not every launch.
     private static func backUpStores(reason: String) {
         storeNames.forEach { backUpStore(named: $0, reason: reason) }
     }
@@ -238,8 +225,6 @@ struct simply_trackApp: App {
         )
     }
 
-    /// Removes SQLite sidecar files that can prevent a healthy local store from opening after a failed launch.
-    /// They can hold the newest writes, so a store that opens on its own keeps its files.
     private static func removePersistentStoreSidecars(isSplit: Bool) {
         let fileManager = FileManager.default
         let broken = isSplit
@@ -273,8 +258,6 @@ struct simply_trackApp: App {
         try StoreLayout.container(in: appSupportURL, cloudKitDatabase: .automatic)
     }
 
-    /// Moves dishes and foods out of the single store of earlier builds. False when it couldn't, and then
-    /// that store must be opened whole.
     private static func splitStoreIfNeeded() -> Bool {
         guard StoreLayout.needsSplit(in: appSupportURL) else { return true }
         backUpStore(named: StoreLayout.localStoreName, reason: "pre-split")
@@ -323,7 +306,6 @@ struct simply_trackApp: App {
             }
         }
 
-        // Local on-disk store is the default and the fallback when CloudKit is off or unavailable.
         do {
             print("INFO: Attempting to initialize local-only persistent SwiftData store")
             let container = try makeLocalContainer()

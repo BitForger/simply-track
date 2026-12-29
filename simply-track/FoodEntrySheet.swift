@@ -12,9 +12,7 @@ struct FoodEntrySheet: View {
 
     private let isEditing: Bool
     let foodCatalog: [any SavedFood]
-    /// Empty when editing, which can't turn an entry into a dish.
     let dishes: [Dish]
-    // Plain lets, so the footer stays current when a recent is logged with its plus button.
     let todayTotal: Double
     let dailyLimit: Double?
     let onSave: (AddFoodEntryPayload) -> Void
@@ -22,7 +20,6 @@ struct FoodEntrySheet: View {
     let onUndoQuickLog: (UUID) -> Void
     private let quickLogSavesToCatalog: Bool
 
-    // State, so the rows don't reorder under the user's finger as they log.
     @State private var recentFoods: [FoodSuggestion]
     @State private var foodName = ""
     @State private var amountDescription = ""
@@ -61,7 +58,6 @@ struct FoodEntrySheet: View {
         _saveToCatalog = State(initialValue: initialSaveToCatalog)
     }
 
-    /// Edits an entry that's already logged. `todayTotal` must leave that entry out.
     init(
         editing entry: FoodEntry,
         foodCatalog: [any SavedFood],
@@ -146,7 +142,6 @@ struct FoodEntrySheet: View {
 #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    // Entries logged with one tap stay logged, so leaving isn't cancelling.
                     Button(quickLogs.hasLogged ? "Done" : "Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -200,7 +195,6 @@ struct FoodEntrySheet: View {
             .accessibilityValue(log.map { "Logged at \($0.consumedAt.formatted(date: .omitted, time: .shortened))" } ?? "")
             .accessibilityHint("Fills in the form.")
 
-            // Borderless keeps this tap separate from the row's.
             if log == nil {
                 Button {
                     quickLog(food)
@@ -317,7 +311,6 @@ struct FoodEntrySheet: View {
         }
     }
 
-    /// A logged dish finishes the sheet, as Save does.
     private func closeAfterDish() {
         if hasLoggedDish { dismiss() }
     }

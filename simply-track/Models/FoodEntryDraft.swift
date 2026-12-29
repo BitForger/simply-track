@@ -4,7 +4,6 @@ struct FoodEntryDraft: Equatable {
     var name = ""
     var amount = ""
     var caloriesText = ""
-    /// Nil means "now", resolved when the entry is logged because the Log screen lives a long time.
     var consumedAt: Date?
     var saveToCatalog: Bool?
 
@@ -16,7 +15,6 @@ struct FoodEntryDraft: Equatable {
         FoodEntryFormValidation(name: name, amount: amount, caloriesText: caloriesText)
     }
 
-    /// Fills the food fields. A time the user chose stays.
     mutating func fill(with food: FoodSuggestion) {
         name = food.name
         amount = food.amountDescription

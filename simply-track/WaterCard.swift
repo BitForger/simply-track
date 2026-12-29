@@ -11,7 +11,6 @@ struct WaterCard: View {
     let onOther: () -> Void
 
     var body: some View {
-        // Compared as shown, so "98 of 98 fl oz" never reads as still short.
         let shownTotal = WaterVolume.displayValue(milliliters: total, units: units)
         let remaining = WaterVolume.displayValue(milliliters: target, units: units) - shownTotal
 
@@ -66,7 +65,6 @@ struct WaterCard: View {
                 .background(Color.pasaWater.opacity(0.12), in: Capsule())
                 .contentShape(Capsule())
         }
-        // Keeps each button's tap separate from the list row's.
         .buttonStyle(.plain)
     }
 }

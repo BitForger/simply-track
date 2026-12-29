@@ -1,7 +1,6 @@
 import Foundation
 import SwiftData
 
-/// A food offered while logging: a `FoodCatalogItem`, which iCloud can sync, or an `OnDeviceFood`, which it can't.
 protocol SavedFood {
     var id: UUID { get }
     var name: String { get }
@@ -20,17 +19,12 @@ extension OnDeviceFood: SavedFood {
     var staysOnDevice: Bool { true }
 }
 
-/// Changes to Your Foods. **Food data from Apple Health is only ever saved as an `OnDeviceFood`.** The one way out
-/// is `update` with `savesToICloud`, which the user chooses while editing the food.
 enum YourFoods {
     static func key(_ name: String) -> String {
         name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
-    /// Saves a food that was just logged, unless a food or dish has its name. Logging a recent from another app
-    /// again must not send it to iCloud, so a name that Health has given Pasa stays on this device.
     static func addIfNew(name: String, amount: String, calories: Double, in context: ModelContext) {
-        // A dish logged again from a recent chip would otherwise land in Your Foods as a second copy.
         let dishes = (try? context.fetch(FetchDescriptor<Dish>())) ?? []
         guard FoodSuggestionService.isNewFood(name, catalog: all(in: context), dishes: dishes) else { return }
 
@@ -50,8 +44,6 @@ enum YourFoods {
         }
     }
 
-    /// Changes one of Your Foods. `savesToICloud` moves a food that was only on this device in with the ones
-    /// iCloud syncs, under the same ID. Does nothing if the food is gone.
     static func update(
         id: UUID,
         name: String,

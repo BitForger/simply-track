@@ -56,7 +56,6 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertEqual(try stored().count, 1)
     }
 
-    /// The V6 score summed the targets, which would rank a 2,336 default above a 1,400 target.
     func testOwnLowTargetBeatsTheLargerFactoryTarget() throws {
         context.insert(freshDefault())
         context.insert(UserProfile(dailyCalorieTarget: 1_400, weeklyCalorieTarget: 9_800, useHealthSync: false))

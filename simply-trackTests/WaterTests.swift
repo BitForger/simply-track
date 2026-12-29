@@ -149,7 +149,6 @@ final class WaterVolumeTests: XCTestCase {
     }
 }
 
-/// An existing V7 store has to open as V8 the way the app opens it: same file, no migration plan.
 @MainActor
 final class WaterSchemaMigrationTests: XCTestCase {
     private var directory: URL!

@@ -98,7 +98,6 @@ struct WaterReminderSection: View {
         }
     }
 
-    /// Asks for permission if iOS hasn't been asked, and stays off without it.
     private func turnOn() async {
         guard !isTurningOn else { return }
         isTurningOn = true

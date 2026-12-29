@@ -1,12 +1,9 @@
 import Foundation
 import Observation
 
-/// The answers given during setup, held until the flow finishes. Nothing here writes to the store;
-/// `OnboardingCompletion` does.
 @MainActor
 @Observable
 final class OnboardingFlowModel: Identifiable {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
     enum Mode: Equatable {
@@ -46,8 +43,6 @@ final class OnboardingFlowModel: Identifiable {
 
     private(set) var equation = TDEEEquation.mifflinStJeor
     private var leanBodyMassKg: Double?
-    /// The target shown when the flow opened on a profile that already has one. Targets are written only
-    /// if the number on screen has moved from it, so running setup again doesn't reset anything.
     private var openingDailyTarget: Int?
 
     init(
@@ -99,7 +94,6 @@ final class OnboardingFlowModel: Identifiable {
         return fields
     }
 
-    /// With a target already set, setup can go on without the body answers and keep it.
     var canContinueFromAboutYou: Bool {
         missingFields.isEmpty || openingDailyTarget != nil
     }
@@ -117,7 +111,6 @@ final class OnboardingFlowModel: Identifiable {
         weightKg = health.weightKg ?? weightKg
     }
 
-    /// An unsaved profile holding the answers, so the math stays in the model.
     private var draftProfile: UserProfile? {
         guard let sex, let age, let heightCm, let weightKg else { return nil }
         return UserProfile(

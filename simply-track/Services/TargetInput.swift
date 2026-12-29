@@ -18,7 +18,6 @@ enum TargetInput {
 
     private static func clamp(_ input: String, to range: ClosedRange<Double>) -> Double? {
         let digits = sanitize(input)
-        // `Double` also copes with absurdly long input that would overflow an `Int`.
         guard let value = Double(digits) else { return nil }
         return min(max(value, range.lowerBound), range.upperBound)
     }

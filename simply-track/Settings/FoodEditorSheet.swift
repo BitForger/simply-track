@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// One of Your Foods, copied when Edit Food opens, so iCloud can delete the food while the sheet is up.
 struct FoodEditorTarget: Identifiable {
     let id: UUID
     let name: String
@@ -24,7 +23,6 @@ struct FoodEdit {
     let savesToICloud: Bool
 }
 
-/// Edit Food. A food that stays on this device can be saved in iCloud here, and nowhere else.
 struct FoodEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("useCloudKitPersistence") private var useCloudKitPersistence = false

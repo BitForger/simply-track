@@ -2,12 +2,9 @@ import Foundation
 import Observation
 import SwiftData
 
-/// Saves profile edits for every Settings page. Edits to pickers and toggles are debounced so a burst of
-/// changes writes once; leaving a page or an explicit action writes right away.
 @MainActor
 @Observable
 final class SettingsSaveController {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
     var showingSaveError = false

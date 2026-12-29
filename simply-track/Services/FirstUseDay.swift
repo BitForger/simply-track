@@ -1,7 +1,5 @@
 import Foundation
 
-/// The day this device started using Pasa. Days before it are left quiet in the first week.
-/// Device-local, and only written by first-launch setup, so existing users have none.
 enum FirstUseDay {
     static let defaultsKey = "firstUseDay"
 
@@ -10,7 +8,6 @@ enum FirstUseDay {
         defaults.set(calendar.startOfDay(for: now).timeIntervalSince1970, forKey: defaultsKey)
     }
 
-    /// The first tracked day of this week (Sunday = 0). 0 when there is no first day or it was before this week.
     static func trackedIndex(
         firstUseDay: TimeInterval,
         now: Date = .now,

@@ -3,7 +3,6 @@ import SwiftUI
 struct LogEntriesView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
-    // Owned here: the environment's value above this view doesn't change when its Edit button is tapped.
     @State private var editMode: EditMode = .inactive
     @State private var entryBeingEdited: FoodEntry?
     @State private var selectedEntryIDs = Set<UUID>()
@@ -15,11 +14,9 @@ struct LogEntriesView: View {
         case dish(DishPortionSnapshot)
     }
 
-    // The draft outlives Edit mode, which hides the form.
     @State private var draft = FoodEntryDraft()
     @State private var isFormOpen = false
     @State private var lastLogged: LoggedEntryNotice?
-    // A snapshot, so the chips don't reorder under the user's finger as they log.
     @State private var recentFoods: [FoodSuggestion] = []
     @State private var showingAllFoods = false
     @State private var allFoodsChoice: AllFoodsChoice?
@@ -74,7 +71,6 @@ struct LogEntriesView: View {
         todayEntries.isEmpty && yesterdayEntries.isEmpty
     }
 
-    /// The empty state is about both days having nothing at all, water included.
     private var showsEmptyState: Bool {
         hasNoEntries && !hasWater(on: .now) && !hasWater(on: yesterdayDate)
     }
@@ -189,7 +185,6 @@ struct LogEntriesView: View {
             }
         }
 #if os(iOS)
-        // The tab bar would cover Delete Selected.
         .toolbar(isEditing ? .hidden : .automatic, for: .tabBar)
 #endif
         .environment(\.editMode, $editMode)
@@ -200,7 +195,6 @@ struct LogEntriesView: View {
                 selectedEntryIDs.removeAll()
             }
         }
-        // The Edit button goes away with the last entry, so it can't be left on.
         .onChange(of: hasNoEntries) { _, isEmpty in
             if isEmpty { editMode = .inactive }
         }
@@ -332,7 +326,6 @@ struct LogEntriesView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Edit mode is for meals, so the row steps aside there like the form does.
     @ViewBuilder
     private func waterRow(on day: Date, title: String) -> some View {
         if !isEditing, hasWater(on: day) {

@@ -210,7 +210,6 @@ struct WaterSettingsView: View {
             Toggle("Use my own number", isOn: Binding(
                 get: { profile.customWaterTargetMl != nil },
                 set: { isOn in
-                    // With no own number set, the total is the estimate.
                     profile.customWaterTargetMl = isOn
                         ? WaterTargetCalculator.clampedCustomTarget(target.total)
                         : nil
@@ -246,7 +245,6 @@ struct WaterSettingsView: View {
         return WaterVolume.numberText(milliliters: custom, units: units)
     }
 
-    /// Compares digits, so an untouched number is never converted back and nudged in fluid ounces.
     private var hasUncommittedEdit: Bool {
         profile.customWaterTargetMl != nil
             && TargetInput.sanitize(customInput) != TargetInput.sanitize(formattedCustomTarget)

@@ -46,7 +46,6 @@ struct PrivacySyncSettingsView: View {
                         get: { profile.useHealthSync },
                         set: { isOn in
                             profile.useHealthSync = isOn
-                            // Water not asked about yet: one sheet for it and, if needed, meals.
                             if isOn, profile.tracksWater, HealthKitWaterStore().access() == .notAsked,
                                !healthKitService.isSharingDenied() {
                                 Task { await onRequestHealthKit() }
@@ -61,7 +60,6 @@ struct PrivacySyncSettingsView: View {
                         }
                     }
                     if healthKitService.isSharingDenied() {
-                        // iOS won't show the Health sheet again, so a button here would do nothing.
                         Text(HealthKitSyncCoordinator.deniedMessage)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -103,7 +101,6 @@ struct PrivacySyncSettingsView: View {
                     }
                 }
                 NotificationPermissionNotice(
-                    // On, but from another device: iOS hasn't been asked on this one.
                     needsPermission: profile.enableReminders && reminderPermission == .notAsked,
                     message: reminderMessage,
                     onAllow: { await allowNotifications() }
@@ -150,7 +147,6 @@ struct PrivacySyncSettingsView: View {
         ReminderSchedule(data: reminderScheduleData)
     }
 
-    /// Name, time and switch in one row. At accessibility text sizes the time goes under the name.
     @ViewBuilder
     private func reminderRow(_ meal: ReminderMeal) -> some View {
         let isOn = reminderSchedule.isOn(meal)
@@ -220,7 +216,6 @@ struct PrivacySyncSettingsView: View {
         reminderPermission = await reminderManager.permission()
     }
 
-    /// For a reminder that is already on. Saying no leaves it on for the other devices.
     private func allowNotifications() async {
         if case .error(let error) = await reminderManager.updateReminderSchedule(enabled: true) {
             reminderPermissionMessage = "Reminder setup failed: \(error.localizedDescription)"

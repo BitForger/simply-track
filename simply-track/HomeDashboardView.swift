@@ -7,12 +7,10 @@ struct HomeDashboardView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Query private var profiles: [UserProfile]
 
-    /// What the bowl last drew for today, so a new total can grow from it when Home is next on screen.
     @State private var displayedTodayTotal: Double?
     @State private var displayedDay: Date?
     @State private var isOnScreen = false
     @State private var strokeAnimation: Animation?
-    /// A snapshot, refreshed on appear, when the app becomes active and when entries change while it's empty.
     @State private var recentFoods: [FoodSuggestion] = []
     @State private var lastLogged: LoggedEntryNotice?
     @State private var lastLoggedWater: LoggedEntryNotice?
@@ -27,7 +25,6 @@ struct HomeDashboardView: View {
     let includeActiveCaloriesInMax: Bool
     let dailyActiveCaloriesBurned: Double
     let weeklyActiveCaloriesBurned: Double
-    /// Active calories for each day of this week, Sunday first. Each day is judged against its own bonus.
     let weeklyActiveCaloriesByDay: [Double]
     let activeCaloriesFallbackMessage: String
     let syncPhase: HealthSyncPhase
@@ -55,14 +52,12 @@ struct HomeDashboardView: View {
         )
     }
 
-    /// Setup was skipped and the placeholder is still in place, so there's nothing personal to show yet.
     private var showsStartingTarget: Bool {
         skippedSetup
             && ProfileStore.hasDefaultBody(profile)
             && profile.dailyCalorieTarget == ProfileStore.startingDailyTarget
     }
 
-    /// Restored targets, with the body details still to be entered on this device.
     private var lacksBodyDetails: Bool {
         showsStartingTarget || (asksForBody && ProfileStore.hasDefaultBody(profile))
     }
@@ -258,7 +253,6 @@ struct HomeDashboardView: View {
             }
         }
         .onChange(of: todayCalories) { _, _ in
-            // Off screen, keep the old value so the stroke grows the next time Home appears.
             if isOnScreen { syncDisplayedToday() }
         }
     }
@@ -329,8 +323,6 @@ struct HomeDashboardView: View {
             today: now,
             reduceMotion: reduceMotion
         )
-        // The animation is read by `.animation(_:value:)` on the bowl when `displayedTodayTotal` changes,
-        // which also works when this runs inside the tab's first-appearance update.
         switch plan {
         case .none: strokeAnimation = nil
         case .grow: strokeAnimation = .easeOut(duration: 0.5).delay(0.15)
@@ -350,8 +342,6 @@ struct HomeDashboardView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// Today's number is the headline. The bowl and the on-target count sit under it so the day and the
-    /// days of the week read as one thing.
     private func dailyCard(
         week: (totals: [Double?], todayIndex: Int, loggedDays: Set<Int>),
         summary: WeekConsistency
@@ -393,7 +383,6 @@ struct HomeDashboardView: View {
         }
     }
 
-    /// "2 of 3 days on target this week". A zero count reads in gray, since forest means on track.
     @ViewBuilder
     private func onTargetCaption(summary: WeekConsistency, todayIndex: Int) -> some View {
         if summary.hasTargets {
@@ -422,8 +411,6 @@ struct HomeDashboardView: View {
         return days.map { names[$0] }.joined(separator: ", ")
     }
 
-    /// The week stays quiet: a total, what's left, and a concern row only when the week is heading over
-    /// or already above its target. Being under the weekly total mid-week is never flagged.
     @ViewBuilder
     private func weekRows(summary: WeekConsistency, todayIndex: Int) -> some View {
         let weekRange = CalorieSummaryCalculator.weekRange(for: .now)
@@ -488,7 +475,6 @@ struct HomeDashboardView: View {
             firstTrackedIndex: firstTrackedIndex
         )
         if reduceMotion {
-            // A new id swaps the view, so the stroke fades to its new height instead of growing.
             ZStack {
                 view
                     .id(Int(shown.rounded()))

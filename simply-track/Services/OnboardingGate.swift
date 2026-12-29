@@ -17,17 +17,12 @@ enum OnboardingDecision: Equatable {
     case skip
 }
 
-/// Decides whether first-launch setup appears. Anyone who has used Pasa never sees it.
 enum OnboardingGate {
     static let doneKey = "onboarding.v1.done"
     static let pendingKey = "onboarding.v1.pending"
-    /// Set when setup was skipped, so Home can say the target is a starting one.
     static let startingTargetKey = "onboarding.v1.startingTarget"
-    /// Set when targets came from iCloud, which doesn't carry the body details. Until those are entered here,
-    /// Home shows no estimates made from the default ones.
     static let asksForBodyKey = "onboarding.v1.asksForBody"
 
-    /// Keys an earlier build may have written, on any version. One present means this isn't a new install.
     static let earlierBuildKeys = [
         LegacyProfilePreferencesMigrationService.markerKey,
         "lastHealthSyncSuccessAt",
@@ -44,8 +39,6 @@ enum OnboardingGate {
 
     static func decide(_ signals: OnboardingSignals) -> OnboardingDecision {
         if signals.onboardingDone || signals.quickStartDone { return .skip }
-        // An interrupted setup comes back. It can only have started on an install with no data, and by
-        // now it may have written Health keys or pulled meals that would otherwise look like past use.
         if signals.interrupted { return .show }
         if signals.ranBefore || signals.hasEntries || signals.hasYourFoods || signals.hasWater || signals.hasDishes {
             return .skip
@@ -56,7 +49,6 @@ enum OnboardingGate {
     static func signals(in context: ModelContext, defaults: UserDefaults) throws -> OnboardingSignals {
         let profiles = try context.fetch(FetchDescriptor<UserProfile>())
         let userFoods = FetchDescriptor<FoodCatalogItem>(predicate: #Predicate { $0.isUserAdded })
-        // Every earlier build seeded the catalog and created a profile on first launch.
         let hasStoredRows = try !profiles.isEmpty || context.fetchCount(FetchDescriptor<FoodCatalogItem>()) > 0
 
         return OnboardingSignals(
@@ -71,8 +63,6 @@ enum OnboardingGate {
         )
     }
 
-    /// Runs the gate and remembers the answer. A store that can't be read skips setup, so it is never
-    /// shown over data that might be there.
     static func evaluate(context: ModelContext, defaults: UserDefaults = .standard) -> OnboardingDecision {
         guard let signals = try? signals(in: context, defaults: defaults) else { return .skip }
 

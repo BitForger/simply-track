@@ -141,7 +141,6 @@ enum SimplyTrackSchemaV4 {
                 }
             case .katchMcArdle:
                 guard let leanBodyMassKg, leanBodyMassKg > 0 else {
-                    // Lean body mass hasn't been provided yet; fall back to Mifflin-St Jeor.
                     return mifflinStJeorBMR()
                 }
                 return 370 + (21.6 * leanBodyMassKg)

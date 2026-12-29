@@ -2,7 +2,6 @@ import SwiftUI
 
 @Observable
 final class WaterHealthAccessModel {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
     private(set) var access: WaterHealthAccess
@@ -17,7 +16,6 @@ final class WaterHealthAccessModel {
         access = store.access()
     }
 
-    /// Call only from a toggle or a button.
     func requestIfNeeded(useHealthSync: Bool, tracksWater: Bool) async {
         refresh()
         guard useHealthSync, tracksWater, access == .notAsked else { return }

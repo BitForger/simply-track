@@ -3,7 +3,6 @@ import Foundation
 import WidgetKit
 
 nonisolated extension Notification.Name {
-    /// Posted in whichever process runs the intent, so a running app imports at once.
     static let waterLoggedOutsideApp = Notification.Name("waterLoggedOutsideApp")
 }
 

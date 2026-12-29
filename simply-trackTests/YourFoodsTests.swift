@@ -2,7 +2,6 @@ import XCTest
 import SwiftData
 @testable import simply_track
 
-/// Food data from Apple Health stays out of the store iCloud syncs until the user moves it there.
 @MainActor
 final class YourFoodsTests: XCTestCase {
     private var directory: URL!

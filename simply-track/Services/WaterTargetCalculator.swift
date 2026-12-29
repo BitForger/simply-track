@@ -12,13 +12,10 @@ struct WaterTargetCalculator {
     static let customRange: ClosedRange<Double> = 1_000...5_000
     static let minimumBase = 1_000.0
     static let additionCap = 1_500.0
-    /// 85% of turnover comes from drinks and food; 20% of that is assumed to be food.
     static let drinksShare = 0.85 * 0.80
 
     private static let baseClimate = WaterClimate.mild
 
-    /// Water turnover in mL a day, from Yamada et al. 2022, Science, eq. 1. The athlete, altitude and
-    /// development-index terms are left at 0.
     static func waterTurnover(
         activityMultiplier: Double,
         weightKg: Double,
@@ -37,7 +34,6 @@ struct WaterTargetCalculator {
         return turnover - 713.1
     }
 
-    /// Today's weather, when the profile asks for it, stands in for the typical climate.
     static func target(for profile: UserProfile, activeCaloriesToday: Double, weather: DayWeather?) -> WaterTarget {
         func drinks(temperatureC: Double, humidityPercent: Double) -> Double {
             drinksShare * waterTurnover(
@@ -65,12 +61,10 @@ struct WaterTargetCalculator {
 
         var rawActivity = 0.0
         if profile.adjustsWaterForActivity {
-            // The activity level is already in the base, so only energy beyond it adds water (1 mL a kcal).
             let usualCalories = profile.estimatedBMR() * max(0, profile.activityMultiplier - 1.1)
             rawActivity = max(0, activeCaloriesToday - usualCalories) * sweat
         }
 
-        // Activity gives way first when the two together pass the cap.
         let heat = min(additionCap, roundedToStep(rawHeat))
         let activity = min(additionCap - heat, roundedToStep(rawActivity))
         let custom = profile.customWaterTargetMl
@@ -113,8 +107,6 @@ struct WaterTargetCalculator {
 }
 
 extension WaterVolume {
-    /// The target's parts as shown. Each is a difference of rounded running totals, so in fluid ounces
-    /// they still add up to the total on screen.
     static func displayParts(of target: WaterTarget, units: BodyUnits) -> (base: Int, heat: Int, activity: Int) {
         let base = displayValue(milliliters: target.base, units: units)
         let withHeat = displayValue(milliliters: target.base + target.heat, units: units)

@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// A label, a value and a stepper, stacked at accessibility sizes. VoiceOver reads it as one stepper.
 struct DishStepperRow<Value: Strideable>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -59,13 +58,11 @@ struct DishQuantityRow: View {
 }
 
 enum DishCalorieText {
-    /// "1,900 cal". Safe for any stored number, unlike converting to `Int`.
     static func total(_ calories: Double) -> String {
         "\(calories.formatted(.number.precision(.fractionLength(0)))) cal"
     }
 }
 
-/// The rows that add an ingredient: one line that opens. Returns several rows, so it belongs inside a `Section`.
 struct DishIngredientAddRows: View {
     static let actionRowID = "ingredientAction"
 
@@ -111,7 +108,6 @@ struct DishIngredientAddRows: View {
         }
     }
 
-    /// Quantity and Add share a row, so both stay above the keyboard.
     @ViewBuilder
     private var actionRow: some View {
         let add = Button(action: onAdd) {
@@ -158,7 +154,6 @@ struct DishIngredientAddRows: View {
 
     private var suggestions: [FoodSuggestion] {
         guard focus.wrappedValue == .name else { return [] }
-        // No recents and no dishes: a dish can't be an ingredient.
         return FoodSuggestionService.inlineMatches(
             query: entry.name,
             recents: [],

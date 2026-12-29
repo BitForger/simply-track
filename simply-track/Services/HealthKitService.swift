@@ -4,7 +4,6 @@ import HealthKit
 #endif
 
 final class HealthKitService {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
 #if canImport(HealthKit)
@@ -72,7 +71,6 @@ final class HealthKitService {
 #endif
     }
 
-    /// True once the user has turned down saving meals. iOS won't show the Health sheet again.
     func isSharingDenied() -> Bool {
 #if canImport(HealthKit)
         guard HKHealthStore.isHealthDataAvailable(), let dietaryType else { return false }
@@ -141,7 +139,6 @@ final class HealthKitService {
 #endif
     }
 
-    /// Every change since `anchor`. Without one, all the meals in Health.
     func fetchChanges(since anchor: Data?) async throws -> HealthChanges<CalorieEntryPayload> {
         guard let dietaryType else { throw ServiceError.unsupported }
         return try await HealthChanges.read(dietaryType, since: anchor, from: store, payload: Self.payload(from:))
@@ -152,7 +149,6 @@ final class HealthKitService {
         return Set(try await Self.samples(of: dietaryType, forEntries: ids, in: store).map { Self.payload(from: $0).id })
     }
 
-    /// Samples Pasa saved for these entries, and other apps' samples, whose own IDs are the entry IDs.
     static func samples(
         of type: HKQuantityType,
         forEntries ids: Set<UUID>,
@@ -180,11 +176,6 @@ final class HealthKitService {
         )
     }
 
-    /// Maps one dietary-energy sample to an entry payload.
-    ///
-    /// Pasa writes `localEntryID` into the metadata of its own samples, so a valid one means the
-    /// sample is Pasa's own entry (`manual`, keeping its ID). Anything else came from another app
-    /// (`healthKit`, identified by the sample UUID).
     static func payload(
         sampleUUID: UUID,
         start: Date,
@@ -321,7 +312,6 @@ final class HealthKitService {
             }
         }
 
-        // After the save, so an edited meal is never missing from Health, which would look like a deletion.
         do {
             try await deleteEntries(entries, keeping: Set(samples.map(\.uuid)))
         } catch let error as HKError where error.code == .errorNoData {
@@ -370,8 +360,6 @@ final class HealthKitService {
         }
 
         return localEntries.filter { local in
-            // Another app's meal is never written back. It would count twice in Health, or return after that
-            // app deleted it.
             guard local.source != FoodEntrySource.healthKit else { return false }
             let key = mergeKey(for: local)
             guard let remote = remoteByKey[key] else {

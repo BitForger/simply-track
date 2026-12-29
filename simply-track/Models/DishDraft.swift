@@ -21,10 +21,8 @@ struct IngredientDraft: Equatable {
         quantity = ingredient.quantity
     }
 
-    /// Quantity alone isn't typing: nothing is lost with it.
     var hasText: Bool { !name.isEmpty || !amount.isEmpty || !caloriesText.isEmpty }
 
-    /// Takes a decimal comma or point. Zero counts, unlike `DishCalculator.parsedQuantity`.
     var parsedCalories: Double? {
         guard let value = Double(trimmed(caloriesText).replacingOccurrences(of: ",", with: ".")),
               value.isFinite else { return nil }
@@ -72,7 +70,6 @@ struct IngredientDraft: Equatable {
 
 struct DishDraft: Equatable {
     enum SaveError: Error {
-        /// The dish was deleted, or its ingredients can't be read, so it must not be written to.
         case notEditable
     }
 
@@ -87,7 +84,6 @@ struct DishDraft: Equatable {
 
     init() {}
 
-    /// Nil when the dish's ingredients can't be read, so it can't be edited.
     init?(dish: Dish) {
         guard let ingredients = dish.ingredients else { return nil }
         name = dish.name
@@ -155,7 +151,6 @@ struct DishDraft: Equatable {
     }
 
     func apply(to dish: Dish, now: Date = .now) throws {
-        // Encoded first, so a failure changes nothing.
         let data = try DishIngredients.encode(ingredients)
         dish.name = trimmedName
         dish.servings = Double(servings)
@@ -164,7 +159,6 @@ struct DishDraft: Equatable {
         dish.updatedAt = now
     }
 
-    /// Writes the draft to the store, as a new dish when `dish` is nil. A failed save leaves the store as it was.
     func save(to dish: Dish?, in context: ModelContext, now: Date = .now) throws {
         guard let dish else {
             let new = try makeDish(now: now)

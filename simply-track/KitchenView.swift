@@ -7,7 +7,6 @@ struct DishEditorTarget: Identifiable {
 }
 
 struct KitchenView: View {
-    /// Values, so the alert never reads a dish that was deleted.
     private struct PendingDelete {
         let id: UUID
         let name: String
@@ -28,7 +27,6 @@ struct KitchenView: View {
     let onUndoLog: (UUID) -> Void
 
     @State private var saveController = SettingsSaveController()
-    /// Owned here so Health import results stay cached when Your Foods is closed and re-opened.
     @State private var importModel = HealthFoodImportModel()
     @State private var openedDishID: UUID?
     @State private var portionDish: DishPortionSnapshot?
@@ -130,7 +128,6 @@ struct KitchenView: View {
             .buttonStyle(.plain)
             .accessibilityHint("Opens the dish.")
 
-            // Borderless keeps this tap separate from the row's.
             if let snapshot {
                 Button {
                     portionDish = snapshot
@@ -147,7 +144,6 @@ struct KitchenView: View {
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            // Not destructive: that role would take the row away before the answer.
             Button {
                 pendingDelete = PendingDelete(id: dish.id, name: dish.name)
             } label: {

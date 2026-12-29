@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The four setup steps. First run starts at Welcome; Personalize Target starts at About You and ends
-/// at Your Target. After a restore only About You and Optional are left to do.
 struct OnboardingFlowView: View {
     private enum Step: Hashable {
         case aboutYou, target, permissions
@@ -61,7 +59,6 @@ struct OnboardingFlowView: View {
         switch step {
         case .aboutYou:
             if model.mode == .restored {
-                // Nothing to skip: Continue works without answers, and the targets are already back.
                 AboutYouStepView(model: model, showsStepNumber: false) { path.append(.permissions) }
             } else {
                 AboutYouStepView(model: model, showsStepNumber: showsStepNumbers) { path.append(.target) }
@@ -81,7 +78,6 @@ struct OnboardingFlowView: View {
             }
             .onboardingExit(exitTitle, action: exit)
         case .permissions:
-            // First run has a Not Now per row here instead of Skip.
             PermissionsStepView(
                 model: model,
                 requestHealth: requestHealth,

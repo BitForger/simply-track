@@ -71,7 +71,6 @@ struct AboutYouStepView: View {
         }
     }
 
-    /// A menu rather than a Picker, so nothing is selected until the user picks.
     private var sexRow: some View {
         Menu {
             Picker("Sex", selection: $model.sex) {

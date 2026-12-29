@@ -1,8 +1,6 @@
 import SwiftUI
 import SwiftData
 
-/// Shows first-launch setup on a new install, and the app otherwise. `ContentView` isn't mounted
-/// during setup, so none of its launch work runs until setup is over.
 struct RootView: View {
     private enum Stage {
         case setup, restoring, finishingRestore, app
@@ -13,7 +11,6 @@ struct RootView: View {
 
     @State private var stage: Stage
     @State private var setup: OnboardingFlowModel
-    /// A restore must not add Suggested foods that are still arriving.
     @State private var restoredThisLaunch = false
 
     init(needsSetup: Bool) {
@@ -54,8 +51,6 @@ struct RootView: View {
         .tint(.accentColor)
     }
 
-    /// One Health sheet for meals and active energy, and water when a restore says it's tracked. The pull runs
-    /// when the app appears.
     private func requestHealth() async -> Bool {
         let coordinator = HealthKitSyncCoordinator()
         let profile = ProfileStore.best(in: (try? modelContext.fetch(FetchDescriptor<UserProfile>())) ?? [])
@@ -96,7 +91,6 @@ struct RootView: View {
         guard stage == .setup else { return }
         stage = .app
         OnboardingCompletion.finishFirstRun(setup, skipped: skipped, context: modelContext)
-        // After the save, so the new profile is in the store that iCloud sync opens.
         if setup.iCloudSync, !persistence.enableCloudSync() {
             UserDefaults.standard.set(true, forKey: "useCloudKitPersistence")
         }

@@ -92,7 +92,6 @@ final class StoreLayoutTests: XCTestCase {
         XCTAssertTrue(StoreLayout.needsSplit(in: directory))
 
         try assertNothingLost(openSplit())
-        // Nothing is left behind, so foods deleted later can't come back from the old store.
         XCTAssertFalse(StoreLayout.needsSplit(in: directory))
         try assertNothingLost(openSplit())
     }
@@ -107,7 +106,6 @@ final class StoreLayoutTests: XCTestCase {
 
         let context = try openSplit()
         try assertNothingLost(context)
-        // Not opened read-only, which history left by iCloud could cause.
         context.insert(FoodEntry(foodName: "Lugaw", amountDescription: "1 bowl", calories: 180))
         try context.save()
         XCTAssertEqual(try openSplit().fetchCount(FetchDescriptor<FoodEntry>()), 3)
@@ -174,7 +172,6 @@ final class StoreLayoutTests: XCTestCase {
         try assertNothingLost(openSplit())
     }
 
-    /// Turning iCloud on and off moves nothing: the same two files are opened either way.
     func testTurningICloudOnAndOffKeepsEverything() throws {
         try fill(openSplit())
         try assertNothingLost(openSplit(cloudKitDatabase: .private("iCloud.dev.bitforger.simplytrack")))
