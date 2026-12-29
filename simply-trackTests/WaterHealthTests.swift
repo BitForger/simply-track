@@ -11,7 +11,6 @@ private final class FakeWaterStore: WaterHealthStore {
     var requests = 0
     var reads = 0
     var writes: [[UUID]] = []
-    /// Runs while a read is in flight.
     var duringRead: () -> Void = {}
 
     func access() -> WaterHealthAccess { status }
@@ -27,7 +26,6 @@ private final class FakeWaterStore: WaterHealthStore {
         return result
     }
 
-    /// Reported by the next look, like Health's own change feed.
     var deletedSamples: Set<String> = []
 
     func changes(since anchor: Data?) async throws -> HealthChanges<WaterSamplePayload> {
@@ -102,8 +100,6 @@ final class WaterHealthTests: XCTestCase {
         await sync.sync(context: context, useHealthSync: health, tracksWater: water, now: now)?.value
     }
 
-    // MARK: - Samples
-
     func testPasaSampleRoundTripsWithItsOwnID() {
         let original = payload(updatedAt: now - 500)
         let sample = HealthKitWaterStore.sample(for: original)
@@ -131,8 +127,6 @@ final class WaterHealthTests: XCTestCase {
         XCTAssertEqual(result.source, FoodEntrySource.healthKit)
         XCTAssertEqual(result.updatedAt, sample.endDate)
     }
-
-    // MARK: - Merge and push
 
     func testMergeTakesTheNewerVersion() {
         let entry = WaterEntry(milliliters: 250, consumedAt: now - 60, updatedAt: now - 60)
@@ -212,8 +206,6 @@ final class WaterHealthTests: XCTestCase {
         XCTAssertEqual(store.writes, [[entry.id]])
     }
 
-    // MARK: - Deletion
-
     func testDeletedEntryIsNotBroughtBackBySyncAlreadyReading() async throws {
         let context = try makeContext()
         let entry = WaterEntry(milliliters: 250, consumedAt: now - 60, updatedAt: now - 60)
@@ -233,8 +225,6 @@ final class WaterHealthTests: XCTestCase {
         XCTAssertTrue(store.stored.isEmpty)
         XCTAssertTrue(store.writes.isEmpty)
     }
-
-    // MARK: - Switches and permission
 
     func testNothingTouchesHealthWithEitherSwitchOffOrBeforeAsking() async throws {
         let context = try makeContext()
@@ -284,8 +274,6 @@ final class WaterHealthTests: XCTestCase {
         XCTAssertEqual(phase, .synced(now))
     }
 
-    // MARK: - History and deletions
-
     func testOldWaterOfPasasOwnComesBackButNotOtherApps() async throws {
         let context = try makeContext()
         let old = payload(age: 90 * 86_400)
@@ -320,7 +308,6 @@ final class WaterHealthTests: XCTestCase {
         let sync = makeSync()
         await run(sync, context)
 
-        // Still in Health, as a new sample.
         store.deletedSamples = ["old"]
         store.stored[0].healthKitSampleIdentifier = "new"
         await run(sync, context)
@@ -334,7 +321,6 @@ final class WaterHealthTests: XCTestCase {
         store.stored = [drink]
         let sync = makeSync()
         await run(sync, context)
-        // Health couldn't delete it.
         store.status = .denied
         let entry = try XCTUnwrap(entries(context).first)
         let deletion = sync.delete([entry])

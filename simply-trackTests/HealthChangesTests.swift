@@ -27,7 +27,6 @@ final class HealthChangesTests: XCTestCase {
         let all = Set(entries.compactMap(\.sampleID))
         XCTAssertTrue(HealthDeletions.candidates(among: entries, deletedSampleIDs: all, hasEarlierAnchor: true).isEmpty)
 
-        // Also for someone who has only just started.
         let start = self.entries(4)
         XCTAssertTrue(HealthDeletions.candidates(among: start, deletedSampleIDs: all, hasEarlierAnchor: true).isEmpty)
         XCTAssertEqual(HealthDeletions.candidates(among: self.entries(1), deletedSampleIDs: all, hasEarlierAnchor: true).count, 1)

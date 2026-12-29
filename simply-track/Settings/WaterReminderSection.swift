@@ -1,7 +1,6 @@
 import SwiftUI
 import SwiftData
 
-/// Settings › Water › Reminders.
 struct WaterReminderSection: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase

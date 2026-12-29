@@ -74,8 +74,6 @@ struct LogEntryForm: View {
         }
     }
 
-    // MARK: Rows
-
     private var nameRow: some View {
         EntryNameRow(
             name: $draft.name,
@@ -145,8 +143,6 @@ struct LogEntryForm: View {
             }
         }
     }
-
-    // MARK: Values
 
     private var suggestions: [FoodSuggestion] {
         guard focus.wrappedValue == .name else { return [] }

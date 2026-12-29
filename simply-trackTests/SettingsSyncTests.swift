@@ -4,7 +4,6 @@ import SwiftData
 
 @MainActor
 final class SettingsSyncTests: XCTestCase {
-    /// One phone or iPad: its own store and defaults.
     private struct Device {
         let context: ModelContext
         let defaults: UserDefaults
@@ -13,7 +12,7 @@ final class SettingsSyncTests: XCTestCase {
         @MainActor var records: [SyncedSettings] { (try? context.fetch(FetchDescriptor<SyncedSettings>())) ?? [] }
 
         @MainActor func sync(at date: Date) {
-            _ = profile // Launch makes one before anything syncs.
+            _ = profile
             SettingsSync.reconcile(in: context, defaults: defaults, now: date)
         }
     }
@@ -36,7 +35,6 @@ final class SettingsSyncTests: XCTestCase {
         )
     }
 
-    /// What iCloud does: each record ends up the same on both, the newer version winning.
     private func exchange(_ a: Device, _ b: Device) throws {
         func copy(from source: Device, to target: Device) throws {
             for record in source.records {
@@ -83,7 +81,6 @@ final class SettingsSyncTests: XCTestCase {
         try exchange(a, b)
         b.sync(at: start + 1)
 
-        // Changed on both before either synced.
         a.profile.dailyCalorieTarget = 2_100
         b.profile.tracksWater = true
         a.sync(at: start + 10)
@@ -173,7 +170,6 @@ final class SettingsSyncTests: XCTestCase {
         XCTAssertEqual(device.records.first?.updatedAt, date)
     }
 
-    /// Turned off, changed, and turned on again later.
     func testChangesMadeWhileSyncWasOffAreKept() throws {
         let a = try makeDevice(), b = try makeDevice()
         a.profile.dailyCalorieTarget = 1_880

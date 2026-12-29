@@ -9,7 +9,6 @@ final class FoodEntryHealthQueue {
     private var lastTask: Task<Void, Never>?
     private var deletedIDs: DeletedEntryIDs
 
-    /// With a key, deletions are remembered between launches.
     init(deletedIDsKey: String? = nil, defaults: UserDefaults = .standard) {
         deletedIDs = DeletedEntryIDs(key: deletedIDsKey, defaults: defaults)
     }

@@ -10,17 +10,12 @@ final class OnboardingFlowModel: Identifiable {
     nonisolated deinit {}
 
     enum Mode: Equatable {
-        /// First launch on a new install.
         case firstRun
-        /// Settings › Privacy & Sync › Run Setup Again.
         case rerun
-        /// Home's Personalize Target, after setup was skipped.
         case personalize
-        /// After a restore from iCloud: the body details and permissions, which iCloud doesn't carry.
         case restored
     }
 
-    /// Where an optional permission stands on the last step.
     enum Permission: Equatable {
         case undecided
         case on
@@ -47,7 +42,6 @@ final class OnboardingFlowModel: Identifiable {
     var includeActiveCalories = false
     var iCloudSync = false
 
-    /// Set on first run while the welcome step asks iCloud for earlier data. Nil until it answers.
     var hasICloudData: Bool?
 
     private(set) var equation = TDEEEquation.mifflinStJeor
@@ -97,8 +91,6 @@ final class OnboardingFlowModel: Identifiable {
         openingDailyTarget = dailyTarget.map(Int.init)
     }
 
-    // MARK: - About you
-
     var missingFields: [String] {
         var fields: [String] = []
         if sex == nil { fields.append("sex") }
@@ -119,15 +111,12 @@ final class OnboardingFlowModel: Identifiable {
         return "Choose \(rest.isEmpty ? last : "\(rest) and \(last)") to continue."
     }
 
-    /// Takes over what Apple Health had and leaves the rest as it is.
     func fill(from health: HealthBodyValues) {
         sex = health.sex ?? sex
         age = health.age ?? age
         heightCm = health.heightCm ?? heightCm
         weightKg = health.weightKg ?? weightKg
     }
-
-    // MARK: - Target
 
     /// An unsaved profile holding the answers, so the math stays in the model.
     private var draftProfile: UserProfile? {
@@ -150,7 +139,6 @@ final class OnboardingFlowModel: Identifiable {
         draftProfile?.estimatedBMR()
     }
 
-    /// The recommended target to the nearest 10, within what Settings accepts.
     var estimatedDailyTarget: Double? {
         draftProfile.map {
             let rounded = ($0.recommendedDailyTarget() / 10).rounded() * 10
@@ -162,7 +150,6 @@ final class OnboardingFlowModel: Identifiable {
         usesOwnNumber || estimatedDailyTarget == nil
     }
 
-    /// Nil while the own-number field is empty.
     var dailyTarget: Double? {
         showsOwnNumber ? TargetInput.clamp(daily: ownNumberText) : estimatedDailyTarget
     }
@@ -180,9 +167,6 @@ final class OnboardingFlowModel: Identifiable {
         usesOwnNumber = false
     }
 
-    // MARK: - Writing
-
-    /// Writes the answers. Anything left unanswered stays as the profile has it.
     func commit(to profile: UserProfile) {
         if let sex { profile.biologicalSex = sex }
         if let age { profile.age = age }
@@ -201,7 +185,6 @@ final class OnboardingFlowModel: Identifiable {
         profile.hasCompletedQuickStart = true
     }
 
-    /// Skipping first-run setup: a starting target and nothing about the person.
     func commitSkip(to profile: UserProfile) {
         profile.dailyCalorieTarget = ProfileStore.startingDailyTarget
         profile.weeklyCalorieTarget = ProfileStore.startingWeeklyTarget

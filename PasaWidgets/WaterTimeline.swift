@@ -1,7 +1,6 @@
 import Foundation
 import WidgetKit
 
-/// Today's water as a widget shows it. Volumes are millilitres.
 nonisolated struct WaterProgress {
     var total: Double
     var target: Double

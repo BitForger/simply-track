@@ -229,7 +229,6 @@ enum SettingsSync {
     }
 }
 
-/// Runs `SettingsSync` when either side changes, and never while iCloud sync is off.
 private struct SettingsSyncModifier: ViewModifier {
     @Environment(\.modelContext) private var modelContext
     @Environment(PersistenceStatus.self) private var persistenceStatus

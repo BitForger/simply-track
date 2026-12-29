@@ -4,7 +4,6 @@ import Foundation
 nonisolated enum WaterVolume {
     static let millilitersPerFluidOunce = 29.5735
 
-    /// The whole number shown for a stored volume.
     static func displayValue(milliliters: Double, units: BodyUnits) -> Int {
         switch units {
         case .metric: return Int(milliliters.rounded())
@@ -26,17 +25,14 @@ nonisolated enum WaterVolume {
         }
     }
 
-    /// "1,250" or "42"
     static func numberText(milliliters: Double, units: BodyUnits, locale: Locale = .current) -> String {
         displayValue(milliliters: milliliters, units: units).formatted(.number.locale(locale))
     }
 
-    /// "1,250 mL" or "42 fl oz"
     static func text(milliliters: Double, units: BodyUnits, locale: Locale = .current) -> String {
         "\(numberText(milliliters: milliliters, units: units, locale: locale)) \(unit(units))"
     }
 
-    /// The unit written out, for VoiceOver.
     static func spokenText(milliliters: Double, units: BodyUnits, locale: Locale = .current) -> String {
         let number = numberText(milliliters: milliliters, units: units, locale: locale)
         switch units {
@@ -45,7 +41,6 @@ nonisolated enum WaterVolume {
         }
     }
 
-    /// The one-tap amounts, in millilitres.
     static func quickAmounts(_ units: BodyUnits) -> [Double] {
         switch units {
         case .metric: return [250, 500]

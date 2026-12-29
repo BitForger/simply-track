@@ -1,7 +1,6 @@
 import SwiftUI
 import SwiftData
 
-/// Settings › Profile: the body measurements and the metabolism numbers they feed.
 struct ProfileSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(SettingsSaveController.self) private var saveController

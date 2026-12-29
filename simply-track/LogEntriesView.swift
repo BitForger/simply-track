@@ -1,10 +1,3 @@
-//
-//  LogEntriesView.swift
-//  simply-track
-//
-//  Created by Noah on 9/17/26.
-//
-
 import SwiftUI
 
 struct LogEntriesView: View {
@@ -38,14 +31,12 @@ struct LogEntriesView: View {
     let foodCatalog: [any SavedFood]
     var dishes: [Dish] = []
     let savesNewFoodsByDefault: Bool
-    /// Today's limit with any burn bonus, or nil when there's no profile.
     let dailyLimit: Double?
     let onLog: (AddFoodEntryPayload) -> UUID
     let onUndoLog: (UUID) -> Void
     let onDeleteEntries: (IndexSet) -> Void
     let onEditEntry: (FoodEntry, EditableFoodEntryValues) -> Void
     let onLogAgain: (FoodEntry) -> Void
-    /// Empty while water isn't tracked, which hides the Water rows.
     var waterEntries: [WaterEntry] = []
     var onEditWater: (WaterEntry, Double, Date) -> Void = { _, _, _ in }
     var onDeleteWater: (UUID) -> Void = { _ in }
@@ -302,7 +293,6 @@ struct LogEntriesView: View {
         }
     }
 
-    /// Shown below the form when neither Today nor Yesterday has an entry.
     private var emptyStateSection: some View {
         Section {
             ContentUnavailableView {
@@ -328,7 +318,6 @@ struct LogEntriesView: View {
         }
     }
 
-    /// A section header with the day's total on the right. Reads as "Today, 1,240 cal".
     private func dayHeader(_ title: String, total: Double, hasEntries: Bool) -> some View {
         HStack {
             Text(title)
@@ -520,8 +509,6 @@ struct EditableFoodEntryValues {
     let calories: Double
     let consumedAt: Date
 }
-
-// MARK: - Previews
 
 #if DEBUG
 private enum LogPreviewData {

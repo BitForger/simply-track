@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Step 1: what Pasa does, or the offer to restore when iCloud already holds Pasa data.
 struct WelcomeStepView: View {
     let model: OnboardingFlowModel
     let onStart: () -> Void

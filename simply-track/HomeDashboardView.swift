@@ -41,7 +41,6 @@ struct HomeDashboardView: View {
     let onSyncNow: () async -> Void
     let onAllowHealthAccess: () async -> Void
     let waterEntries: [WaterEntry]
-    /// The day whose water is shown.
     let today: Date
     let onLogWater: (Double, Date) -> UUID
     let onUndoWater: (UUID) -> Void
@@ -114,12 +113,10 @@ struct HomeDashboardView: View {
         baseWeeklyTarget + adjustedWeeklyBonus
     }
 
-    /// This week's totals and logged days, with each finished day judged against its own limit.
     private var weekData: (totals: [Double?], todayIndex: Int, loggedDays: Set<Int>) {
         SteamTallyWeekView.dailyTotals(from: entries, now: .now)
     }
 
-    /// The burn bonus earned on each day, Sunday first. Zero when Adjusted max is off.
     private var dayBonuses: [Double] {
         (0..<7).map { index in
             guard includeActiveCaloriesInMax, weeklyActiveCaloriesByDay.indices.contains(index) else { return 0 }
@@ -147,7 +144,6 @@ struct HomeDashboardView: View {
         StreakCalculator.currentDailyLoggingStreak(entries: entries)
     }
 
-    /// Nil while water isn't tracked, which hides the row in Sync details.
     private var healthWaterToday: Int? {
         guard profile.tracksWater else { return nil }
         return WaterTargetCalculator.entries(waterEntries, on: .now).filter { $0.source == FoodEntrySource.healthKit }.count
@@ -324,7 +320,6 @@ struct HomeDashboardView: View {
         AccessibilityNotification.Announcement("Removed \(notice.name) of water").post()
     }
 
-    /// Moves the bowl's today stroke to today's real total, with the motion `TodayStrokeAnimation` picks.
     private func syncDisplayedToday() {
         let now = Date.now
         let target = todayCalories

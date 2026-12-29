@@ -5,7 +5,6 @@ import XCTest
 final class DishPortionTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_000_000)
 
-    /// 377 calories a serving.
     private func dish(caloriesInAll: Double = 2_262) throws -> Dish {
         let ingredients = [DishIngredient(name: "Chicken Thighs", amountDescription: "1 kg", calories: caloriesInAll)]
         return Dish(name: "Chicken Adobo", servings: 6, ingredientsData: try DishIngredients.encode(ingredients))
@@ -90,8 +89,6 @@ final class DishPortionTests: XCTestCase {
     func testAnUnreadableDishHasNothingToLog() {
         XCTAssertNil(DishPortionSnapshot(Dish(name: "From the future", servings: 2, ingredientsData: Data())))
     }
-
-    // MARK: Health import
 
     func testHealthImportLeavesOutFoodsNamedLikeADish() {
         let entries = ["Chicken Adobo", "Oatmeal"].map { name in

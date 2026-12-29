@@ -61,8 +61,6 @@ struct BodyMeasurementRows: View {
         }
     }
 
-    // MARK: - Wheel values
-
     private var centimeters: Binding<Int> {
         Binding(
             get: { Int((heightCm ?? Self.startingHeightCm.metric).rounded()) },
@@ -100,8 +98,6 @@ struct BodyMeasurementRows: View {
             set: { weightKg = BodyUnits.kilograms(fromPounds: $0) }
         )
     }
-
-    // MARK: - Rows
 
     private func row(_ title: String, value: String?, field: Field) -> some View {
         let isExpanded = expanded == field

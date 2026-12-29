@@ -1,6 +1,5 @@
 import Foundation
 
-/// What the app last told the widgets. Volumes are millilitres.
 nonisolated struct WaterWidgetSnapshot: Codable, Equatable {
     var isEnabled: Bool
     /// Start of the day `totalMl` and `targetMl` belong to.

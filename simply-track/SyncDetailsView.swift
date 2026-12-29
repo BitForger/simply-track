@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The icon for the Apple Health sync row.
 struct SyncPhaseIcon: View {
     let phase: HealthSyncPhase
 
@@ -22,7 +21,6 @@ struct SyncPhaseIcon: View {
     }
 }
 
-/// Opened from the Sync row on Home: Apple Health status, a sync action and iCloud state.
 struct SyncDetailsView: View {
     @Environment(PersistenceStatus.self) private var persistenceStatus
     @AppStorage("useCloudKitPersistence") private var useCloudKitPersistence = false

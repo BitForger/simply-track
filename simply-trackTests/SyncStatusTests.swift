@@ -23,8 +23,6 @@ final class SyncStatusTests: XCTestCase {
         return defaults
     }
 
-    // MARK: - Phase precedence
-
     private func phase(
         useSync: Bool = true,
         access: Bool = true,
@@ -62,8 +60,6 @@ final class SyncStatusTests: XCTestCase {
         XCTAssertEqual(phase(success: now), .synced(now))
         XCTAssertEqual(phase(), .neverSynced)
     }
-
-    // MARK: - Coordinator state
 
     func testLastSuccessfulSyncPersistsAcrossCoordinators() {
         let defaults = makeDefaults()
@@ -103,8 +99,6 @@ final class SyncStatusTests: XCTestCase {
         let coordinator = HealthKitSyncCoordinator(defaults: makeDefaults())
         XCTAssertEqual(coordinator.phase(useHealthSync: false), .off)
     }
-
-    // MARK: - Text
 
     private func home(_ phase: HealthSyncPhase) -> String {
         SyncStatusFormatter.homeValue(for: phase, now: now, calendar: calendar, locale: locale)

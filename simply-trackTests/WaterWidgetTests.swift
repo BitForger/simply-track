@@ -110,7 +110,6 @@ final class WaterWidgetStoreTests: XCTestCase {
         let counted = WaterInbox.Log(id: UUID(), milliliters: 250, date: morning)
         let waiting = WaterInbox.Log(id: UUID(), milliliters: 500, date: morning)
         let yesterday = WaterInbox.Log(id: UUID(), milliliters: 1_000, date: morning.addingTimeInterval(-86_400))
-        // The app has written the snapshot but not yet removed `counted`'s file.
         let shown = snapshot(total: 750, importedIDs: [counted.id])
 
         XCTAssertEqual(shown.displayTotal(pending: [counted, waiting, yesterday], now: morning), 1_250)
@@ -183,7 +182,6 @@ final class WaterWidgetSyncTests: XCTestCase {
         sync.importPending(into: context, now: morning)
 
         sync.importPending(into: context, now: morning)
-        // A file that outlived its import, as after a crash between the save and the removal.
         store.inbox.append(log)
         sync.importPending(into: context, now: morning)
 

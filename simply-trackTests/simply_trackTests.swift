@@ -1,10 +1,3 @@
-//
-//  simply_trackTests.swift
-//  simply-trackTests
-//
-//  Created by Noah on 10/3/26.
-//
-
 import XCTest
 import SwiftData
 @testable import simply_track

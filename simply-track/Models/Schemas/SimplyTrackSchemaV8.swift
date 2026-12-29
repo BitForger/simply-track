@@ -1,8 +1,3 @@
-//
-//  SimplyTrackSchemaV8.swift
-//  simply-track
-//
-
 import Foundation
 import SwiftData
 

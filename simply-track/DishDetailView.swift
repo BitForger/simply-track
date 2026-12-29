@@ -16,7 +16,6 @@ extension ModelContext {
     }
 }
 
-/// A dish's page: what a serving comes to, a Log button, the ingredients and the recipe.
 struct DishDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -53,7 +52,6 @@ struct DishDetailView: View {
         self.onUndoLog = onUndoLog
     }
 
-    /// Nil once it's deleted, here or through iCloud.
     private var dish: Dish? {
         wasDeleted ? nil : matches.first { !$0.isDeleted }
     }
@@ -119,8 +117,6 @@ struct DishDetailView: View {
             }
         }
     }
-
-    // MARK: Sections
 
     @ViewBuilder
     private func page(_ dish: Dish, ingredients: [DishIngredient], perServing: Double) -> some View {
@@ -229,8 +225,6 @@ struct DishDetailView: View {
         }
         .pasaRowBackground()
     }
-
-    // MARK: Actions
 
     private func record(_ payload: AddFoodEntryPayload) {
         let id = onLog(payload)

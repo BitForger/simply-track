@@ -1,7 +1,6 @@
 import Foundation
 import SwiftData
 
-/// The ingredient being typed, in the dish editor's inline form and in the Edit Ingredient sheet.
 struct IngredientDraft: Equatable {
     static let calorieRange = 0.0...FoodEntryFormValidation.maxCalories
     static let quantityRange = 0.5...99.0
@@ -36,7 +35,6 @@ struct IngredientDraft: Equatable {
         parsedCalories.flatMap { Self.calorieRange.contains($0) ? $0 : nil }
     }
 
-    /// What's wrong with the calories that were typed.
     var caloriesMessage: String? {
         guard !trimmed(caloriesText).isEmpty else { return nil }
         guard let calories = parsedCalories else { return "Enter a numeric calorie value." }
@@ -47,7 +45,6 @@ struct IngredientDraft: Equatable {
         return nil
     }
 
-    /// Why Save is disabled, when the reason is an empty field.
     var missingFieldsMessage: String? {
         switch (trimmed(name).isEmpty, trimmed(caloriesText).isEmpty) {
         case (true, true): "Add a name and calories to save."
@@ -57,7 +54,6 @@ struct IngredientDraft: Equatable {
         }
     }
 
-    /// Nil until there's a name and calories in range.
     func ingredient(id: UUID = UUID()) -> DishIngredient? {
         guard !trimmed(name).isEmpty, let calories = validCalories else { return nil }
         return DishIngredient(
@@ -74,7 +70,6 @@ struct IngredientDraft: Equatable {
     }
 }
 
-/// What the dish editor holds until Save.
 struct DishDraft: Equatable {
     enum SaveError: Error {
         /// The dish was deleted, or its ingredients can't be read, so it must not be written to.
@@ -106,13 +101,11 @@ struct DishDraft: Equatable {
 
     var totalCalories: Double { DishCalculator.totalCalories(ingredients) }
 
-    /// Nil without ingredients, when there's nothing to show.
     var caloriesPerServing: Double? {
         guard !ingredients.isEmpty else { return nil }
         return DishCalculator.caloriesPerServing(ingredients, servings: Double(servings))
     }
 
-    /// Why Save is disabled. Nil when the dish can be saved.
     var saveMessage: String? {
         if entry.hasText { return "Add or clear the ingredient you're typing." }
         switch (trimmedName.isEmpty, ingredients.isEmpty) {
@@ -129,7 +122,6 @@ struct DishDraft: Equatable {
         return nil
     }
 
-    /// Whether leaving would lose something.
     func isChanged(from original: DishDraft) -> Bool {
         name != original.name
             || servings != original.servings
@@ -138,7 +130,6 @@ struct DishDraft: Equatable {
             || entry.hasText
     }
 
-    /// Adds what's typed to the list. False when it isn't a whole ingredient yet.
     @discardableResult
     mutating func addEntry() -> Bool {
         guard let ingredient = entry.ingredient() else { return false }

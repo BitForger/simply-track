@@ -28,7 +28,6 @@ final class ReminderManagerTests: XCTestCase {
 
         func add(_ request: UNNotificationRequest) async throws {
             if let addError, !requests.isEmpty { throw addError }
-            // Like iOS, the same identifier replaces.
             removePending(identifier: request.identifier)
             requests.append(request)
             adds += 1
@@ -161,8 +160,6 @@ final class ReminderManagerTests: XCTestCase {
         guard case .error = status else { return XCTFail("\(status)") }
         XCTAssertTrue(center.pending.isEmpty)
     }
-
-    // MARK: - Schedule
 
     func testScheduleStartsWithOnlyEveningAtEight() throws {
         let schedule = ReminderSchedule.load(from: try makeDefaults())

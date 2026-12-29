@@ -1,10 +1,3 @@
-//
-//  TDEEEquationSettingsView.swift
-//  simply-track
-//
-//  Created by Noah on 9/25/26.
-//
-
 import SwiftUI
 #if canImport(HealthKit)
 import HealthKit

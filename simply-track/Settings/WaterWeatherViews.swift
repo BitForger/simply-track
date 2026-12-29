@@ -4,7 +4,6 @@ import WeatherKit
 import UIKit
 #endif
 
-/// Settings › Water › Adjust For › Heat where you are, with what's in its way.
 struct WaterWeatherToggle: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase

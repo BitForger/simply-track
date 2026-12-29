@@ -1,7 +1,6 @@
 import CloudKit
 import Foundation
 
-/// Asks the user's own private iCloud database whether Pasa has synced there before.
 enum ICloudRestoreDetector {
     private static let containerIdentifier = "iCloud.dev.bitforger.simplytrack"
     /// The zone SwiftData's CloudKit sync keeps its records in.

@@ -26,8 +26,6 @@ final class HealthSourceTests: XCTestCase {
         FoodEntry(id: id, foodName: name, amountDescription: amount, calories: 270, source: source, healthKitSampleIdentifier: sampleID)
     }
 
-    // MARK: - Sample mapping
-
     func testPasaSampleMapsToManualEntryWithItsOwnID() {
         let localID = UUID()
         let updatedAt = start.addingTimeInterval(-500)
@@ -65,8 +63,6 @@ final class HealthSourceTests: XCTestCase {
         XCTAssertEqual(result.foodName, "Rice")
     }
 
-    // MARK: - Merge
-
     func testEqualUpdatedAtMergeKeepsManualLabelOnMislabeledEntry() {
         let id = UUID()
         let stamp = start
@@ -91,8 +87,6 @@ final class HealthSourceTests: XCTestCase {
         XCTAssertTrue(inserted[0].isFromAppleHealth)
     }
 
-    // MARK: - Repair
-
     func testRepairRelabelsPasaEntriesAndLeavesTheRestAlone() {
         let mislabeled = entry(source: FoodEntrySource.healthKit, sampleID: UUID().uuidString)
         let foreignID = UUID()
@@ -114,8 +108,6 @@ final class HealthSourceTests: XCTestCase {
         XCTAssertTrue(entry(source: FoodEntrySource.healthKit, sampleID: nil).isFromAppleHealth)
         XCTAssertFalse(entry(source: FoodEntrySource.manual, sampleID: nil).isFromAppleHealth)
     }
-
-    // MARK: - Import candidates
 
     func testLocalFallbackCandidatesIgnoreManualEntriesAndPlaceholders() {
         let foreignID = UUID()

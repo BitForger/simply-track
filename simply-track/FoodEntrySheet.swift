@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The Add Entry sheet, and the Edit Entry sheet when it's made with `init(editing:)`.
 struct FoodEntrySheet: View {
     private enum AllFoodsChoice {
         case food(FoodSuggestion)
@@ -310,7 +309,6 @@ struct FoodEntrySheet: View {
         focus = nil
     }
 
-    /// A dish asks for a portion; anything else fills the form.
     private func pick(_ food: FoodSuggestion) {
         if case .dish(let dishID) = food.origin {
             focus = nil

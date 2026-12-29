@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Buttons pinned under a setup step's form.
 struct OnboardingButtonBar<Content: View>: View {
     @ViewBuilder let content: Content
 
@@ -45,7 +44,6 @@ struct OnboardingPrimaryButton: View {
     }
 }
 
-/// An icon, a title and a line under it.
 struct OnboardingFeatureRow: View {
     let title: String
     let detail: String
@@ -69,7 +67,6 @@ struct OnboardingFeatureRow: View {
 }
 
 extension View {
-    /// The trailing Skip or Cancel of a setup step.
     func onboardingExit(_ title: String, action: @escaping () -> Void) -> some View {
         toolbar {
             ToolbarItem(placement: .topBarTrailing) {

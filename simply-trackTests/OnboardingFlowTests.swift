@@ -25,7 +25,6 @@ final class OnboardingFlowTests: XCTestCase {
         try context.fetch(FetchDescriptor<UserProfile>())
     }
 
-    /// The spec's sample person.
     private func filledModel(units: BodyUnits = .metric) -> OnboardingFlowModel {
         let model = OnboardingFlowModel(mode: .firstRun, units: units)
         model.sex = .female
@@ -34,8 +33,6 @@ final class OnboardingFlowTests: XCTestCase {
         model.weightKg = 68
         return model
     }
-
-    // MARK: - Estimate
 
     func testEstimateRoundsToTheNearestTen() throws {
         let model = filledModel()
@@ -96,8 +93,6 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertNotNil(model.dailyTarget)
     }
 
-    // MARK: - First run
-
     func testFinishingWritesOneProfileAndMarksSetupDone() throws {
         let model = filledModel(units: .us)
         model.health = .on
@@ -125,7 +120,6 @@ final class OnboardingFlowTests: XCTestCase {
     }
 
     func testSkippingWritesTheStartingTargetAndNothingAboutThePerson() throws {
-        // Filled in, then skipped: the answers are not kept.
         OnboardingCompletion.finishFirstRun(filledModel(), skipped: true, context: context, defaults: defaults)
 
         let profile = try XCTUnwrap(stored().first)
@@ -159,8 +153,6 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertEqual(ProfileStore.best(in: try stored())?.dailyCalorieTarget, 1_880)
     }
 
-    // MARK: - Run Setup Again
-
     private func existingProfile(daily: Double, weekly: Double, weightKg: Double = 68) -> UserProfile {
         let profile = UserProfile(
             age: 34, sexRawValue: "female", heightCm: 163, weightKg: weightKg,
@@ -193,7 +185,6 @@ final class OnboardingFlowTests: XCTestCase {
         // Settings' "Use Recommended Targets" stores the unrounded estimate.
         try assertUnchanged(by: 1_880.66, 13_164.62)
         try assertUnchanged(by: 1_880, 12_000)
-        // Outside what the field accepts.
         try assertUnchanged(by: 700, 4_900)
     }
 
@@ -254,8 +245,6 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertEqual(profile.dailyCalorieTarget, 1_880)
         XCTAssertFalse(defaults.bool(forKey: OnboardingGate.startingTargetKey))
     }
-
-    // MARK: - Restore
 
     private func arrive() throws {
         let record = SyncedSettings(createdAt: .now, updatedAt: .now)

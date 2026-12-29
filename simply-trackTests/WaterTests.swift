@@ -17,7 +17,6 @@ final class WaterTargetCalculatorTests: XCTestCase {
         WaterTargetCalculator.target(for: profile, activeCaloriesToday: calories, weather: nil)
     }
 
-    /// The kcal the activity level already implies.
     private func usualCalories(_ profile: UserProfile) -> Double {
         profile.estimatedBMR() * (profile.activityMultiplier - 1.1)
     }

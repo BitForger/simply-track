@@ -2,9 +2,7 @@ import SwiftUI
 import Combine
 import SwiftData
 
-/// Plans the water reminders again on launch, on return to the app and when anything they depend on changes.
 struct WaterReminderRefresher: ViewModifier {
-    /// Today's active energy from Health, or 0 before it has been read.
     let activeCalories: Double
 
     @Environment(\.modelContext) private var modelContext
@@ -20,7 +18,6 @@ struct WaterReminderRefresher: ViewModifier {
         return FetchDescriptor(predicate: #Predicate { $0.consumedAt >= cutoff })
     }
 
-    /// What the plan is made from.
     private struct Inputs: Equatable {
         var day: Date
         var tracksWater: Bool

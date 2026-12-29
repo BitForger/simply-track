@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Name and amount on the left, calories on the right.
 struct FoodRow: View {
     let name: String
     let amount: String

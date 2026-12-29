@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Step 2: the body answers behind the estimate.
 struct AboutYouStepView: View {
     @Bindable var model: OnboardingFlowModel
     let showsStepNumber: Bool

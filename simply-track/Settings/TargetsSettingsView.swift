@@ -1,7 +1,6 @@
 import SwiftUI
 import SwiftData
 
-/// Settings › Targets: daily and weekly calories, goal, recommendations and the active-calories bonus.
 struct TargetsSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(SettingsSaveController.self) private var saveController

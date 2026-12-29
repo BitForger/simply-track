@@ -1,7 +1,6 @@
 import SwiftUI
 import WidgetKit
 
-/// A flat tumbler with a pill rim, filled from the bottom. Drawn in a 74 × 100 box.
 struct WaterGlass: View {
     let fraction: Double
     var color: Color = .pasaWater

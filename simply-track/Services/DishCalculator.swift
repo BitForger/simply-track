@@ -9,13 +9,10 @@ extension Dish {
         ingredients.flatMap { DishCalculator.caloriesPerServing($0, servings: servings) }
     }
 
-    /// The recipe's lines without blank ones.
     var recipeSteps: [String] { DishCalculator.recipeSteps(recipeText) }
 }
 
-/// Calories and wording for dishes.
 enum DishCalculator {
-    /// What the portion sheet offers in one tap.
     static let quickPortions: [Double] = [0.5, 1, 1.5, 2]
 
     static func totalCalories(_ ingredients: [DishIngredient]) -> Double {
@@ -49,7 +46,6 @@ enum DishCalculator {
         )
     }
 
-    /// "½", "1½", "2", or "1.3" for amounts without a common fraction.
     static func quantityText(_ value: Double, locale: Locale = .current) -> String {
         let whole = value.rounded(.down)
         let fractions: [Double: String] = [0.25: "¼", 0.5: "½", 0.75: "¾"]
@@ -59,21 +55,18 @@ enum DishCalculator {
         return value.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
     }
 
-    /// "½ serving", "1 serving", "1½ servings"
     static func servingsText(_ value: Double, locale: Locale = .current) -> String {
         // Compared as shown, so 1.001 doesn't read "1 servings".
         let shown = (value * 100).rounded() / 100
         return "\(quantityText(shown, locale: locale)) \(shown <= 1 ? "serving" : "servings")"
     }
 
-    /// "1 cup", "2 × 1 cup", "2 ×" without an amount, or "" for one of nothing in particular.
     static func amountText(for ingredient: DishIngredient, locale: Locale = .current) -> String {
         let amount = ingredient.amountDescription.trimmingCharacters(in: .whitespacesAndNewlines)
         guard ingredient.quantity != 1 else { return amount }
         return "\(quantityText(ingredient.quantity, locale: locale)) × \(amount)".trimmingCharacters(in: .whitespaces)
     }
 
-    /// A typed number, with either decimal separator. Nil unless it's a positive number.
     static func parsedQuantity(_ text: String) -> Double? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
         guard let value = Double(text), value.isFinite, value > 0 else { return nil }

@@ -1,13 +1,11 @@
 import Foundation
 
-/// The inline form at the top of the Log: what's typed so far.
 struct FoodEntryDraft: Equatable {
     var name = ""
     var amount = ""
     var caloriesText = ""
     /// Nil means "now", resolved when the entry is logged because the Log screen lives a long time.
     var consumedAt: Date?
-    /// Nil means the default from the profile.
     var saveToCatalog: Bool?
 
     var isBlank: Bool {
@@ -25,7 +23,6 @@ struct FoodEntryDraft: Equatable {
         caloriesText = food.caloriesText
     }
 
-    /// The entry to log, or nil while the fields aren't valid.
     func payload(now: Date, savesByDefault: Bool) -> AddFoodEntryPayload? {
         guard let calories = validation.validCalories else { return nil }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)

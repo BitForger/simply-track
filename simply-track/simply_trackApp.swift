@@ -1,16 +1,7 @@
-//
-//  simply_trackApp.swift
-//  simply-track
-//
-//  Created by Noah on 8/27/26.
-//
-
 import SwiftUI
 import SwiftData
 import SQLite3
 
-// MARK: - Persistence Status Tracking
-/// Tracks the current data persistence mode and any associated errors.
 @Observable final class PersistenceStatus {
     // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
@@ -210,7 +201,6 @@ struct simply_trackApp: App {
         let now = Date()
         let maxAgeInterval = TimeInterval(maxBackupAgeDays * 24 * 60 * 60)
 
-        // Remove backups older than the age cap first.
         for backupURL in backupURLs {
             let values = try backupURL.resourceValues(forKeys: [.contentModificationDateKey])
             let modifiedDate = values.contentModificationDate ?? .distantPast
@@ -219,7 +209,6 @@ struct simply_trackApp: App {
             }
         }
 
-        // Re-list after age pruning, then enforce max count by deleting oldest first.
         var retained = try fileManager.contentsOfDirectory(
             at: backupDirectory,
             includingPropertiesForKeys: [.contentModificationDateKey],
@@ -269,7 +258,6 @@ struct simply_trackApp: App {
         }
     }
 
-    /// Detects if an error is due to CloudKit storage quota being exceeded.
     private static func isCloudKitQuotaError(_ error: Error) -> Bool {
         let nsError = error as NSError
         // CloudKit error codes: https://developer.apple.com/documentation/cloudkit/ckerrorcode
@@ -302,7 +290,6 @@ struct simply_trackApp: App {
         }
     }
 
-    /// Creates and returns a ModelContainer, updating persistenceStatus for the active storage mode.
     fileprivate static func createModelContainer(persistenceStatus: PersistenceStatus) -> ModelContainer {
         print("DEBUG: Initializing SimplyTrack app with SwiftData")
         Self.ensureAppSupportDirectoryExists()
@@ -310,7 +297,6 @@ struct simply_trackApp: App {
         let useCloudKit = isCloudKitPersistenceEnabled
         let isSplit = splitStoreIfNeeded()
 
-        /// iCloud off, which is the default. The stores are the same files either way.
         func makeLocalContainer() throws -> ModelContainer {
             isSplit
                 ? try StoreLayout.container(in: appSupportURL, cloudKitDatabase: .none)

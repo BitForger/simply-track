@@ -6,7 +6,6 @@ import Foundation
 /// always has an ID equal to its sample ID (`HealthKitService.payload`), while a Pasa entry keeps
 /// its own ID, so the two are told apart without any extra stored state.
 enum FoodEntrySourceRepair {
-    /// Returns how many entries were relabeled.
     @discardableResult
     static func repair(_ entries: [FoodEntry]) -> Int {
         var relabeled = 0

@@ -1,13 +1,10 @@
 import SwiftUI
 
-/// Home's water card: today's total against the target and one-tap amounts.
 struct WaterCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// Millilitres.
     let total: Double
-    /// Millilitres.
     let target: Double
     let units: BodyUnits
     let onLog: (Double) -> Void

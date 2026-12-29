@@ -6,7 +6,6 @@ struct HealthImportCandidateRecord: Hashable {
     let calories: Double
 }
 
-/// Why importing foods from Health is unavailable.
 enum ImportBlockReason {
     case syncOff, noAccess
 

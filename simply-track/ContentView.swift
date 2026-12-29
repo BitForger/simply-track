@@ -1,10 +1,3 @@
-//
-//  ContentView.swift
-//  simply-track
-//
-//  Created by Noah on 8/27/26.
-//
-
 import SwiftUI
 import SwiftData
 import Combine
@@ -21,7 +14,6 @@ struct ContentView: View {
     @Query(ContentView.recentWater) private var waterEntries: [WaterEntry]
 
     @State private var showingAddEntrySheet = false
-    /// Set while Run Setup Again or Personalize Target is on screen.
     @State private var setup: OnboardingFlowModel?
     /// Counts saved entries (Add, one-tap, Log Again and Edit) so each save plays one success haptic.
     @State private var savedEntryCount = 0
@@ -69,7 +61,6 @@ struct ContentView: View {
         (profile?.tracksWater ?? false) && (profile?.adjustsWaterForActivity ?? false)
     }
 
-    /// Today's limit as Home shows it. Nil without a profile.
     private var dailyLimit: Double? {
         guard let profile else { return nil }
         return CalorieSummaryCalculator.dailyLimit(
@@ -543,7 +534,6 @@ struct ContentView: View {
         try? modelContext.save()
     }
 
-    /// Pulls recent Health entries, then pushes and merges every local entry.
     private func syncNow() async {
         await refreshFromHealthKit()
         await syncAllEntriesWithHealthKit()

@@ -8,7 +8,6 @@ import WeatherKit
 nonisolated struct DayWeather: Codable, Equatable, Sendable {
     var day: Date
     var highTemperatureC: Double
-    /// 0 to 100, at the hottest hour.
     var humidityPercent: Double
 
     static let defaultsKey = "waterWeather"
@@ -25,7 +24,6 @@ nonisolated struct DayWeather: Codable, Equatable, Sendable {
         cached(defaults.data(forKey: defaultsKey), on: date)
     }
 
-    /// "91° and 65% humidity".
     static func caption(temperatureC: Double, humidityPercent: Double, units: BodyUnits) -> String {
         let degrees = units == .us ? temperatureC * 9 / 5 + 32 : temperatureC
         return "\(Int(degrees.rounded()))° and \(Int(humidityPercent.rounded()))% humidity"
@@ -50,7 +48,6 @@ protocol WaterLocationProviding {
 }
 
 protocol WaterWeatherProviding {
-    /// The hottest hour of `day`.
     func hottestHour(at location: CLLocation, on day: DateInterval) async throws -> WeatherReading
 }
 
@@ -225,7 +222,6 @@ struct WeatherKitProvider: WaterWeatherProviding {
     }
 }
 
-/// Looks the weather up on return to the app, and when it's switched on.
 private struct WaterWeatherRefresher: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
 

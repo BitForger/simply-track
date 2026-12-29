@@ -1,10 +1,3 @@
-//
-//  FoodCatalogSeed.swift
-//  simply-track
-//
-//  Created by Noah on 8/27/26.
-//
-
 import Foundation
 
 struct FoodCatalogSeed {

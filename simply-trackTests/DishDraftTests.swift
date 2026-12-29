@@ -26,8 +26,6 @@ final class DishDraftTests: XCTestCase {
         return ModelContext(try ModelContainer(for: schema, configurations: [configuration]))
     }
 
-    // MARK: Ingredient
-
     func testIngredientNeedsANameAndCalories() {
         XCTAssertNil(typed("", "100").ingredient())
         XCTAssertNil(typed("  ", "100").ingredient())
@@ -70,8 +68,6 @@ final class DishDraftTests: XCTestCase {
         let oil = DishIngredient(name: "Oil", amountDescription: "1 tbsp", calories: 119.5, quantity: 2.5)
         XCTAssertEqual(IngredientDraft(oil).ingredient(id: oil.id), oil)
     }
-
-    // MARK: Saving rules
 
     func testSaveMessages() {
         var draft = DishDraft()
@@ -139,8 +135,6 @@ final class DishDraftTests: XCTestCase {
         }
     }
 
-    // MARK: Store
-
     func testNewDishIsInserted() throws {
         let context = try makeContext()
         var draft = validDraft()
@@ -177,7 +171,6 @@ final class DishDraftTests: XCTestCase {
         var draft = try XCTUnwrap(DishDraft(dish: dish))
         XCTAssertEqual(draft.ingredients, ingredients)
         draft.servings = 4
-        // The stored dish waits for Save.
         XCTAssertEqual(dish.servings, 2)
         try draft.save(to: dish, in: context, now: later)
 

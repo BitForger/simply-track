@@ -15,7 +15,6 @@ struct DishPortionSnapshot: Identifiable, Hashable {
     }
 }
 
-/// What's picked in the portion sheet and what it would log.
 struct DishPortion {
     enum Choice: Hashable {
         case quick(Double)
@@ -39,7 +38,6 @@ struct DishPortion {
         servings.flatMap { DishCalculator.loggedCalories(perServing: dish.caloriesPerServing, portion: $0) }
     }
 
-    /// Why this portion can't be logged. Nil when it can, or when nothing has been typed yet.
     var reason: String? {
         guard calories == nil else { return nil }
         guard let servings else {
@@ -64,7 +62,6 @@ struct DishPortion {
         )
     }
 
-    /// "Log 1½ Servings"
     var buttonTitle: String {
         guard let servings, calories != nil else { return "Log" }
         return "Log \(DishCalculator.servingsText(servings).capitalized)"
@@ -72,7 +69,6 @@ struct DishPortion {
 }
 
 extension LoggedEntryNotice {
-    /// The Undo row for a logged dish, read out to VoiceOver.
     static func announcing(_ payload: AddFoodEntryPayload, entryID: UUID) -> LoggedEntryNotice {
         AccessibilityNotification.Announcement("Logged \(payload.foodName), \(Int(payload.calories)) calories").post()
         return LoggedEntryNotice(entryID: entryID, name: payload.foodName, calories: payload.calories)
@@ -83,7 +79,6 @@ extension LoggedEntryNotice {
     }
 }
 
-/// Asks how much of a dish was eaten, then logs it.
 struct DishPortionSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -96,7 +91,6 @@ struct DishPortionSheet: View {
     @State private var detent: PresentationDetent = .medium
     @FocusState private var isOtherFocused: Bool
 
-    /// A nil `initialTime` is now.
     init(
         dish: DishPortionSnapshot,
         initialTime: Date? = nil,
@@ -258,7 +252,6 @@ struct DishPortionSheet: View {
     @ViewBuilder
     private var remaining: some View {
         if let calories = portion.calories {
-            // The entry forms' footer, so what's left reads the same everywhere.
             EntryFormFooter(
                 validation: FoodEntryFormValidation(
                     name: portion.dish.name,

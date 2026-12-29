@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Log's one row for a day's water. Opens the day's drinks.
 struct WaterDayRow: View {
     let entries: [WaterEntry]
     let day: Date
@@ -44,7 +43,6 @@ struct WaterDayRow: View {
     }
 }
 
-/// Every drink of one day, newest first, to edit or delete.
 struct WaterDayView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var entryBeingEdited: WaterEntry?

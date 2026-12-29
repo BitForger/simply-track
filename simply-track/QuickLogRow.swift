@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// What the last quick log was, so one row can offer to undo it.
 struct LoggedEntryNotice: Equatable {
     let entryID: UUID
     let name: String
@@ -8,14 +7,11 @@ struct LoggedEntryNotice: Equatable {
 }
 
 enum QuickLogLayout {
-    /// The gap between the list sections that make up the quick log row, on Log and Home.
     static let sectionSpacing: CGFloat = 12
     /// Lets 44 pt buttons reach into the row's own padding, so the row keeps its normal height.
     static let rowOverlap: CGFloat = 11
 }
 
-/// A row of capsules that log a recent food with one tap. Meant for a `List` section of its own.
-/// With `onLogMeal`, the first chip is a filled "Log a Meal" that opens the full entry flow.
 struct RecentFoodChips: View {
     let recents: [FoodSuggestion]
     let onLog: (FoodSuggestion) -> Void
@@ -82,7 +78,6 @@ struct RecentFoodChips: View {
     }
 }
 
-/// The "Logged Turon / Undo" row. Water uses it too, with the volume as the name.
 struct LoggedEntryRow: View {
     let notice: LoggedEntryNotice
     let onUndo: () -> Void

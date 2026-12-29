@@ -1,10 +1,3 @@
-//
-//  WeightLossPace.swift
-//  simply-track
-//
-//  Created by Noah on 8/27/26.
-//
-
 import Foundation
 
 enum WeightLossPace: String, CaseIterable, Identifiable {

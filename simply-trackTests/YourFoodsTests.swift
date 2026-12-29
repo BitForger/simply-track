@@ -78,7 +78,6 @@ final class YourFoodsTests: XCTestCase {
         XCTAssertEqual(food.caloriesPerDefaultAmount, 130)
         XCTAssertTrue(food.isUserAdded)
 
-        // Gone in the meantime: nothing comes back.
         YourFoods.delete(ids: [id], in: context)
         YourFoods.update(id: id, name: "Skyr", amount: "1 cup", calories: 130, savesToICloud: true, in: context)
         XCTAssertTrue(try synced().isEmpty)

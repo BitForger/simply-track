@@ -13,10 +13,8 @@ final class ProfileStoreTests: XCTestCase {
         container = try ModelContainer(for: schema, configurations: [configuration])
     }
 
-    /// What an earlier build inserted on first launch: init defaults, Health sync on.
     private func oldDefault() -> UserProfile { UserProfile() }
 
-    /// What this build creates: init defaults, Health sync off.
     private func freshDefault() -> UserProfile { UserProfile(useHealthSync: false) }
 
     private func finished() -> UserProfile {
@@ -78,7 +76,6 @@ final class ProfileStoreTests: XCTestCase {
         context.insert(edited)
 
         XCTAssertTrue(ProfileStore.current(in: context) === edited)
-        // The finished one holds a decision the winner doesn't, so it stays.
         XCTAssertEqual(try stored().count, 2)
     }
 
@@ -101,7 +98,6 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertEqual(try stored().count, 2)
     }
 
-    /// Turning Health off on the profile Pasa showed must survive the hidden duplicates that still have it on.
     func testHealthTurnedOffOnTheShownProfileStaysOff() {
         let shown = freshDefault()
         let duplicate = oldDefault()

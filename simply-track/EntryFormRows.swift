@@ -4,7 +4,6 @@ enum EntryFormField: Hashable {
     case name, amount, calories
 }
 
-/// The name field with its Clear and All Foods buttons. Shared by the Log form and the Add and Edit Entry sheet.
 struct EntryNameRow: View {
     @Binding var name: String
     var focus: FocusState<EntryFormField?>.Binding
@@ -48,7 +47,6 @@ struct EntryNameRow: View {
     }
 }
 
-/// Amount and Calories side by side, stacked at accessibility sizes.
 struct EntryAmountCaloriesRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 

@@ -1,7 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// The New Dish and Edit Dish sheet.
 struct DishEditorSheet: View {
     private enum AllFoodsChoice {
         case food(FoodSuggestion)
@@ -18,11 +17,8 @@ struct DishEditorSheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// Nil makes a new dish.
     var editing: Dish?
-    /// Foods offered while typing an ingredient.
     let foodCatalog: [any SavedFood]
-    /// Called after a dish was deleted from here, so a page showing it can close.
     var onDeleted: () -> Void
 
     @State private var draft: DishDraft
@@ -127,8 +123,6 @@ struct DishEditorSheet: View {
         .interactiveDismissDisabled(isChanged)
         .presentationDragIndicator(.visible)
     }
-
-    // MARK: Sections
 
     private var nameSection: some View {
         Section {
@@ -265,8 +259,6 @@ struct DishEditorSheet: View {
         }
         .pasaRowBackground()
     }
-
-    // MARK: Actions
 
     /// Waits for the keyboard, which would otherwise end up over the Add button.
     private func showAddButton(_ proxy: ScrollViewProxy) {

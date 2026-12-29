@@ -1,10 +1,3 @@
-//
-//  Calendar+GregorianSundayStart.swift
-//  simply-track
-//
-//  Created by Noah on 8/27/26.
-//
-
 import Foundation
 
 extension Calendar {
@@ -14,7 +7,6 @@ extension Calendar {
         return calendar
     }
 
-    /// Full weekday names, Sunday first, in the user's language.
     static var gregorianSundayStartWeekdayNames: [String] {
         var calendar = gregorianSundayStart
         calendar.locale = .current

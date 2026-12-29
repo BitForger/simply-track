@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Water's own Health permission, as Settings › Water shows and asks for it.
 @Observable
 final class WaterHealthAccessModel {
     // See "Main-actor classes" in AGENTS.md.
@@ -32,7 +31,6 @@ final class WaterHealthAccessModel {
     }
 }
 
-/// Shown only while water should sync and can't be saved.
 struct WaterHealthAccessRow: View {
     @Environment(\.scenePhase) private var scenePhase
 

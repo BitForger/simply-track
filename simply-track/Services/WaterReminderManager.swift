@@ -1,7 +1,6 @@
 import Foundation
 import UserNotifications
 
-/// What the water reminders are planned from.
 nonisolated struct WaterReminderInput: Sendable {
     var schedule: WaterReminderSchedule
     var now: Date
@@ -46,9 +45,7 @@ actor WaterReminderManager {
         case scheduled
         case disabled
         case denied
-        /// iOS hasn't been asked yet, and this call wasn't allowed to ask.
         case notDetermined
-        /// A newer update arrived before this one started.
         case superseded
         case error(Error)
     }

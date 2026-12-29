@@ -2,13 +2,10 @@ import Foundation
 import SwiftData
 
 struct OnboardingSignals: Equatable {
-    /// Setup was already decided on this device.
     var onboardingDone = false
-    /// Setup was on screen and the app closed before it ended.
     var interrupted = false
     /// A profile finished setup, here or on another device.
     var quickStartDone = false
-    /// An earlier build ran on this device.
     var ranBefore = false
     var hasEntries = false
     var hasYourFoods = false

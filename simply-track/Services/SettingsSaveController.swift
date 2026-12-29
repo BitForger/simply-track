@@ -22,7 +22,6 @@ final class SettingsSaveController {
 
     var hasPendingSave: Bool { pendingSaveTask != nil }
 
-    /// Saves after a short pause. Calling it again restarts the wait.
     func scheduleSave(_ context: ModelContext) {
         pendingSaveTask?.cancel()
         pendingSaveTask = Task { [debounce] in
@@ -32,7 +31,6 @@ final class SettingsSaveController {
         }
     }
 
-    /// Saves immediately and drops any waiting save.
     func commitNow(_ context: ModelContext) {
         pendingSaveTask?.cancel()
         pendingSaveTask = nil

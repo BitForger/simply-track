@@ -9,7 +9,6 @@ final class SteamTallyGeometryTests: XCTestCase {
 
         XCTAssertEqual(geometry.bowlWidth, 178.36, accuracy: 0.01)
         XCTAssertEqual(geometry.strokeSpan, 135.55, accuracy: 0.01)
-        // 132 - rim 9 - 0.55 * radius
         XCTAssertEqual(geometry.rimY, 132 - 9 - 0.55 * 89.18, accuracy: 0.01)
     }
 

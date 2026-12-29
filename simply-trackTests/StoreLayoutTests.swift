@@ -3,7 +3,6 @@ import SQLite3
 import SwiftData
 @testable import simply_track
 
-/// The single store of earlier builds becoming two, on disk.
 @MainActor
 final class StoreLayoutTests: XCTestCase {
     private var directory: URL!
@@ -36,7 +35,6 @@ final class StoreLayoutTests: XCTestCase {
 
     private func fill(_ context: ModelContext, withDish: Bool = true) throws {
         context.insert(FoodEntry(id: mealID, foodName: "Pandesal", amountDescription: "2 pieces", calories: 240))
-        // Turon was saved while logging it, which is what lets it sync.
         context.insert(FoodEntry(foodName: "turon ", amountDescription: "2 pieces", calories: 380, consumedAt: .distantPast))
         context.insert(WaterEntry(id: waterID, milliliters: 500))
         context.insert(UserProfile(age: 34, weightKg: 68, dailyCalorieTarget: 1_880, tracksWater: true))
@@ -48,7 +46,6 @@ final class StoreLayoutTests: XCTestCase {
         try context.save()
     }
 
-    /// What launch does.
     private func openSplit(cloudKitDatabase: ModelConfiguration.CloudKitDatabase = .none) throws -> ModelContext {
         if StoreLayout.needsSplit(in: directory) {
             try StoreLayout.split(in: directory)
@@ -105,7 +102,6 @@ final class StoreLayoutTests: XCTestCase {
         try assertNothingLost(openSplit(), withDish: false)
     }
 
-    /// Someone who had iCloud sync on. Its store holds iCloud's own tables too.
     func testStoreThatWasSyncingSplitsWithNothingLost() throws {
         try fill(ModelContext(earlierContainer(SimplyTrackSchemaV9.models, cloudKitDatabase: .private("iCloud.dev.bitforger.simplytrack"))))
 
@@ -118,7 +114,6 @@ final class StoreLayoutTests: XCTestCase {
     }
 
     func testASplitThatWasCutShortRunsAgainWithoutDuplicates() throws {
-        // The copy was made, but the app closed before the old store was cleared.
         let foods = directory.appendingPathComponent("default.store")
         try fill(ModelContext(earlierContainer(SimplyTrackSchemaV9.models)))
         let before = directory.appendingPathComponent("before.sqlite")
@@ -133,7 +128,6 @@ final class StoreLayoutTests: XCTestCase {
         try assertNothingLost(openSplit())
     }
 
-    /// Earlier builds saved imported foods like typed ones.
     func testFoodsThatMayHaveComeFromHealthStayOnThisDevice() throws {
         let context = ModelContext(try earlierContainer(SimplyTrackSchemaV9.models))
         let sample = UUID()
@@ -146,7 +140,6 @@ final class StoreLayoutTests: XCTestCase {
             context.insert(FoodEntry(foodName: name, amountDescription: "1 cup", calories: 150))
         }
         context.insert(FoodEntry(id: sample, foodName: "Also Logged Elsewhere", amountDescription: "1 cup", calories: 150, source: FoodEntrySource.healthKit, healthKitSampleIdentifier: sample.uuidString))
-        // Pasa's own meal that an older build labeled as Health's.
         context.insert(FoodEntry(foodName: "Relabeled", amountDescription: "1 cup", calories: 150, source: FoodEntrySource.healthKit, healthKitSampleIdentifier: UUID().uuidString))
         try context.save()
 
@@ -171,14 +164,12 @@ final class StoreLayoutTests: XCTestCase {
 
     func testStoreThatCannotBeSplitStillOpensWhole() throws {
         try fill(ModelContext(earlierContainer(SimplyTrackSchemaV9.models)))
-        // Something in the way of the second store.
         let blocked = directory.appendingPathComponent(StoreLayout.syncedStoreName)
         try FileManager.default.createDirectory(at: blocked, withIntermediateDirectories: true)
 
         XCTAssertThrowsError(try StoreLayout.split(in: directory))
         try assertNothingLost(ModelContext(StoreLayout.unsplitContainer(in: directory)))
 
-        // The next launch splits it.
         try FileManager.default.removeItem(at: blocked)
         try assertNothingLost(openSplit())
     }
@@ -190,7 +181,6 @@ final class StoreLayoutTests: XCTestCase {
         try assertNothingLost(openSplit())
     }
 
-    /// Reads the file that iCloud mirrors, row by row.
     func testMealsWaterAndBodyDetailsAreNeverInTheSyncedStore() throws {
         XCTAssertNil(StoreLayout.localConfiguration(in: directory).cloudKitContainerIdentifier)
         try fill(openSplit(cloudKitDatabase: .private("iCloud.dev.bitforger.simplytrack")))

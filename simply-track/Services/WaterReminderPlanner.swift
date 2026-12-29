@@ -1,12 +1,10 @@
 import Foundation
 
-/// One logged drink, as the planner needs it.
 nonisolated struct WaterDrink: Equatable, Sendable {
     var milliliters: Double
     var date: Date
 }
 
-/// A water notification that should be pending.
 nonisolated struct PlannedWaterReminder: Equatable, Sendable {
     var identifier: String
     var fireDate: Date
@@ -88,7 +86,6 @@ nonisolated enum WaterReminderPlanner {
         return WaterVolume.text(milliliters: shown, units: units)
     }
 
-    /// An hour after the latest drink that brought an hour's total to the limit. Nil if none did.
     private static func pauseEnd(after drinks: [WaterDrink]) -> Date? {
         drinks
             .filter { last in

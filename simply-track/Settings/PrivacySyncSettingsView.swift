@@ -1,7 +1,6 @@
 import SwiftUI
 import SwiftData
 
-/// Settings › Privacy & Sync: iCloud, Apple Health, reminders and setup.
 struct PrivacySyncSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase

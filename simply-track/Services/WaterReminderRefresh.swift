@@ -1,7 +1,6 @@
 import Foundation
 import SwiftData
 
-/// Plans the water reminders again from what's in the store, and logs from a reminder's buttons.
 enum WaterReminderRefresh {
     private static let activityDayKey = "waterReminderActivityDay"
     private static let activityCaloriesKey = "waterReminderActivityCalories"
@@ -19,7 +18,6 @@ enum WaterReminderRefresh {
         return defaults.double(forKey: activityCaloriesKey)
     }
 
-    /// Nil when there's no profile or water isn't tracked.
     static func input(
         context: ModelContext,
         now: Date = .now,
@@ -61,7 +59,6 @@ enum WaterReminderRefresh {
         )
     }
 
-    /// A tap on "Log 250 mL". Returns false, logging nothing, for any other action or with water off.
     @discardableResult
     static func handleAction(
         _ actionIdentifier: String,

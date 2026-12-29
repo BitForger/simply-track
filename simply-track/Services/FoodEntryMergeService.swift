@@ -1,6 +1,5 @@
 import Foundation
 
-/// Centralizes upsert/merge rules for FoodEntry updates coming from local edits and HealthKit payloads.
 enum FoodEntryMergeService {
     static func deduplicatedLatestByID(_ snapshots: [CalorieEntryPayload]) -> [CalorieEntryPayload] {
         var byID: [UUID: CalorieEntryPayload] = [:]

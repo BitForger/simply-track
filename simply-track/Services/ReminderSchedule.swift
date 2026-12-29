@@ -28,7 +28,6 @@ nonisolated enum ReminderMeal: String, CaseIterable, Codable, Identifiable, Send
         self == .evening ? "daily-calorie-log-reminder" : "daily-calorie-log-reminder-\(rawValue)"
     }
 
-    /// Minutes after midnight.
     var defaultMinutes: Int {
         switch self {
         case .breakfast: 8 * 60
@@ -49,7 +48,6 @@ nonisolated struct ReminderSchedule: Codable, Equatable, Sendable {
 
     init() {}
 
-    /// The default schedule when there is no data or it can't be read.
     init(data: Data?) {
         self = data.flatMap { try? JSONDecoder().decode(Self.self, from: $0) } ?? Self()
     }
@@ -99,7 +97,6 @@ nonisolated struct ReminderSchedule: Codable, Equatable, Sendable {
         customMinutes[meal] = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
 
-    /// "20:00" or "12:30 PM and 8:00 PM", in time order, as the locale writes it.
     func timesText(locale: Locale = .current, calendar: Calendar = .current) -> String {
         var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale)
         style.calendar = calendar

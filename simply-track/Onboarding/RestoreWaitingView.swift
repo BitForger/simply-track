@@ -3,7 +3,6 @@ import SwiftData
 
 /// Shown while iCloud brings the targets, foods and dishes back. It creates nothing.
 struct RestoreWaitingView: View {
-    /// True once the settings are here, false when the user goes on without waiting.
     let onFinish: (_ hasArrived: Bool) -> Void
 
     @Query private var settings: [SyncedSettings]

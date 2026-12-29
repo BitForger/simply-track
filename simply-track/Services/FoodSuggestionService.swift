@@ -1,10 +1,8 @@
 import Foundation
 
-/// A food that can fill the Add Entry form: a recent entry or a catalog item.
 struct FoodSuggestion: Identifiable, Hashable {
     enum Origin: Hashable {
         case recent, yours, suggested
-        /// A dish, which asks for a portion instead of filling the form.
         case dish(UUID)
     }
 
@@ -19,12 +17,10 @@ struct FoodSuggestion: Identifiable, Hashable {
         return "\(name.lowercased())|\(amountDescription.lowercased())"
     }
 
-    /// Calories as the form's text field expects them: no grouping separator.
     var caloriesText: String {
         calories == calories.rounded() ? String(Int(calories)) : String(calories)
     }
 
-    /// What logging this food in one tap adds.
     func payload(consumedAt: Date, saveToCatalog: Bool) -> AddFoodEntryPayload {
         AddFoodEntryPayload(
             foodName: name,
@@ -36,14 +32,12 @@ struct FoodSuggestion: Identifiable, Hashable {
     }
 }
 
-/// Ranking and matching rules for the Add Entry sheet.
 enum FoodSuggestionService {
     /// The name and amount HealthKit samples get when they carry no Pasa metadata.
     static func isHealthPlaceholder(name: String, amount: String) -> Bool {
         name == "Health Entry" && amount == "Imported"
     }
 
-    /// The most often logged foods of the last `days` days, newest first among equals.
     static func recents(
         from entries: [FoodEntry],
         now: Date,
@@ -124,7 +118,6 @@ enum FoodSuggestionService {
         return Array((prefixed + rest).prefix(limit))
     }
 
-    /// The All Foods list, filtered by name. Prefix matches come first, then alphabetical order.
     static func catalogSections(
         _ catalog: [any SavedFood],
         query: String
@@ -141,7 +134,6 @@ enum FoodSuggestionService {
         return (matches.filter(\.isUserAdded), matches.filter { !$0.isUserAdded })
     }
 
-    /// Dishes that can be logged, filtered and ordered like `catalogSections`.
     static func dishMatches(_ dishes: [Dish], query: String) -> [Dish] {
         let query = trimmed(query)
         return dishes
@@ -153,7 +145,6 @@ enum FoodSuggestionService {
             }
     }
 
-    /// A name that isn't in the catalog yet and isn't a dish, so saving it would add something.
     static func isNewFood(_ name: String, catalog: [any SavedFood], dishes: [Dish] = []) -> Bool {
         let name = trimmed(name)
         guard !name.isEmpty else { return false }
@@ -171,7 +162,6 @@ enum FoodSuggestionService {
         )
     }
 
-    /// One serving of a dish. Nil when its ingredients can't be read.
     static func suggestion(for dish: Dish) -> FoodSuggestion? {
         guard let calories = dish.caloriesPerServing else { return nil }
         return FoodSuggestion(

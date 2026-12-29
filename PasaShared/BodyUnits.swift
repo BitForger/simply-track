@@ -14,7 +14,6 @@ nonisolated enum BodyUnits: String, CaseIterable, Identifiable {
         }
     }
 
-    /// UserDefaults key for the user's override.
     static let defaultsKey = "bodyUnits"
 
     static let centimetersPerInch = 2.54
@@ -25,7 +24,6 @@ nonisolated enum BodyUnits: String, CaseIterable, Identifiable {
     static let metricWeightRange = 35...250
     static let usWeightRange = 80...550
 
-    /// The stored choice, or the locale's measurement system when nothing was chosen.
     static func resolve(_ stored: String?, locale: Locale = .current) -> BodyUnits {
         if let stored, let units = BodyUnits(rawValue: stored) { return units }
         return locale.measurementSystem == .us ? .us : .metric
@@ -47,7 +45,6 @@ nonisolated enum BodyUnits: String, CaseIterable, Identifiable {
         Double(pounds) * kilogramsPerPound
     }
 
-    /// "163 cm" or "5 ft 4 in"
     func heightText(centimeters: Double) -> String {
         switch self {
         case .metric:
@@ -58,7 +55,6 @@ nonisolated enum BodyUnits: String, CaseIterable, Identifiable {
         }
     }
 
-    /// "68 kg" or "150 lb"
     func weightText(kilograms: Double) -> String {
         switch self {
         case .metric: return "\(Int(kilograms.rounded())) kg"

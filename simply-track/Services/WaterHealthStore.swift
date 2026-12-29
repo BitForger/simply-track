@@ -1,7 +1,6 @@
 import Foundation
 import HealthKit
 
-/// One water sample or entry, in millilitres.
 struct WaterSamplePayload: Equatable {
     var id: UUID
     var milliliters: Double
@@ -31,7 +30,6 @@ enum WaterHealthAccess: Equatable {
     case denied
 }
 
-/// What water sync needs from Apple Health. Tests replace it.
 protocol WaterHealthStore {
     func access() -> WaterHealthAccess
     /// Raises the Health sheet. Only a user action may lead here.
@@ -39,9 +37,7 @@ protocol WaterHealthStore {
     func samples(from start: Date, to end: Date) async throws -> [WaterSamplePayload]
     /// Every change since `anchor`. Without one, all the water in Health.
     func changes(since anchor: Data?) async throws -> HealthChanges<WaterSamplePayload>
-    /// Which of these entries still have a sample in Health.
     func entriesWithSamples(among ids: Set<UUID>) async throws -> Set<UUID>
-    /// Writes one sample per entry, replacing any earlier one.
     func replace(_ entries: [WaterSamplePayload]) async throws
     func delete(ids: Set<UUID>) async throws
 }
@@ -107,7 +103,6 @@ final class HealthKitWaterStore: WaterHealthStore {
         do {
             _ = try await store.deleteObjects(of: type, predicate: predicate)
         } catch let error as HKError where error.code == .errorNoData {
-            // Nothing was there to delete.
         }
     }
 

@@ -7,7 +7,6 @@ protocol SavedFood {
     var name: String { get }
     var defaultAmountDescription: String { get }
     var caloriesPerDefaultAmount: Double { get }
-    /// One of Your Foods, not a suggested one.
     var isUserAdded: Bool { get }
     var staysOnDevice: Bool { get }
 }

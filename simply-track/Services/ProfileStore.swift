@@ -8,11 +8,8 @@ import SwiftData
 enum ProfileStore {
     /// What a profile holds when nobody has set a target: the Mifflin-St Jeor TDEE of the init defaults.
     static let factoryDailyTarget = 2335.78125
-    /// What skipping setup writes.
     static let startingDailyTarget = 2_000.0
     static let startingWeeklyTarget = 14_000.0
-
-    // MARK: - What a profile holds
 
     /// True when age, sex, height and weight are still the init defaults, so nobody has entered them.
     static func hasDefaultBody(_ profile: UserProfile) -> Bool {
@@ -41,7 +38,6 @@ enum ProfileStore {
             && isClose(profile.weeklyCalorieTarget, startingWeeklyTarget)
     }
 
-    /// True when the profile holds something a person entered: body, goal or their own targets.
     static func hasOwnData(_ profile: UserProfile) -> Bool {
         !hasDefaultMetabolismAndGoal(profile) || !(hasFactoryTargets(profile) || hasStartingTargets(profile))
     }
@@ -49,8 +45,6 @@ enum ProfileStore {
     private static func isClose(_ lhs: Double, _ rhs: Double, tolerance: Double = 0.5) -> Bool {
         abs(lhs - rhs) < tolerance
     }
-
-    // MARK: - Choosing
 
     /// Entered data outranks a finished setup, which outranks settings someone switched.
     /// `useHealthSync` is left out: older builds defaulted it on and this one defaults it off, so it
@@ -101,7 +95,6 @@ enum ProfileStore {
             && keepsWaterChoices(of: loser, in: winner)
     }
 
-    /// True when every water field in `loser` is either the default or the same in `winner`.
     private static func keepsWaterChoices(of loser: UserProfile, in winner: UserProfile) -> Bool {
         (!loser.tracksWater || winner.tracksWater)
             && (loser.customWaterTargetMl == nil || loser.customWaterTargetMl == winner.customWaterTargetMl)
@@ -111,9 +104,6 @@ enum ProfileStore {
             && (!loser.adjustsWaterForWeather || winner.adjustsWaterForWeather)
     }
 
-    // MARK: - Store
-
-    /// Removes redundant profiles and returns the one to use. Never creates one.
     @discardableResult
     static func deduplicate(in context: ModelContext) -> UserProfile? {
         guard let profiles = try? context.fetch(FetchDescriptor<UserProfile>()),

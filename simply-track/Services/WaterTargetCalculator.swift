@@ -1,6 +1,5 @@
 import Foundation
 
-/// A daily drink target in millilitres and what it's made of.
 struct WaterTarget: Equatable {
     var base: Double
     var heat: Double
@@ -85,8 +84,6 @@ struct WaterTargetCalculator {
         )
     }
 
-    /// The person's own target for what they typed in the current unit, kept inside `customRange`.
-    /// Nil when the input holds no digits.
     static func customTarget(fromInput input: String, units: BodyUnits) -> Double? {
         guard let value = Double(TargetInput.sanitize(input)) else { return nil }
         return clampedCustomTarget(WaterVolume.milliliters(fromDisplayValue: value, units: units))
@@ -105,7 +102,6 @@ struct WaterTargetCalculator {
         self.entries(entries, on: day, calendar: calendar).reduce(0) { $0 + $1.milliliters }
     }
 
-    /// The day's drinks, newest first.
     static func entries(_ entries: [WaterEntry], on day: Date, calendar: Calendar = .current) -> [WaterEntry] {
         unique(entries)
             .filter { calendar.isDate($0.consumedAt, inSameDayAs: day) }

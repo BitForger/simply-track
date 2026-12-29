@@ -1,7 +1,6 @@
 import Foundation
 import SwiftData
 
-/// The built-in Suggested foods.
 enum CatalogSeeder {
     static func seedIfNeeded(in context: ModelContext) {
         let suggested = FetchDescriptor<FoodCatalogItem>(predicate: #Predicate { !$0.isUserAdded })

@@ -1,13 +1,11 @@
 import SwiftData
 import SwiftUI
 
-/// What the editor sheet was opened for. Nil `dish` makes a new one.
 struct DishEditorTarget: Identifiable {
     let id = UUID()
     let dish: Dish?
 }
 
-/// The Kitchen tab: dishes to make, read and log, and Your Foods.
 struct KitchenView: View {
     /// Values, so the alert never reads a dish that was deleted.
     private struct PendingDelete {
@@ -23,7 +21,6 @@ struct KitchenView: View {
     let dishes: [Dish]
     let entries: [FoodEntry]
     let foodCatalog: [any SavedFood]
-    /// Today's limit with any burn bonus, or nil when there's no profile.
     let dailyLimit: Double?
     let hasHealthKitAccess: Bool
     let onRequestHealthKit: () async -> Void
@@ -118,8 +115,6 @@ struct KitchenView: View {
             }
         }
     }
-
-    // MARK: Dishes
 
     private func dishRow(_ dish: Dish) -> some View {
         let snapshot = DishPortionSnapshot(dish)
@@ -227,9 +222,6 @@ struct KitchenView: View {
         }
     }
 
-    // MARK: Foods
-
-    /// Hidden until launch has made the profile.
     @ViewBuilder
     private var foodsSection: some View {
         if let profile = ProfileStore.best(in: profiles) {
@@ -260,8 +252,6 @@ struct KitchenView: View {
         }
     }
 
-    // MARK: Actions
-
     private func record(_ payload: AddFoodEntryPayload) {
         let id = onLog(payload)
         withAnimation {
@@ -287,7 +277,6 @@ struct KitchenView: View {
 }
 
 #if DEBUG
-/// Dishes in memory, for the Kitchen and dish page previews.
 @MainActor
 enum DishPreviewData {
     static let container: ModelContainer = {

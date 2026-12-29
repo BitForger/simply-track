@@ -1,11 +1,5 @@
-//
-//  WeekConsistencyCalculator.swift
-//  simply-track
-//
-
 import Foundation
 
-/// How a finished day compares with its limit.
 enum DayStatus: Equatable {
     case onTarget
     case over
@@ -23,23 +17,18 @@ enum WeekState: Equatable {
 struct WeekConsistency: Equatable {
     /// Seven entries, Sunday first. nil for today and the days after it: today is not judged until it's over.
     let dayStatuses: [DayStatus?]
-    /// Completed days that were logged and stayed within their limit.
     let onTargetDays: Int
-    /// Completed days with at least one entry.
     let loggedCompletedDays: Int
-    /// Completed days (Sunday = 0) with nothing logged.
     let notLoggedDays: [Int]
     let weekState: WeekState
     /// Where the week ends if today ends at least at its limit and every later day follows the plan.
     let projection: Double
     /// What fits each day for today and the rest of the week, against the week's bonus-adjusted target.
     let fitPerDay: Double
-    /// Today's daily target plus today's burn bonus.
     let todayLimit: Double
     /// False when a target is zero or negative. There is nothing to judge against, so the UI stays quiet.
     let hasTargets: Bool
 
-    /// `fitPerDay` rounded to the nearest 10 for copy, never below zero.
     var fitPerDayRounded: Int { Int((max(0, fitPerDay) / 10).rounded()) * 10 }
 }
 

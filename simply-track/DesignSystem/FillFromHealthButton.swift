@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Fills in the body answers from Apple Health on a tap. Hidden where Health isn't available.
 struct FillFromHealthButton: View {
     let onFill: (HealthBodyValues) -> Void
 

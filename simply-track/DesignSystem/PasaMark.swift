@@ -13,7 +13,6 @@ struct PasaMark: View {
     private static let strikeEnd = CGPoint(x: 642, y: 320)
     private static let rim = CGRect(x: 252, y: 542, width: 520, height: 40)
 
-    /// What the artwork covers: the rim's width, from the middle stroke's cap to the foot of the bowl.
     private static let bounds = CGRect(x: 252, y: 203, width: 520, height: 579)
 
     private static var bowl: Path {

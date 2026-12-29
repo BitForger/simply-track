@@ -1,10 +1,8 @@
 import Foundation
 import HealthKit
 
-/// What Apple Health added and deleted since the last look, on this device or through Health's own iCloud sync.
 struct HealthChanges<Payload> {
     var added: [Payload] = []
-    /// The sample IDs Health reports as deleted.
     var deletedSampleIDs: Set<String> = []
     /// Where the next look starts. Save it only after the changes are in the store.
     var anchor: Data?
@@ -26,7 +24,6 @@ struct HealthChanges<Payload> {
     }
 }
 
-/// Which local entries a set of changes removes.
 enum HealthDeletions {
     /// - Parameters:
     ///   - entries: every local entry's ID and the Health sample it was last matched with.
@@ -89,7 +86,6 @@ struct DeletedEntryIDs {
     private var ids: [String]
     private var lookup: Set<UUID>
 
-    /// Without a key the IDs last as long as this value.
     init(key: String? = nil, defaults: UserDefaults = .standard) {
         self.key = key ?? ""
         self.defaults = key == nil ? nil : defaults

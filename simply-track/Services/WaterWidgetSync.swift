@@ -3,7 +3,6 @@ import SwiftData
 import SwiftUI
 import WidgetKit
 
-/// The app's side of the water widgets: takes in what they logged and tells them what to show.
 struct WaterWidgetSync {
     var store: WaterWidgetStore = .shared
     var reload: () -> Void = {
@@ -111,7 +110,6 @@ struct WaterWidgetSync {
     }
 }
 
-/// Keeps the widgets current while the app's main view is up.
 private struct WaterWidgetSyncModifier: ViewModifier {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
@@ -126,7 +124,6 @@ private struct WaterWidgetSyncModifier: ViewModifier {
     private var units: BodyUnits { BodyUnits.resolve(storedUnits) }
     private var weather: DayWeather? { DayWeather.cached(weatherData, on: day) }
 
-    /// Changes whenever the widgets would show something else.
     private var shown: WaterWidgetSnapshot? {
         profile.map {
             WaterWidgetSync.snapshot(

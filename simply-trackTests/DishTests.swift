@@ -19,8 +19,6 @@ final class DishTests: XCTestCase {
         Dish(name: name, servings: servings, ingredientsData: try DishIngredients.encode(adobo))
     }
 
-    // MARK: Calories
-
     func testCaloriesComeFromIngredientsAndServings() throws {
         XCTAssertEqual(DishCalculator.totalCalories(adobo), 2_262)
         XCTAssertEqual(try dish().caloriesPerServing, 377)
@@ -28,7 +26,6 @@ final class DishTests: XCTestCase {
     }
 
     func testPortionIsRoundedOnceAfterMultiplying() {
-        // 100.4 a serving: rounding first would give 300.
         XCTAssertEqual(DishCalculator.loggedCalories(perServing: 100.4, portion: 3), 301)
         XCTAssertNil(DishCalculator.loggedCalories(perServing: 0, portion: 1))
         XCTAssertNil(DishCalculator.loggedCalories(perServing: 6_000, portion: 2))
@@ -45,8 +42,6 @@ final class DishTests: XCTestCase {
         XCTAssertFalse(payload.saveToCatalog)
     }
 
-    // MARK: Stored ingredients
-
     func testIngredientsRoundTrip() throws {
         XCTAssertEqual(DishIngredients.decode(try DishIngredients.encode(adobo)), adobo)
         XCTAssertEqual(DishIngredients.decode(try DishIngredients.encode([])), [])
@@ -61,8 +56,6 @@ final class DishTests: XCTestCase {
             XCTAssertTrue(FoodSuggestionService.dishMatches([dish], query: "").isEmpty)
         }
     }
-
-    // MARK: Text
 
     func testServingsText() {
         let expected: [(Double, String)] = [
@@ -93,8 +86,6 @@ final class DishTests: XCTestCase {
         XCTAssertEqual(DishCalculator.recipeSteps("  \n"), [])
     }
 
-    // MARK: Suggestions
-
     func testADishReplacesItsOwnRecentAndComesFirst() throws {
         let adobo = try dish()
         let recents = [
@@ -120,8 +111,6 @@ final class DishTests: XCTestCase {
         XCTAssertFalse(FoodSuggestionService.isNewFood(" chicken adobo ", catalog: [], dishes: [try dish()]))
         XCTAssertTrue(FoodSuggestionService.isNewFood("Turon", catalog: [], dishes: [try dish()]))
     }
-
-    // MARK: Store
 
     func testV8StoreOpensAsV9WithNothingLost() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)

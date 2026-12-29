@@ -180,7 +180,6 @@ extension Notification.Name {
     static let waterHealthAccessRequested = Notification.Name("waterHealthAccessRequested")
 }
 
-/// Syncs on launch, on return to the app and whenever recent water changes, however it was logged.
 private struct WaterHealthSyncModifier: ViewModifier {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase

@@ -1,22 +1,12 @@
-//
-//  ReminderManager.swift
-//  simply-track
-//
-//  Created by Noah on 10/2/26.
-//
-
 import Foundation
 import UserNotifications
 
-/// The part of `UNUserNotificationCenter` the reminders use, so tests can stand in for it.
 nonisolated protocol ReminderNotificationCenter: Sendable {
     func authorizationStatus() async -> UNAuthorizationStatus
-    /// Shows the iOS prompt the first time it's called.
     func requestAuthorization() async throws -> Bool
     func add(_ request: UNNotificationRequest) async throws
     func removePending(identifier: String)
     func pendingRequests() async -> [UNNotificationRequest]
-    /// Replaces every registered category.
     func setCategories(_ categories: Set<UNNotificationCategory>)
 }
 
@@ -53,15 +43,12 @@ actor ReminderManager {
         case scheduled
         case disabled
         case denied
-        /// iOS hasn't been asked yet, and this call wasn't allowed to ask.
         case notDetermined
         case error(Error)
     }
 
-    /// Whether this device can deliver reminders.
     enum Permission {
         case allowed
-        /// iOS hasn't been asked on this device.
         case notAsked
         case off
     }

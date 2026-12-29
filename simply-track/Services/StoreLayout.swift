@@ -18,8 +18,6 @@ enum StoreLayout {
         case copyIncomplete
     }
 
-    // MARK: - Opening
-
     static func localConfiguration(in directory: URL) -> ModelConfiguration {
         ModelConfiguration(
             "Local",
@@ -73,7 +71,6 @@ enum StoreLayout {
         )
     }
 
-    /// Whether one of the split stores can be opened by itself.
     static func opensAlone(_ storeName: String, in directory: URL) -> Bool {
         let isLocal = storeName == localStoreName
         let configuration = isLocal
@@ -82,8 +79,6 @@ enum StoreLayout {
         let models = isLocal ? SimplyTrackSchemaV10.localModels : SimplyTrackSchemaV10.syncedModels
         return (try? ModelContainer(for: Schema(models), configurations: [configuration])) != nil
     }
-
-    // MARK: - Splitting
 
     /// True while `default.store` still holds foods or dishes, as every earlier build left it. The file itself
     /// answers, so nothing can get out of step with it, not even after restoring a backup.

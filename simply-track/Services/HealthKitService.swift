@@ -1,10 +1,3 @@
-//
-//  HealthKitService.swift
-//  simply-track
-//
-//  Created by Noah on 10/2/26.
-//
-
 import Foundation
 #if canImport(HealthKit)
 import HealthKit
@@ -102,8 +95,6 @@ final class HealthKitService {
 #endif
     }
 
-    /// Active energy for each day of the week starting at `weekStart`, Sunday first. Days with no
-    /// samples, and days after `endDate`, are 0.
     func fetchActiveCaloriesByDay(from weekStart: Date, to endDate: Date) async throws -> [Double] {
 #if canImport(HealthKit)
         guard let activeEnergyType else {
@@ -156,7 +147,6 @@ final class HealthKitService {
         return try await HealthChanges.read(dietaryType, since: anchor, from: store, payload: Self.payload(from:))
     }
 
-    /// Which of these entries still have a sample in Health.
     func entriesWithSamples(among ids: Set<UUID>) async throws -> Set<UUID> {
         guard let dietaryType else { throw ServiceError.unsupported }
         return Set(try await Self.samples(of: dietaryType, forEntries: ids, in: store).map { Self.payload(from: $0).id })
@@ -234,7 +224,6 @@ final class HealthKitService {
 #endif
     }
 
-    /// `keeping` are samples to leave: the new versions, when older ones are being replaced.
     func deleteEntries(_ entries: [CalorieEntryPayload], keeping: Set<UUID> = []) async throws {
 #if canImport(HealthKit)
         guard let dietaryType else {
@@ -336,7 +325,6 @@ final class HealthKitService {
         do {
             try await deleteEntries(entries, keeping: Set(samples.map(\.uuid)))
         } catch let error as HKError where error.code == .errorNoData {
-            // Nothing older was there.
         }
     }
 #endif

@@ -214,7 +214,6 @@ struct CircularWaterView: View {
     }
 }
 
-/// Water off, or nothing published yet. A tap opens the app.
 struct WaterMessageView: View {
     let message: String
     let family: WidgetFamily

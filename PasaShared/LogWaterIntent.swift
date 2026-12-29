@@ -7,7 +7,6 @@ nonisolated extension Notification.Name {
     static let waterLoggedOutsideApp = Notification.Name("waterLoggedOutsideApp")
 }
 
-/// Used by the widget buttons, the Control Center control and Shortcuts.
 struct LogWaterIntent: AppIntent {
     static let title: LocalizedStringResource = "Log Water"
     static let description = IntentDescription("Adds water to today in Pasa.")

@@ -1,7 +1,6 @@
 import Foundation
 import SwiftData
 
-/// Writes a finished or skipped setup to the store.
 @MainActor
 enum OnboardingCompletion {
     static func finishFirstRun(
@@ -38,7 +37,6 @@ enum OnboardingCompletion {
         OnboardingGate.markDone(defaults: defaults)
     }
 
-    /// Run Setup Again and Personalize Target, on a profile that exists.
     static func finishAgain(
         _ model: OnboardingFlowModel,
         context: ModelContext,
@@ -51,7 +49,6 @@ enum OnboardingCompletion {
         defaults.set(false, forKey: OnboardingGate.startingTargetKey)
     }
 
-    /// The profile a restore starts from: this device's own, with the targets and settings that arrived.
     static func adoptRestoredSettings(context: ModelContext, defaults: UserDefaults = .standard) -> UserProfile {
         let profile = ProfileStore.current(in: context)
         SettingsSync.reconcile(in: context, defaults: defaults)

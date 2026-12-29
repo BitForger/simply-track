@@ -1,14 +1,6 @@
-//
-//  SettingsView.swift
-//  simply-track
-//
-//  Created by Noah on 8/27/26.
-//
-
 import SwiftUI
 import SwiftData
 
-/// The Settings root: a short list that opens Profile, Targets, Water and Privacy & Sync.
 struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @Query private var profiles: [UserProfile]
@@ -22,7 +14,6 @@ struct SettingsView: View {
     let onRunSetup: () -> Void
     let onRequestHealthKit: () async -> Void
     let hasHealthKitAccess: Bool
-    /// For the water target's extra-activity line.
     let todayActiveCalories: Double
 
     init(
@@ -116,7 +107,6 @@ struct SettingsView: View {
                     .pasaRowBackground()
                 }
             } else {
-                // Only until launch has made the profile.
                 Section {
                     Text("Your settings are loading.")
                         .foregroundStyle(.secondary)

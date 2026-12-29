@@ -1,10 +1,3 @@
-//
-//  SteamTallyWeekView.swift
-//  simply-track
-//
-//  Created by Noah on 12/19/26.
-//
-
 import SwiftUI
 
 struct SteamTallyWeekView: View, Animatable {
@@ -93,8 +86,6 @@ struct SteamTallyWeekView: View, Animatable {
         }
     }
 
-    // MARK: - Layout
-
     /// Where everything sits. At default sizes the bowl is narrow and holds the day letters. At
     /// accessibility sizes it is wide and shallow, so the strokes are far enough apart for large
     /// letters placed under the rim.
@@ -162,8 +153,6 @@ struct SteamTallyWeekView: View, Animatable {
             }
         }
     }
-
-    // MARK: - Drawing
 
     private func drawBowl(in context: inout GraphicsContext, size: CGSize) {
         let geometry = Geometry(size: size, isAccessibilitySize: isAccessibilitySize)
@@ -248,8 +237,6 @@ struct SteamTallyWeekView: View, Animatable {
         return max(0, min(maxHeight, scaled))
     }
 
-    // MARK: - Accessibility
-
     private var accessibilityDescription: String {
         Self.accessibilityDescription(
             dailyTotals: dailyTotals,
@@ -260,7 +247,6 @@ struct SteamTallyWeekView: View, Animatable {
         )
     }
 
-    /// One phrase per day that has happened: "Tuesday not logged" for a finished day with no entries.
     static func accessibilityDescription(
         dailyTotals: [Double?],
         dailyLimits: [Double],
@@ -288,10 +274,7 @@ struct SteamTallyWeekView: View, Animatable {
     }
 }
 
-// MARK: - Weekly Data
-
 extension SteamTallyWeekView {
-    /// `totals` is nil for days after today. `loggedDays` holds the indexes (Sunday = 0) of days with an entry.
     static func dailyTotals(
         from entries: [FoodEntry],
         now: Date = .now

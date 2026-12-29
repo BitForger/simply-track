@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Step 3: the goal and the daily target it gives.
 struct TargetStepView: View {
     @Bindable var model: OnboardingFlowModel
     let showsStepNumber: Bool

@@ -1,14 +1,6 @@
-//
-//  HealthKitSyncCoordinator.swift
-//  simply-track
-//
-//  Created by Noah on 10/2/26.
-//
-
 import Foundation
 import Combine
 
-/// Where Apple Health sync stands, for the Home row and the Sync details page.
 enum HealthSyncPhase: Equatable {
     case off
     case needsAccess
@@ -47,7 +39,6 @@ final class HealthKitSyncCoordinator: ObservableObject {
         }
         lastErrorDescription = defaults.string(forKey: Self.lastErrorKey)
 
-        // The old free-text status message is gone; drop what earlier builds stored.
         defaults.removeObject(forKey: Self.retiredSyncMessageKey)
 
         if persistedAccess != liveStatus {
@@ -55,9 +46,6 @@ final class HealthKitSyncCoordinator: ObservableObject {
         }
     }
 
-    // MARK: - Phase
-
-    /// The first match wins: off, needs access, syncing, failed, synced, never synced.
     nonisolated static func phase(
         useHealthSync: Bool,
         hasAccess: Bool,
@@ -83,8 +71,6 @@ final class HealthKitSyncCoordinator: ObservableObject {
         )
     }
 
-    // MARK: - Bookkeeping
-
     func recordSuccess(at date: Date = .now) {
         lastSuccessfulSyncAt = date
         lastErrorDescription = nil
@@ -101,8 +87,6 @@ final class HealthKitSyncCoordinator: ObservableObject {
         lastErrorDescription = description
         defaults.set(description, forKey: Self.lastErrorKey)
     }
-
-    // MARK: - Authorization
 
     static let deniedMessage = "Health access is off. Turn it on in Settings › Health › Data Access & Devices › Pasa."
 
@@ -126,8 +110,6 @@ final class HealthKitSyncCoordinator: ObservableObject {
         }
     }
 
-    // MARK: - Sync
-
     func pullLatestEntries(from startDate: Date, to endDate: Date) async -> [CalorieEntryPayload] {
         activeOperationCount += 1
         defer { activeOperationCount -= 1 }
@@ -149,7 +131,6 @@ final class HealthKitSyncCoordinator: ObservableObject {
         return try? await healthKitService.fetchChanges(since: anchor)
     }
 
-    /// Nil when Health couldn't be read.
     func entriesWithSamples(among ids: Set<UUID>) async -> Set<UUID>? {
         try? await healthKitService.entriesWithSamples(among: ids)
     }

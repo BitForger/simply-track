@@ -1,7 +1,6 @@
 import SwiftUI
 import SwiftData
 
-/// Kitchen › Your Foods: how foods are saved, the Health import and the saved foods themselves.
 struct YourFoodsSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(SettingsSaveController.self) private var saveController
@@ -24,7 +23,6 @@ struct YourFoodsSettingsView: View {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    /// "1 cup", or "1 cup · On this device" for a food iCloud doesn't get.
     private static func detail(for food: any SavedFood) -> String {
         [food.defaultAmountDescription, food.staysOnDevice ? "On this device" : ""]
             .filter { !$0.isEmpty }

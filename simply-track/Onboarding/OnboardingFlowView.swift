@@ -10,10 +10,8 @@ struct OnboardingFlowView: View {
     @Bindable var model: OnboardingFlowModel
     let requestHealth: () async -> Bool
     let onReminderOn: () -> Void
-    /// Returns false when iCloud sync couldn't be opened.
     let onRestore: () -> Bool
     let onFinish: () -> Void
-    /// Skip on first run, Cancel otherwise.
     let onSkip: () -> Void
 
     @State private var path: [Step] = []

@@ -9,17 +9,14 @@ enum SimplyTrackSchemaV9: VersionedSchema {
         SimplyTrackSchemaV8.models + [Dish.self]
     }
 
-    /// Something cooked or put together from ingredients, logged by the serving.
     @Model
     final class Dish {
         var id: UUID = UUID()
         var name: String = ""
-        /// How many servings the whole dish makes.
         var servings: Double = 1
         /// The ingredients as JSON (`DishIngredients`). Kept inside the dish so iCloud can't deliver a dish with
         /// only some of them, which would show too few calories.
         var ingredientsData: Data = Data()
-        /// One step per line. Empty when there's no recipe.
         var recipeText: String = ""
         var createdAt: Date = Foundation.Date.distantPast
         var updatedAt: Date = Foundation.Date.distantPast

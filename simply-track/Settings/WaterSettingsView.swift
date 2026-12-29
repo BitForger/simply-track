@@ -1,7 +1,6 @@
 import SwiftUI
 import SwiftData
 
-/// Settings › Water: the tracking switch, how today's target adds up and what adjusts it.
 struct WaterSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(SettingsSaveController.self) private var saveController
@@ -24,7 +23,6 @@ struct WaterSettingsView: View {
         WaterTargetCalculator.target(for: profile, activeCaloriesToday: todayActiveCalories, weather: weather)
     }
 
-    /// Nil when the climate preset is in use.
     private var weather: DayWeather? {
         profile.adjustsWaterForWeather ? DayWeather.cached(weatherData, on: .now) : nil
     }

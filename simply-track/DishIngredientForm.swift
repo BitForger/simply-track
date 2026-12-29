@@ -38,7 +38,6 @@ struct DishStepperRow<Value: Strideable>: View {
     }
 }
 
-/// How many times the amount goes in, with the resulting calories when that isn't once.
 struct DishQuantityRow: View {
     @Binding var entry: IngredientDraft
 
@@ -52,7 +51,6 @@ struct DishQuantityRow: View {
         )
     }
 
-    /// "1", or "2 · 240 cal"
     static func valueText(for entry: IngredientDraft) -> String {
         let quantity = DishCalculator.quantityText(entry.quantity)
         guard entry.quantity != 1, let calories = entry.validCalories else { return quantity }
@@ -69,7 +67,6 @@ enum DishCalorieText {
 
 /// The rows that add an ingredient: one line that opens. Returns several rows, so it belongs inside a `Section`.
 struct DishIngredientAddRows: View {
-    /// The row to keep in view while typing.
     static let actionRowID = "ingredientAction"
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -181,7 +178,6 @@ extension IngredientDraft {
     }
 }
 
-/// The Edit Ingredient sheet.
 struct DishIngredientForm: View {
     @Environment(\.dismiss) private var dismiss
 

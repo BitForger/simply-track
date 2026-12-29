@@ -36,7 +36,6 @@ final class HealthFoodImportModel {
     private let pageDays = 30
     private let cacheTTL: TimeInterval = 10 * 60
 
-    /// Scans Health (or reuses a recent scan) and opens the import sheet when there is something to import.
     func loadCandidates(
         blockReason: ImportBlockReason?,
         existingCatalog: [any SavedFood],

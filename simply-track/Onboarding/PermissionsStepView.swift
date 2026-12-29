@@ -48,8 +48,6 @@ struct PermissionsStepView: View {
         }
     }
 
-    // MARK: - Apple Health
-
     private var healthSection: some View {
         Section {
             rowTitle("Apple Health", systemImage: "heart.fill", color: .pasaAbove)
@@ -99,9 +97,6 @@ struct PermissionsStepView: View {
             : .refused("Not connected. You can connect later in Settings › Privacy & Sync.")
     }
 
-    // MARK: - Reminder
-
-    /// What turning reminders on here gives: Evening at 20:00, or the times already chosen in Settings.
     private var reminderSchedule: ReminderSchedule {
         var schedule = ReminderSchedule.load()
         schedule.ensureOneIsOn()
@@ -164,8 +159,6 @@ struct PermissionsStepView: View {
 #endif
     }
 
-    // MARK: - iCloud
-
     private var iCloudSection: some View {
         Section {
             Toggle(isOn: $model.iCloudSync) {
@@ -186,8 +179,6 @@ struct PermissionsStepView: View {
         }
         .pasaRowBackground()
     }
-
-    // MARK: - Rows
 
     private func rowTitle(_ title: String, systemImage: String, color: Color) -> some View {
         Label {
