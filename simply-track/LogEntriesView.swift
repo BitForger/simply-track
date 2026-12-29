@@ -137,12 +137,11 @@ struct LogEntriesView: View {
         }
         .sheet(item: $entryBeingEdited) { entry in
             FoodEntrySheet(
-                editing: entry,
+                mode: .edit(EditableFoodEntryValues(entry), onSave: { onEditEntry(entry, $0) }),
                 foodCatalog: foodCatalog,
                 recentFoods: recentFoods,
                 todayTotal: CalorieSummaryCalculator.dailyTotal(from: entries.filter { $0.id != entry.id }, on: .now),
-                dailyLimit: dailyLimit,
-                onSave: { onEditEntry(entry, $0) }
+                dailyLimit: dailyLimit
             )
             .tint(.accentColor)
         }
@@ -501,6 +500,17 @@ struct EditableFoodEntryValues {
     let amountDescription: String
     let calories: Double
     let consumedAt: Date
+}
+
+extension EditableFoodEntryValues {
+    init(_ entry: FoodEntry) {
+        self.init(
+            foodName: entry.foodName,
+            amountDescription: entry.amountDescription,
+            calories: entry.calories,
+            consumedAt: entry.consumedAt
+        )
+    }
 }
 
 #if DEBUG

@@ -453,7 +453,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Detents `.medium` and `.large` with a selection the sheet owns. It opens at medium (large at accessibility Dynamic Type sizes), nothing is focused on open, and focusing any field switches to large. `.scrollDismissesKeyboard(.interactively)`.
 - All Foods is a nested sheet with its own detents, applied on dismiss: a food fills the form; a new food sets the name, clears Amount and Calories and focuses Amount.
 - Takes `todayTotal: Double` and `dailyLimit: Double?` from `ContentView` as plain lets (not state), so they stay live when a recent is logged with its plus button.
-- Edit Entry (the Edit swipe in Log) is the same sheet, made with `init(editing:...)`: the entry's values filled in, no Recent section and no "Save to Your Foods". Its `todayTotal` leaves out the entry being edited, so the footer counts it once.
+- Edit Entry (the Edit swipe in Log) is the same sheet in `Mode.edit`: the entry's values filled in, no Recent section, no dishes and no "Save to Your Foods". What only adding needs (dishes, quick log, Undo, the save default) lives in `Mode.add`, so the edit sheet has none of it. Its `todayTotal` leaves out the entry being edited, so the footer counts it once.
 - `#Preview` states: with recents and catalog, editing, and with neither.
 
 ### Add and Edit Entry validation

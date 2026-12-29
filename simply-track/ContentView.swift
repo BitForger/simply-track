@@ -166,15 +166,17 @@ struct ContentView: View {
         .settingsSync(profile: profile)
         .sheet(isPresented: $showingAddEntrySheet) {
             FoodEntrySheet(
+                mode: .add(.init(
+                    dishes: dishes,
+                    savesToCatalog: profile?.autoSaveToCatalog ?? true,
+                    onSave: { addEntry($0) },
+                    onQuickLog: { addEntry($0) },
+                    onUndoQuickLog: { deleteEntries(ids: [$0]) }
+                )),
                 foodCatalog: savedFoods,
                 recentFoods: FoodSuggestionService.recents(from: entries, now: .now),
-                initialSaveToCatalog: profile?.autoSaveToCatalog ?? true,
                 todayTotal: CalorieSummaryCalculator.dailyTotal(from: entries, on: .now),
-                dailyLimit: dailyLimit,
-                dishes: dishes,
-                onSave: { addEntry($0) },
-                onQuickLog: { addEntry($0) },
-                onUndoQuickLog: { deleteEntries(ids: [$0]) }
+                dailyLimit: dailyLimit
             )
             .tint(.accentColor)
         }
