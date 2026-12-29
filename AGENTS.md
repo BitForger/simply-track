@@ -438,6 +438,12 @@ Current active schema:
 - `SimplyTrackSchemaV9` (`Schema.Version(9, 0, 0)`): V8's models plus `Dish`. Additive, so it migrates without a plan. `CD_Dish` must be deployed to CloudKit Production before release.
 - `SimplyTrackSchemaV8` (`Schema.Version(8, 0, 0)`), whose other models V9 still uses: adds `WaterEntry` and the water profile fields. Additive, so it migrates without a plan. The new record type and fields must be deployed to CloudKit Production before release.
 
+CloudKit schema:
+
+- `docs/cloudkit-schema.ckdb` is the whole CloudKit schema for V9, as exported from Development on December 28, 2026. Production had no Pasa record types on that date, so iCloud sync can't work in App Store or TestFlight builds until it's deployed (CloudKit Console › CloudKit Database › Deploy Schema Changes).
+- A model change needs its fields added there and imported to Development (`cktool import-schema`), then deployed. Running a debug build isn't enough: it only creates fields that had a value, and it never made `CD_leanBodyMassKg`. String and Data attributes also need a `CD_<name>_ckAsset` field.
+- Production fields and record types can't be deleted.
+
 Historical versions retained for migration:
 
 - `SimplyTrackSchemaV1` through `SimplyTrackSchemaV7`
