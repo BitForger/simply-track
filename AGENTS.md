@@ -424,7 +424,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Dishes by name, each with a plus that opens `DishPortionSheet`; the rest of the row opens `DishDetailView`. Then a Your Foods row (`Settings/YourFoodsSettingsView.swift`), hidden until there's a profile. It owns the `HealthFoodImportModel` and its own `SettingsSaveController`.
 - `DishDetailView` runs its own queries by dish ID and closes when the dish is deleted, here or through iCloud.
 - `DishPortionSheet` (½, 1, 1½, 2, Other, and a time) holds a `DishPortionSnapshot`, not the dish. Log and Add Entry open it too when a dish is picked; Edit Entry doesn't offer dishes.
-- `DishEditorSheet` edits a `DishDraft` and writes to the store only on Save. A half-typed ingredient blocks Save. A dish can't be an ingredient. `DishAddButtonFollower` decides when the form scrolls to keep Add above the keyboard.
+- `DishEditorSheet` takes a `DishEditorTarget` (the dish's ID and its `DishDraft`), never the dish, and writes to the store only on Save. A dish that can't be read has no target. A half-typed ingredient blocks Save. A dish can't be an ingredient. `DishAddButtonFollower` decides when the form scrolls to keep Add above the keyboard.
 - Dish saves and deletes call `save()` at once and are undone if it fails (`DishDraft.save(to:in:)`, `ModelContext.deleteAndSave(_:)`).
 
 ### LogEntriesView
@@ -544,7 +544,7 @@ Other files:
 - `WaterReminderTests.swift`: schedule defaults and clamping, planner (pace, slack, hour pause, future days, amount cap, DST), manager (meal requests untouched, removal, prompting, overlap) and the notification actions.
 - `HealthSourceTests.swift`: sample-to-payload source mapping, unnamed samples staying out of recents and the import, merge keeping `manual`, launch repair, import candidate filtering.
 - `DishTests.swift`: calories, portions, stored and unreadable ingredients, wording, suggestions with dishes, and an on-disk V8 store opening as V9.
-- `DishDraftTests.swift`: editor validation, half-typed ingredients, round trip and saving, and when the form scrolls to the Add button.
+- `DishDraftTests.swift`: editor validation, half-typed ingredients, round trip and saving, a dish deleted while it's edited, and when the form scrolls to the Add button.
 - `DishPortionTests.swift`: the portion sheet's choices, reasons and time, and dishes left out of the Health import.
 - `WaterTests.swift`: turnover and target (paper and plan examples, heat, sweat, activity, cap, own number), volume text and conversion, daily total boundaries, and an on-disk V7 store opening as V11.
 - `WaterWeatherTests.swift`: with fake location and weather, the day cache, once a day, retry delay, denied, no prompt on refresh, what is stored; weather against preset, clamping, cold days, the widget base target and reminders.

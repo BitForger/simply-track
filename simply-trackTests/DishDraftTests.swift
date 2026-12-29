@@ -203,7 +203,7 @@ final class DishDraftTests: XCTestCase {
         XCTAssertEqual(draft.ingredients, ingredients)
         draft.servings = 4
         XCTAssertEqual(dish.servings, 2)
-        try draft.save(to: dish, in: context, now: later)
+        try draft.save(to: id, in: context, now: later)
 
         XCTAssertEqual(dish.id, id)
         XCTAssertEqual(dish.createdAt, created)
@@ -223,8 +223,22 @@ final class DishDraftTests: XCTestCase {
         try context.save()
 
         XCTAssertNil(DishDraft(dish: dish))
-        XCTAssertThrowsError(try validDraft().save(to: dish, in: context))
+        XCTAssertNil(DishEditorTarget(editing: dish))
+        XCTAssertThrowsError(try validDraft().save(to: dish.id, in: context))
         XCTAssertEqual(dish.ingredientsData, data)
         XCTAssertEqual(dish.name, "From the future")
+    }
+
+    func testADishDeletedWhileItIsEditedIsNotBroughtBack() throws {
+        let context = try makeContext()
+        try validDraft().save(to: nil, in: context)
+        let dish = try XCTUnwrap(context.fetch(FetchDescriptor<Dish>()).first)
+        let target = try XCTUnwrap(DishEditorTarget(editing: dish))
+        try context.deleteAndSave(dish)
+
+        XCTAssertNil(dish.modelContext)
+        XCTAssertEqual(target.draft.name, "Adobo")
+        XCTAssertThrowsError(try target.draft.save(to: target.dishID, in: context))
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Dish>()), 0)
     }
 }

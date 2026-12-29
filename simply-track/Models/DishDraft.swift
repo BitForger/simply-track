@@ -159,8 +159,8 @@ struct DishDraft: Equatable {
         dish.updatedAt = now
     }
 
-    func save(to dish: Dish?, in context: ModelContext, now: Date = .now) throws {
-        guard let dish else {
+    func save(to dishID: UUID?, in context: ModelContext, now: Date = .now) throws {
+        guard let dishID else {
             let new = try makeDish(now: now)
             context.insert(new)
             do {
@@ -172,7 +172,7 @@ struct DishDraft: Equatable {
             return
         }
 
-        guard dish.modelContext != nil, dish.ingredients != nil else { throw SaveError.notEditable }
+        guard let dish = try context.dish(dishID), dish.ingredients != nil else { throw SaveError.notEditable }
         let old = (dish.name, dish.servings, dish.ingredientsData, dish.recipeText, dish.updatedAt)
         try apply(to: dish, now: now)
         do {

@@ -1,6 +1,23 @@
 import SwiftData
 import SwiftUI
 
+struct DishEditorTarget: Identifiable {
+    let id = UUID()
+    let dishID: UUID?
+    let draft: DishDraft
+
+    init() {
+        dishID = nil
+        draft = DishDraft()
+    }
+
+    init?(editing dish: Dish) {
+        guard let draft = DishDraft(dish: dish) else { return nil }
+        dishID = dish.id
+        self.draft = draft
+    }
+}
+
 struct DishEditorSheet: View {
     private enum AllFoodsChoice {
         case food(FoodSuggestion)
@@ -17,13 +34,10 @@ struct DishEditorSheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    var editing: Dish?
+    let target: DishEditorTarget
     let foodCatalog: [any SavedFood]
-    var onDeleted: () -> Void
 
     @State private var draft: DishDraft
-    @State private var original: DishDraft
-    @State private var isUnreadable: Bool
     @State private var editingIngredient: DishIngredient?
     @State private var showingAllFoods = false
     @State private var allFoodsChoice: AllFoodsChoice?
@@ -33,19 +47,13 @@ struct DishEditorSheet: View {
     @State private var follower = DishAddButtonFollower()
     @FocusState private var focus: EntryFormField?
 
-    init(editing: Dish? = nil, foodCatalog: [any SavedFood], onDeleted: @escaping () -> Void = {}) {
-        self.editing = editing
+    init(target: DishEditorTarget, foodCatalog: [any SavedFood]) {
+        self.target = target
         self.foodCatalog = foodCatalog
-        self.onDeleted = onDeleted
-
-        let stored = editing.flatMap { $0.modelContext == nil ? nil : $0 }
-        let loaded = stored.flatMap { DishDraft(dish: $0) }
-        _draft = State(initialValue: loaded ?? DishDraft())
-        _original = State(initialValue: loaded ?? DishDraft())
-        _isUnreadable = State(initialValue: stored != nil && loaded == nil)
+        _draft = State(initialValue: target.draft)
     }
 
-    private var isChanged: Bool { draft.isChanged(from: original) }
+    private var isChanged: Bool { draft.isChanged(from: target.draft) }
 
     private var addForm: DishAddButtonFollower.Form {
         .init(focus: focus, ingredientCount: draft.ingredients.count, entry: draft.entry)
@@ -55,14 +63,10 @@ struct DishEditorSheet: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 Form {
-                    if isUnreadable {
-                        unreadableSection
-                    } else {
-                        nameSection
-                        ingredientsSection
-                        recipeSection
-                    }
-                    if editing != nil {
+                    nameSection
+                    ingredientsSection
+                    recipeSection
+                    if target.dishID != nil {
                         deleteSection
                     }
                 }
@@ -83,7 +87,7 @@ struct DishEditorSheet: View {
                     if phase == .interacting { follower.userScrolled() }
                 }
             }
-            .navigationTitle(editing == nil ? "New Dish" : "Edit Dish")
+            .navigationTitle(target.dishID == nil ? "New Dish" : "Edit Dish")
 #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
 #endif
@@ -101,11 +105,9 @@ struct DishEditorSheet: View {
                         Button("Keep Editing", role: .cancel) {}
                     }
                 }
-                if !isUnreadable {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save", action: save)
-                            .disabled(draft.saveMessage != nil)
-                    }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", action: save)
+                        .disabled(draft.saveMessage != nil)
                 }
             }
             .sheet(item: $editingIngredient) { ingredient in
@@ -244,13 +246,6 @@ struct DishEditorSheet: View {
         .pasaRowBackground()
     }
 
-    private var unreadableSection: some View {
-        Section {
-            Text("This version of Pasa can't read this dish's ingredients, so it can't be changed. Updating Pasa may help.")
-        }
-        .pasaRowBackground()
-    }
-
     private var deleteSection: some View {
         Section {
             Button(role: .destructive) {
@@ -299,7 +294,7 @@ struct DishEditorSheet: View {
     private func save() {
         guard draft.saveMessage == nil else { return }
         do {
-            try draft.save(to: editing, in: modelContext)
+            try draft.save(to: target.dishID, in: modelContext)
             dismiss()
         } catch {
             failure = .save
@@ -307,10 +302,11 @@ struct DishEditorSheet: View {
     }
 
     private func delete() {
-        guard let editing else { return }
+        guard let dishID = target.dishID else { return }
         do {
-            try modelContext.deleteAndSave(editing)
-            onDeleted()
+            if let dish = try modelContext.dish(dishID) {
+                try modelContext.deleteAndSave(dish)
+            }
             dismiss()
         } catch {
             failure = .delete
@@ -320,7 +316,7 @@ struct DishEditorSheet: View {
 
 #if DEBUG
 @MainActor
-private func dishEditorPreview(_ dish: Dish?) -> some View {
+private func dishEditorPreview(_ dish: Dish? = nil) -> some View {
     let schema = Schema(SimplyTrackSchemaV11.models)
     let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
     let container = try! ModelContainer(for: schema, configurations: [configuration])
@@ -328,7 +324,7 @@ private func dishEditorPreview(_ dish: Dish?) -> some View {
 
     return Color.clear.sheet(isPresented: .constant(true)) {
         DishEditorSheet(
-            editing: dish,
+            target: dish.flatMap(DishEditorTarget.init(editing:)) ?? DishEditorTarget(),
             foodCatalog: [
                 FoodCatalogItem(name: "Cooked Rice", defaultAmountDescription: "1 cup", caloriesPerDefaultAmount: 206)
             ]
@@ -339,7 +335,7 @@ private func dishEditorPreview(_ dish: Dish?) -> some View {
 }
 
 #Preview("New") {
-    dishEditorPreview(nil)
+    dishEditorPreview()
 }
 
 #Preview("Editing") {
@@ -356,9 +352,5 @@ private func dishEditorPreview(_ dish: Dish?) -> some View {
             recipeText: "Brown the chicken.\nSimmer for 40 minutes."
         )
     )
-}
-
-#Preview("Unreadable") {
-    dishEditorPreview(Dish(name: "From the Future", servings: 2, ingredientsData: Data()))
 }
 #endif

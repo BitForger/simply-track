@@ -2,6 +2,10 @@ import SwiftData
 import SwiftUI
 
 extension ModelContext {
+    func dish(_ id: UUID) throws -> Dish? {
+        try fetch(FetchDescriptor<Dish>(predicate: #Predicate { $0.id == id })).first
+    }
+
     func deleteAndSave(_ model: some PersistentModel) throws {
         try save()
         delete(model)
@@ -32,7 +36,6 @@ struct DishDetailView: View {
     @State private var lastLogged: LoggedEntryNotice?
     @State private var isConfirmingDelete = false
     @State private var deleteError: String?
-    @State private var wasDeleted = false
 
     init(
         dishID: UUID,
@@ -49,7 +52,7 @@ struct DishDetailView: View {
     }
 
     private var dish: Dish? {
-        wasDeleted ? nil : matches.first { !$0.isDeleted }
+        matches.first { !$0.isDeleted && $0.modelContext != nil }
     }
 
     var body: some View {
@@ -71,7 +74,7 @@ struct DishDetailView: View {
             if let dish, dish.caloriesPerServing != nil {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Edit") {
-                        editorTarget = DishEditorTarget(dish: dish)
+                        editorTarget = DishEditorTarget(editing: dish)
                     }
                 }
             }
@@ -86,7 +89,7 @@ struct DishDetailView: View {
             .tint(.accentColor)
         }
         .sheet(item: $editorTarget) { target in
-            DishEditorSheet(editing: target.dish, foodCatalog: foodCatalog, onDeleted: { wasDeleted = true })
+            DishEditorSheet(target: target, foodCatalog: foodCatalog)
                 .tint(.accentColor)
         }
         .alert("Delete Dish?", isPresented: $isConfirmingDelete) {
@@ -240,7 +243,6 @@ struct DishDetailView: View {
         guard let dish else { return }
         do {
             try modelContext.deleteAndSave(dish)
-            wasDeleted = true
         } catch {
             deleteError = error.localizedDescription
         }

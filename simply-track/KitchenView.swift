@@ -1,11 +1,6 @@
 import SwiftData
 import SwiftUI
 
-struct DishEditorTarget: Identifiable {
-    let id = UUID()
-    let dish: Dish?
-}
-
 struct KitchenView: View {
     private struct PendingDelete {
         let id: UUID
@@ -65,7 +60,7 @@ struct KitchenView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    editorTarget = DishEditorTarget(dish: nil)
+                    editorTarget = DishEditorTarget()
                 } label: {
                     Label("New Dish", systemImage: "plus")
                 }
@@ -85,7 +80,7 @@ struct KitchenView: View {
                 .tint(.accentColor)
         }
         .sheet(item: $editorTarget) { target in
-            DishEditorSheet(editing: target.dish, foodCatalog: foodCatalog)
+            DishEditorSheet(target: target, foodCatalog: foodCatalog)
                 .tint(.accentColor)
         }
         .alert(
@@ -153,7 +148,7 @@ struct KitchenView: View {
 
             if snapshot != nil {
                 Button {
-                    editorTarget = DishEditorTarget(dish: dish)
+                    editorTarget = DishEditorTarget(editing: dish)
                 } label: {
                     Label("Edit", systemImage: "pencil")
                 }
@@ -210,7 +205,7 @@ struct KitchenView: View {
                 Text("Add up a recipe or a usual meal once, then log it by the serving.")
             } actions: {
                 Button("New Dish") {
-                    editorTarget = DishEditorTarget(dish: nil)
+                    editorTarget = DishEditorTarget()
                 }
             }
             .listRowBackground(Color.clear)
