@@ -13,6 +13,12 @@ Pasa is a SwiftUI + SwiftData app with four primary user surfaces:
 
 `ContentView` orchestrates these surfaces, coordinating persistence and HealthKit-related refresh actions. `RootView` shows first-launch setup on a new install and `ContentView` otherwise.
 
+## Comments and Decisions
+
+- Code here has no comments, including documentation comments, `MARK:` labels and file headers (`docs/adr/0001-no-comments-in-code.md`). Say what code does with names and tests.
+- The reasons behind the code are in `docs/adr/`. **Before changing a file, search that folder for its name** (`grep -l HealthKitService.swift docs/adr/*.md`). Record a new decision there in the same PR, and file an issue for a shortcut.
+- `python3 Scripts/comments.py lint` enforces this on every PR. `Scripts/comments-baseline.json` holds how many comment lines each file may still have; `update` only lowers it. The `/delete-comment` skill (`.claude/skills/delete-comment/`) sorts and removes comments that get in.
+
 ## Workspace Structure
 
 ```text
