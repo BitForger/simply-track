@@ -66,7 +66,6 @@ final class OnboardingFlowModel: Identifiable {
     }
 
     private func prefill(from profile: UserProfile, hasHealthAccess: Bool) {
-        // Default body values were never entered, so they stay "Choose" instead of posing as answers.
         if !ProfileStore.hasDefaultBody(profile) {
             sex = profile.biologicalSex
             age = profile.age

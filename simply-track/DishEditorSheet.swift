@@ -23,7 +23,6 @@ struct DishEditorSheet: View {
 
     @State private var draft: DishDraft
     @State private var original: DishDraft
-    // Decided once, so the body never reads a dish that has just been deleted.
     @State private var isUnreadable: Bool
     @State private var editingIngredient: DishIngredient?
     @State private var showingAllFoods = false
@@ -38,7 +37,6 @@ struct DishEditorSheet: View {
         self.foodCatalog = foodCatalog
         self.onDeleted = onDeleted
 
-        // A parent can rebuild this sheet after the delete, when the dish has left the store.
         let stored = editing.flatMap { $0.modelContext == nil ? nil : $0 }
         let loaded = stored.flatMap { DishDraft(dish: $0) }
         _draft = State(initialValue: loaded ?? DishDraft())
@@ -260,7 +258,6 @@ struct DishEditorSheet: View {
         .pasaRowBackground()
     }
 
-    /// Waits for the keyboard, which would otherwise end up over the Add button.
     private func showAddButton(_ proxy: ScrollViewProxy) {
         // At these sizes the rows don't fit together, and the field being typed in would scroll away.
         guard !dynamicTypeSize.isAccessibilitySize else { return }

@@ -120,9 +120,6 @@ struct TDEEEquationSettingsView: View {
     }
 }
 
-/// Small, self-contained reader for the Health "Lean Body Mass" quantity type.
-/// Requests read-only authorization on demand rather than requiring the main
-/// HealthKit sync flow to have already run.
 private struct LeanBodyMassReader {
     enum ReaderError: LocalizedError {
         case unsupported

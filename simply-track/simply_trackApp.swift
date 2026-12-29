@@ -260,9 +260,6 @@ struct simply_trackApp: App {
 
     private static func isCloudKitQuotaError(_ error: Error) -> Bool {
         let nsError = error as NSError
-        // CloudKit error codes: https://developer.apple.com/documentation/cloudkit/ckerrorcode
-        // 5 = quotaExceeded (within a specific operation)
-        // 10 = limitExceeded (general quota exceeded)
         let isQuotaCode = nsError.code == 5 || nsError.code == 10
         let isCloudKitDomain = nsError.domain == "CKErrorDomain" || nsError.domain == "com.apple.cloudkit.error"
         return isQuotaCode && isCloudKitDomain

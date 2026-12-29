@@ -76,7 +76,6 @@ struct WaterSettingsView: View {
         }
         .onAppear { customInput = formattedCustomTarget }
         .onDisappear {
-            // Tapping Back with the field still focused skips the focus change, so commit the text here.
             if hasUncommittedEdit { commitCustomTarget() }
             saveController.flush(modelContext)
         }

@@ -85,7 +85,6 @@ struct FoodEntrySheet: View {
                 )
             )
         }
-        // Editing has no Recent section, so nothing can be logged with one tap.
         onQuickLog = { _ in UUID() }
         onUndoQuickLog = { _ in }
         quickLogSavesToCatalog = false

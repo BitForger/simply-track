@@ -43,7 +43,6 @@ final class SettingsSaveController {
         }
     }
 
-    /// Saves what is waiting when a page goes away. The yield lets edits made in the same update land first.
     func flush(_ context: ModelContext) {
         pendingSaveTask?.cancel()
         pendingSaveTask = nil

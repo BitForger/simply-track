@@ -50,7 +50,6 @@ struct DishPortion {
         return "One entry can hold \(Int(FoodEntryFormValidation.maxCalories).formatted()) calories at most."
     }
 
-    /// The same entry `DishCalculator.payload(for:portion:consumedAt:)` makes, from the snapshot.
     func payload(now: Date) -> AddFoodEntryPayload? {
         guard let servings, let calories else { return nil }
         return AddFoodEntryPayload(

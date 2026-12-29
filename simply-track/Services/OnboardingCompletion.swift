@@ -82,7 +82,6 @@ enum OnboardingCompletion {
         do {
             try context.save()
         } catch {
-            // The main context autosaves, so the answers get another chance.
             print("Warning: Could not save setup: \(error)")
         }
     }

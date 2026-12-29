@@ -2,12 +2,10 @@ import Foundation
 import SwiftData
 
 enum ProfileStore {
-    /// What a profile holds when nobody has set a target: the Mifflin-St Jeor TDEE of the init defaults.
     static let factoryDailyTarget = 2335.78125
     static let startingDailyTarget = 2_000.0
     static let startingWeeklyTarget = 14_000.0
 
-    /// True when age, sex, height and weight are still the init defaults, so nobody has entered them.
     static func hasDefaultBody(_ profile: UserProfile) -> Bool {
         profile.age == 30
             && profile.sexRawValue == BiologicalSex.male.rawValue

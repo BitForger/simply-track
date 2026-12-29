@@ -35,7 +35,6 @@ struct DishDetailView: View {
     @State private var lastLogged: LoggedEntryNotice?
     @State private var isConfirmingDelete = false
     @State private var deleteError: String?
-    /// Set once the dish is gone, so nothing reads it again.
     @State private var wasDeleted = false
 
     init(

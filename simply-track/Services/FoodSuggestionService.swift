@@ -33,7 +33,6 @@ struct FoodSuggestion: Identifiable, Hashable {
 }
 
 enum FoodSuggestionService {
-    /// The name and amount HealthKit samples get when they carry no Pasa metadata.
     static func isHealthPlaceholder(name: String, amount: String) -> Bool {
         name == "Health Entry" && amount == "Imported"
     }

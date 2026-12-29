@@ -47,7 +47,6 @@ struct HomeDashboardView: View {
 
     private var units: BodyUnits { BodyUnits.resolve(storedUnits) }
 
-    /// The stand-in is never saved; it only covers the moment before a profile exists.
     private var profile: UserProfile {
         ProfileStore.best(in: profiles) ?? UserProfile(
             dailyCalorieTarget: ProfileStore.startingDailyTarget,

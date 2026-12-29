@@ -213,7 +213,6 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertEqual(profile.weeklyCalorieTarget, 9_660)
     }
 
-    /// Default body values were never entered, so they aren't offered back as answers.
     func testRunningSetupAgainWithoutBodyAnswersKeepsThemAndTheTarget() throws {
         let profile = UserProfile(useHealthSync: true)
         context.insert(profile)

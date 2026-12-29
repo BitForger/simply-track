@@ -154,7 +154,6 @@ struct TargetsSettingsView: View {
             weeklyTargetInput = formattedCalories(profile.weeklyCalorieTarget)
         }
         .onDisappear {
-            // Tapping Back with a field still focused skips the focus change, so commit the text here.
             if hasUncommittedTargetEdits { commitTargetFieldEdits() }
             saveController.flush(modelContext)
         }
