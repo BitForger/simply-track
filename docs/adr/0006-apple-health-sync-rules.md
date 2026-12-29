@@ -18,7 +18,7 @@ Health is how meals and water move between devices (ADR-0002). It is also shared
 - Every launch pulls the last 2 days, so meals added in other apps show in Log's Today and Yesterday even if Pasa wasn't opened.
 - Pasa's own samples also come from Health's change feed, however old. The first look on a device has no anchor and brings the whole history back. Other apps' samples come only from the 2-day pull, not from years of someone else's history.
 - An anchor is saved only once its changes are in the store. It is a file left out of backups, because it belongs to one device's Health data and a restored phone must read its history afresh.
-- Body details are read once, when the user asks, and never written. A missing value can mean that Health has none or that Pasa may not read it, because HealthKit doesn't say which. Values outside what Pasa's pickers offer are left out.
+- Body details, including lean body mass, are read once, when the user asks, and never written. A missing value can mean that Health has none or that Pasa may not read it, because HealthKit doesn't say which. Values outside what Pasa's pickers offer are left out.
 
 **What is deleted**
 - An entry is deleted only when Health reports its sample deleted and no other sample for it is left, since an edit replaces the sample and reports the old one as deleted.
@@ -55,4 +55,5 @@ Health is how meals and water move between devices (ADR-0002). It is also shared
 - `simply-track/Services/HealthKitSyncCoordinator.swift`
 - `simply-track/Services/WaterHealthStore.swift`
 - `simply-track/Services/WaterHealthSync.swift`
+- `simply-track/TDEEEquationSettingsView.swift`
 - `simply-trackTests/HealthChangesTests.swift`

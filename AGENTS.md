@@ -341,6 +341,7 @@ Important behavior:
 ### HealthBodyReader (`Services/HealthBodyReader.swift`)
 
 - Reads age, sex, height and the latest weight, only from "Fill In from Apple Health" (`FillFromHealthButton`, in About You and Settings › Profile), with its own Health sheet. Pasa never writes them.
+- `readLeanBodyMassKg()` reads the latest lean body mass, only from "Fetch from Health" in the TDEE Equation page, which asks for that one type. Nil means Health has none or Pasa may not read it; the page says both.
 
 ## Widget (`PasaShared/`, `PasaWidgets/`)
 

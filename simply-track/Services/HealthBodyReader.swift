@@ -47,17 +47,22 @@ final class HealthBodyReader {
         return HealthBodyValues(
             sex: try? store.biologicalSex().biologicalSex,
             birthday: try? store.dateOfBirthComponents(),
-            heightCm: await latest(.height, unit: .meterUnit(with: .centi)),
-            weightKg: await latest(.bodyMass, unit: .gramUnit(with: .kilo))
+            heightCm: try? await latest(.height, unit: .meterUnit(with: .centi)),
+            weightKg: try? await latest(.bodyMass, unit: .gramUnit(with: .kilo))
         )
     }
 
-    private func latest(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit) async -> Double? {
+    func readLeanBodyMassKg() async throws -> Double? {
+        try await store.requestAuthorization(toShare: [], read: [HKQuantityType(.leanBodyMass)])
+        return try await latest(.leanBodyMass, unit: .gramUnit(with: .kilo))
+    }
+
+    private func latest(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit) async throws -> Double? {
         let descriptor = HKSampleQueryDescriptor(
             predicates: [.quantitySample(type: HKQuantityType(identifier))],
             sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)],
             limit: 1
         )
-        return try? await descriptor.result(for: store).first?.quantity.doubleValue(for: unit)
+        return try await descriptor.result(for: store).first?.quantity.doubleValue(for: unit)
     }
 }

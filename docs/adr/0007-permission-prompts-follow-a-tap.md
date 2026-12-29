@@ -12,7 +12,7 @@ iOS shows each permission sheet once. After a refusal the user has to find the s
 - Only a button or a toggle may raise a Health, notification or location prompt. Launch, a resume, a profile that just loaded and a setting that arrived from iCloud never do.
 - Functions that could prompt say so: `promptIfNeeded`, `requestAuthorizationIfNeeded`, `requestAccess`, `requestPermission`. Pass `false` wherever the user didn't just ask. `WaterWeather.requestPermission` is the only call that may show the location prompt.
 - Setup asks for each permission only after saying why.
-- One Health sheet asks for everything likely to be needed: meals with active energy, plus water when it is tracked. Turning on a bonus later then needs no second sheet. Reading body details has its own sheet, on its own button.
+- One Health sheet asks for everything likely to be needed: meals with active energy, plus water when it is tracked. Turning on a bonus later then needs no second sheet. Reading body details has its own sheet, on its own button, and so does lean body mass.
 - Once iOS won't show a sheet again there is no button for it, only a line that says where to turn it on.
 - A device that is refused doesn't turn the shared setting off. It stays on for the devices that can use it, and Settings says why this one can't.
 
@@ -34,3 +34,4 @@ iOS shows each permission sheet once. After a refusal the user has to find the s
 - `simply-track/Settings/PrivacySyncSettingsView.swift`
 - `simply-track/Settings/WaterHealthAccessRow.swift`
 - `simply-track/Settings/WaterWeatherViews.swift`
+- `simply-track/TDEEEquationSettingsView.swift`

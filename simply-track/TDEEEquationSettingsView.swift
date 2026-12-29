@@ -1,7 +1,4 @@
 import SwiftUI
-#if canImport(HealthKit)
-import HealthKit
-#endif
 
 struct TDEEEquationSettingsView: View {
     @Bindable var profile: UserProfile
@@ -11,7 +8,7 @@ struct TDEEEquationSettingsView: View {
     @State private var healthFetchMessage: String?
     @FocusState private var isLeanBodyMassFieldFocused: Bool
 
-    private let leanBodyMassReader = LeanBodyMassReader()
+    private let healthReader = HealthBodyReader()
 
     private var leanBodyMassTextBinding: Binding<String> {
         Binding(
@@ -107,7 +104,10 @@ struct TDEEEquationSettingsView: View {
         defer { isFetchingFromHealth = false }
 
         do {
-            let kilograms = try await leanBodyMassReader.fetchLatestLeanBodyMassKg()
+            guard let kilograms = try await healthReader.readLeanBodyMassKg() else {
+                healthFetchMessage = "No lean body mass to use. Add it in the Health app, or allow Pasa to read it in Settings › Health › Data Access & Devices › Pasa."
+                return
+            }
             profile.leanBodyMassKg = kilograms
             leanBodyMassText = formattedWeight(kilograms)
         } catch {
@@ -117,64 +117,6 @@ struct TDEEEquationSettingsView: View {
 
     private func formattedWeight(_ value: Double) -> String {
         String(format: "%.1f", value)
-    }
-}
-
-private struct LeanBodyMassReader {
-    enum ReaderError: LocalizedError {
-        case unsupported
-        case noSampleFound
-
-        var errorDescription: String? {
-            switch self {
-            case .unsupported:
-                return "HealthKit is not available on this platform."
-            case .noSampleFound:
-                return "No Lean Body Mass sample found in Health."
-            }
-        }
-    }
-
-    func fetchLatestLeanBodyMassKg() async throws -> Double {
-#if canImport(HealthKit)
-        guard HKHealthStore.isHealthDataAvailable(),
-              let leanBodyMassType = HKObjectType.quantityType(forIdentifier: .leanBodyMass) else {
-            throw ReaderError.unsupported
-        }
-
-        let store = HKHealthStore()
-
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            store.requestAuthorization(toShare: [], read: [leanBodyMassType]) { granted, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                } else if granted {
-                    continuation.resume()
-                } else {
-                    continuation.resume(throwing: ReaderError.noSampleFound)
-                }
-            }
-        }
-
-        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Double, Error>) in
-            let sort = [NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)]
-            let query = HKSampleQuery(sampleType: leanBodyMassType, predicate: nil, limit: 1, sortDescriptors: sort) { _, samples, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                    return
-                }
-                guard let sample = samples?.first as? HKQuantitySample else {
-                    continuation.resume(throwing: ReaderError.noSampleFound)
-                    return
-                }
-                let kilograms = sample.quantity.doubleValue(for: .gramUnit(with: .kilo))
-                continuation.resume(returning: kilograms)
-            }
-            store.execute(query)
-        }
-#else
-        throw ReaderError.unsupported
-#endif
     }
 }
 
