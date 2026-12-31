@@ -10,7 +10,6 @@ import SwiftData
 
 /// The Settings root: a short list that opens Profile, Targets, Water, Privacy & Sync and Your Foods.
 struct SettingsView: View {
-    @Environment(\.openURL) private var openURL
     @Query private var profiles: [UserProfile]
     @Query(sort: \FoodCatalogItem.name) private var foodCatalog: [FoodCatalogItem]
 
@@ -147,24 +146,6 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                         .pasaRowBackground()
                 }
-            }
-
-            Section {
-                Button {
-                    if let url = URL(string: "https://ko-fi.com/bitforger") {
-                        openURL(url)
-                    }
-                } label: {
-                    Label {
-                        Text("Support the Developer")
-                    } icon: {
-                        Image(systemName: "heart")
-                            .foregroundStyle(Color.pasaAbove)
-                    }
-                }
-                .pasaRowBackground()
-            } footer: {
-                Text("Pasa is free. Tips on Ko-fi keep it that way.")
             }
         }
         .pasaListBackground()

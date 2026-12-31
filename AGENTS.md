@@ -373,7 +373,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 ### SettingsView (`SettingsView.swift`, `Settings/`)
 
-The root is a short list: five links with a value each (Profile, Targets, Water, Privacy & Sync, Your Foods) and Support the Developer. Until a profile exists (a restore still arriving) it says so instead of the five links.
+The root is a short list: five links with a value each (Profile, Targets, Water, Privacy & Sync, Your Foods). Until a profile exists (a restore still arriving) it says so instead of the five links.
 
 - `ProfileSettingsView`: Body (units, sex, age, height, weight wheels, activity level; the footer shows the activity multiplier) and Metabolism (TDEE equation link, BMR, TDEE).
 - `TargetsSettingsView`: Your Targets (daily and weekly fields, "Done" while one is focused), Goal, Recommendations, Active Calories. Field text is clamped by `TargetInput` (800–6,000 and 5,600–42,000). Leaving the page with a field focused commits the text before the save is flushed. Field widths scale with Dynamic Type.
@@ -449,6 +449,17 @@ Other files:
 - `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun and Cancel write.
 
 Most recent run in this workspace context: 259 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
+
+## Builds and TestFlight
+
+`.github/workflows/ci.yml` stands in for Xcode Cloud when its minutes run out. It is a copy of Chalk's.
+
+- It is off unless the repository variable `USE_GITHUB_ACTIONS` is `true` (`gh variable set USE_GITHUB_ACTIONS --body false` goes back to Xcode Cloud). "Run workflow" on the Actions page works either way.
+- While on, pull requests are tested, and every push to `main` that changes more than Markdown is tested and then sent to TestFlight.
+- The App Store Connect key is in the `testflight` environment (`ASC_KEY_P8`, `ASC_KEY_ID`, `ASC_ISSUER_ID`), which only `main` can use.
+- Build numbers are the highest one on App Store Connect plus the run, such as `90.12.1`. That is above Xcode Cloud's 90 and below its 91, so switching back and forth keeps them in order (`.github/scripts/latest_build.rb`).
+- The archive is unsigned, because signing on a runner makes a new development certificate each time. The next step adds entitlements so the export keeps HealthKit and iCloud. An app extension needs its entitlements at `<Name>/<Name>.entitlements`.
+- `DEVELOPER_DIR` and the simulator in the test step must both exist on GitHub's `xcode-27` image.
 
 ## Operational Notes
 
