@@ -282,7 +282,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 ### SettingsView (`SettingsView.swift`, `Settings/`)
 
-The root is a short list: four links with a value each (Profile, Targets, Privacy & Sync, Your Foods) and Support the Developer. Until a profile exists (a restore still arriving) it says so instead of the four links.
+The root is a short list: four links with a value each (Profile, Targets, Privacy & Sync, Your Foods). Until a profile exists (a restore still arriving) it says so instead of the four links.
 
 - `ProfileSettingsView`: Body (units, sex, age, height, weight wheels, activity level; the footer shows the activity multiplier) and Metabolism (TDEE equation link, BMR, TDEE).
 - `TargetsSettingsView`: Your Targets (daily and weekly fields, "Done" while one is focused), Goal, Recommendations, Active Calories. Field text is clamped by `TargetInput` (800–6,000 and 5,600–42,000). Leaving the page with a field focused commits the text before the save is flushed. Field widths scale with Dynamic Type.
