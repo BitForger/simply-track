@@ -2,7 +2,6 @@ import SwiftUI
 import SwiftData
 
 struct SettingsView: View {
-    @Environment(\.openURL) private var openURL
     @Query private var profiles: [UserProfile]
 
     @State private var saveController = SettingsSaveController()
@@ -110,24 +109,6 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                         .pasaRowBackground()
                 }
-            }
-
-            Section {
-                Button {
-                    if let url = URL(string: "https://ko-fi.com/bitforger") {
-                        openURL(url)
-                    }
-                } label: {
-                    Label {
-                        Text("Support the Developer")
-                    } icon: {
-                        Image(systemName: "heart")
-                            .foregroundStyle(Color.pasaAbove)
-                    }
-                }
-                .pasaRowBackground()
-            } footer: {
-                Text("Pasa is free. Tips on Ko-fi keep it that way.")
             }
         }
         .pasaListBackground()

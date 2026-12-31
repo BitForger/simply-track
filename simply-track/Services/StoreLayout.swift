@@ -5,6 +5,7 @@ import SwiftData
 enum StoreLayout {
     static let localStoreName = "default.store"
     static let syncedStoreName = "synced.store"
+    static let lockWaitMilliseconds: Int32 = 2_000
 
     enum SplitError: Error {
         case copyIncomplete
@@ -76,6 +77,7 @@ enum StoreLayout {
         guard sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK, let database else {
             return true
         }
+        sqlite3_busy_timeout(database, lockWaitMilliseconds)
         return ["ZFOODCATALOGITEM", "ZDISH"].contains { hasRows(in: $0, of: database) }
     }
 

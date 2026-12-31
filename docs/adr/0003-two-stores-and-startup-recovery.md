@@ -18,6 +18,7 @@ ADR-0002 needs two stores. Every earlier build kept everything in `default.store
 **The split**
 - The old store itself says whether a split is needed: it is while `default.store` still holds foods or dishes. No separate flag can get out of step with it, even after a restored backup. A table that can't be read counts as holding rows; a store without the dish table counts as holding none.
 - That check opens the file read-write, because a store that wasn't closed cleanly can't be read otherwise.
+- The check and the snapshot wait up to 2 seconds for a lock. iOS 27 can still hold one while it closes the previous container, and a locked table would otherwise count as holding rows.
 - The split copies foods and dishes, checks through a new container that they are on disk, and only then removes the originals. It matches by ID, so one that was cut short can run again. A dish that changed since then is copied again.
 - Ingredient data is copied as it is, so ingredients this build can't read survive.
 - If the split fails, `default.store` is opened whole, on this device only, so nothing is out of reach. The next launch tries again. Until it succeeds iCloud can't be turned on, because the single store still holds meals and body details.
