@@ -10,7 +10,6 @@ import SwiftData
 
 /// The Settings root: a short list that opens Profile, Targets, Water and Privacy & Sync.
 struct SettingsView: View {
-    @Environment(\.openURL) private var openURL
     @Query private var profiles: [UserProfile]
 
     /// Shared by the pages so edits made on any of them are saved the same way. Pushed pages don't inherit
@@ -122,24 +121,6 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                         .pasaRowBackground()
                 }
-            }
-
-            Section {
-                Button {
-                    if let url = URL(string: "https://ko-fi.com/bitforger") {
-                        openURL(url)
-                    }
-                } label: {
-                    Label {
-                        Text("Support the Developer")
-                    } icon: {
-                        Image(systemName: "heart")
-                            .foregroundStyle(Color.pasaAbove)
-                    }
-                }
-                .pasaRowBackground()
-            } footer: {
-                Text("Pasa is free. Tips on Ko-fi keep it that way.")
             }
         }
         .pasaListBackground()

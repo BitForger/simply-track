@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths-ignore: ["**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  tests:
+    name: App tests
+    if: vars.USE_GITHUB_ACTIONS == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test
+        run: |
+          xcodebuild test -project simply-track.xcodeproj -scheme simply-track \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' \
+            -resultBundlePath "$RUNNER_TEMP/Tests.xcresult" \
+            -retry-tests-on-failure -test-iterations 2
+      - name: Keep the test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: App tests
+          path: ${{ runner.temp }}/Tests.xcresult
+          retention-days: 7
+
+  testflight:
+    name: TestFlight
+    needs: tests
+    if: github.repository == 'BitForger/simply-track' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    environment: testflight
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Choose the build number
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          latest=$(ruby .github/scripts/latest_build.rb)
+          echo "BUILD_NUMBER=$latest.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" | tee -a "$GITHUB_ENV"
+
+      - name: Archive without signing
+        run: |
+          xcodebuild archive -project simply-track.xcodeproj -scheme simply-track \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Pasa.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+
+      - name: Add entitlements, extensions first
+        run: |
+          shopt -s nullglob
+          app="$RUNNER_TEMP/Pasa.xcarchive/Products/Applications/simply-track.app"
+          for extension in "$app"/PlugIns/*.appex; do
+            name=$(basename "$extension" .appex)
+            codesign --force --sign - --entitlements "$name/$name.entitlements" "$extension"
+          done
+          codesign --force --sign - --entitlements simply-track/simply_track_minimal.entitlements "$app"
+
+      - name: Sign and upload, trying again when Apple does not answer
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$ASC_KEY_P8" > "$key")
+          set -o pipefail
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/export-$attempt.log"
+            if xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Pasa.xcarchive" \
+              -exportOptionsPlist .github/ExportOptions.plist -exportPath "$RUNNER_TEMP/export-$attempt" \
+              -allowProvisioningUpdates -authenticationKeyPath "$key" \
+              -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee "$log"
+            then exit 0; fi
+            grep -qE 'request timed out|network connection was lost|Could not connect to the server' "$log" || exit 1
+            echo "::warning::Apple did not answer (attempt $attempt of 3)"
+            sleep 30
+          done
+          exit 1
