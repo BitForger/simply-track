@@ -560,22 +560,7 @@ Other files:
 - `SettingsSyncTests.swift`: two devices, each with its own store: joining, merging, placeholders, clearing a value, sync turned off for a while.
 - `HealthChangesTests.swift`: which deletions are followed, the first look, erased Health data, anchors, remembered deletions, body values.
 
-<<<<<<< HEAD
-Most recent run in this workspace context: 352 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
-=======
-Most recent run in this workspace context: 350 passed, 0 failed on the iOS 18.6 and 27.2 simulators.
-
-## Builds and TestFlight
-
-`.github/workflows/ci.yml` stands in for Xcode Cloud when its minutes run out. It is a copy of Chalk's.
-
-- It is off unless the repository variable `USE_GITHUB_ACTIONS` is `true` (`gh variable set USE_GITHUB_ACTIONS --body false` goes back to Xcode Cloud). "Run workflow" on the Actions page works either way.
-- While on, pull requests are tested, and every push to `main` that changes more than Markdown is tested and then sent to TestFlight.
-- The App Store Connect key is in the `testflight` environment (`ASC_KEY_P8`, `ASC_KEY_ID`, `ASC_ISSUER_ID`), which only `main` can use.
-- Build numbers are the highest one on App Store Connect plus the run, such as `90.12.1`. That is above Xcode Cloud's 90 and below its 91, so switching back and forth keeps them in order (`.github/scripts/latest_build.rb`).
-- The archive is unsigned, because signing on a runner makes a new development certificate each time. The next step adds entitlements so the export keeps HealthKit and iCloud. An app extension needs its entitlements at `<Name>/<Name>.entitlements`.
-- `DEVELOPER_DIR` and the simulator in the test step must both exist on GitHub's `xcode-27` image.
->>>>>>> fix/setup-and-icloud-status
+Most recent run in this workspace context: 354 passed, 0 failed on the iOS 18.6 and 27.2 simulators.
 
 ## Operational Notes
 
