@@ -212,11 +212,45 @@ final class StoreLayoutTests: XCTestCase {
         var database: OpaquePointer?
         defer { sqlite3_close(database) }
         XCTAssertEqual(sqlite3_open(directory.appendingPathComponent(store).path, &database), SQLITE_OK)
+        sqlite3_busy_timeout(database, 5_000)
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement) }
         XCTAssertEqual(sqlite3_prepare_v2(database, "SELECT COUNT(*) FROM \(table)", -1, &statement, nil), SQLITE_OK)
         XCTAssertEqual(sqlite3_step(statement), SQLITE_ROW)
         return Int(sqlite3_column_int(statement, 0))
+    }
+
+    func testALockedStoreIsWaitedForInsteadOfSplitAgain() throws {
+        let unlocked = try lockEmptyStoreBriefly()
+        XCTAssertFalse(StoreLayout.needsSplit(in: directory))
+        wait(for: [unlocked], timeout: 5)
+    }
+
+    func testALockedStoreIsStillBackedUp() throws {
+        let unlocked = try lockEmptyStoreBriefly()
+        try simply_trackApp.createSQLiteSnapshot(
+            from: directory.appendingPathComponent(StoreLayout.localStoreName),
+            to: directory.appendingPathComponent("backup.sqlite")
+        )
+        XCTAssertEqual(try rows("ZFOODCATALOGITEM", in: "backup.sqlite"), 0)
+        wait(for: [unlocked], timeout: 5)
+    }
+
+    private func lockEmptyStoreBriefly() throws -> XCTestExpectation {
+        var opened: OpaquePointer?
+        let path = directory.appendingPathComponent(StoreLayout.localStoreName).path
+        XCTAssertEqual(sqlite3_open(path, &opened), SQLITE_OK)
+        nonisolated(unsafe) let database = try XCTUnwrap(opened)
+        let lock = "CREATE TABLE ZFOODCATALOGITEM (Z_PK INTEGER); BEGIN EXCLUSIVE"
+        XCTAssertEqual(sqlite3_exec(database, lock, nil, nil, nil), SQLITE_OK)
+
+        let unlocked = expectation(description: "The store is unlocked")
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) {
+            sqlite3_exec(database, "COMMIT", nil, nil, nil)
+            sqlite3_close(database)
+            unlocked.fulfill()
+        }
+        return unlocked
     }
 
     func testStoresStayInTheDirectoryTheyAreGiven() {

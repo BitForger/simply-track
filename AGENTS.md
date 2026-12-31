@@ -469,7 +469,7 @@ The root is a short list: four links with a value each (Profile, Targets, Water,
 - Builds the SwiftData container from `SimplyTrackSchemaV10.models` with two stores in the app's own Application Support (`Services/StoreLayout.swift`): `default.store`, never opened with iCloud, and `synced.store`, which is a plain local file unless iCloud sync is on. Turning iCloud on or off opens the same two files.
 - Every `ModelConfiguration` gives its full URL. The default resolves into the App Group now that the app has one, and would open an empty store in place of the user's history. Backup and recovery assume this location too.
 - SwiftData makes every table in both files but reads and writes each model only in its own. A test reads `synced.store` to check it has no meal, drink or profile rows.
-- **The split.** Earlier builds kept everything in `default.store`. At launch, if it still holds foods or dishes, it is backed up (`pre-split`), they are copied to `synced.store`, checked on disk, and only then removed. Earlier builds didn't mark imported foods, so one of Your Foods goes there only if a meal logged in Pasa has its name and no meal from another app does. The rest become `OnDeviceFood`s. An interrupted split runs again and matches by ID. If it fails, `default.store` is opened whole, on this device only, and the next launch tries again; iCloud can't be turned on until it succeeds.
+- **The split.** Earlier builds kept everything in `default.store`. At launch, if it still holds foods or dishes, it is backed up (`pre-split`), they are copied to `synced.store`, checked on disk, and only then removed. Earlier builds didn't mark imported foods, so one of Your Foods goes there only if a meal logged in Pasa has its name and no meal from another app does. The rest become `OnDeviceFood`s. An interrupted split runs again and matches by ID. If it fails, `default.store` is opened whole, on this device only, and the next launch tries again; iCloud can't be turned on until it succeeds. The check and the backup open the file with SQLite directly and wait up to 2 seconds for a lock (`lockWaitMilliseconds`), because iOS 27 can still hold one while it closes the previous container.
 - Supports iCloud-backed mode (`useCloudKitPersistence`) with local fallback.
 - Handles persistence failure recovery:
   - ensures app support directory
@@ -539,11 +539,11 @@ Other files:
 - `WaterHealthTests.swift`: sample mapping, merge, what needs pushing, deleted water not returning, switches, access and when it's asked for.
 - `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun, Cancel and a restore write.
 - `YourFoodsTests.swift`: imported and re-logged Health foods staying on the device, editing with and without Save in iCloud, deleting.
-- `StoreLayoutTests.swift`: on-disk V8, V9 and iCloud-mode stores splitting with nothing lost, an interrupted and a failed split, iCloud on and off, and what each file holds.
+- `StoreLayoutTests.swift`: on-disk V8, V9 and iCloud-mode stores splitting with nothing lost, an interrupted and a failed split, a store that is locked for a moment, iCloud on and off, and what each file holds.
 - `SettingsSyncTests.swift`: two devices, each with its own store: joining, merging, placeholders, clearing a value, sync turned off for a while.
 - `HealthChangesTests.swift`: which deletions are followed, the first look, erased Health data, anchors, remembered deletions, body values.
 
-Most recent run in this workspace context: 333 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
+Most recent run in this workspace context: 335 passed, 0 failed on the iOS 18.6 and 27.2 simulators.
 
 ## Builds and TestFlight
 

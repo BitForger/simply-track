@@ -182,12 +182,14 @@ struct simply_trackApp: App {
             throw sqliteError(resultCode: sourceOpenResult, database: sourceDB, context: "opening source store")
         }
         defer { sqlite3_close(sourceDB) }
+        sqlite3_busy_timeout(sourceDB, StoreLayout.lockWaitMilliseconds)
 
         let destinationOpenResult = sqlite3_open_v2(destinationURL.path, &destinationDB, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil)
         guard destinationOpenResult == SQLITE_OK, let destinationDB else {
             throw sqliteError(resultCode: destinationOpenResult, database: destinationDB, context: "opening backup destination")
         }
         defer { sqlite3_close(destinationDB) }
+        sqlite3_busy_timeout(destinationDB, StoreLayout.lockWaitMilliseconds)
 
         guard let backupHandle = sqlite3_backup_init(destinationDB, "main", sourceDB, "main") else {
             throw sqliteError(resultCode: sqlite3_errcode(destinationDB), database: destinationDB, context: "initializing sqlite backup")
