@@ -460,7 +460,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 ### SettingsView (`SettingsView.swift`, `Settings/`)
 
-The root is a short list: four links with a value each (Profile, Targets, Water, Privacy & Sync) and Support the Developer. Until launch has made the profile it says so instead of the four links.
+The root is a short list: four links with a value each (Profile, Targets, Water, Privacy & Sync). Until launch has made the profile it says so instead of the four links.
 
 - `ProfileSettingsView`: Body (units, sex, age, height, weight wheels, activity level; the footer shows the activity multiplier) and Metabolism (TDEE equation link, BMR, TDEE).
 - `TargetsSettingsView`: Your Targets (daily and weekly fields, "Done" while one is focused), Goal, Recommendations, Active Calories. Field text is clamped by `TargetInput` (800–6,000 and 5,600–42,000). Leaving the page with a field focused commits the text before the save is flushed. Field widths scale with Dynamic Type.
@@ -480,7 +480,7 @@ The root is a short list: four links with a value each (Profile, Targets, Water,
 - Builds the SwiftData container from `SimplyTrackSchemaV11.models` with two stores in the app's own Application Support (`Services/StoreLayout.swift`): `default.store`, never opened with iCloud, and `synced.store`, which is a plain local file unless iCloud sync is on. Turning iCloud on or off opens the same two files.
 - Every `ModelConfiguration` gives its full URL. The default resolves into the App Group now that the app has one, and would open an empty store in place of the user's history. Backup and recovery assume this location too.
 - SwiftData makes every table in both files but reads and writes each model only in its own. A test reads `synced.store` to check it has no meal, drink or profile rows.
-- **The split.** Earlier builds kept everything in `default.store`. At launch, if it still holds foods or dishes, it is backed up (`pre-split`), they are copied to `synced.store`, checked on disk, and only then removed. Earlier builds didn't mark imported foods, so one of Your Foods goes there only if a meal logged in Pasa has its name and no meal from another app does. The rest become `OnDeviceFood`s. An interrupted split runs again and matches by ID. If it fails, `default.store` is opened whole, on this device only, and the next launch tries again; iCloud can't be turned on until it succeeds.
+- **The split.** Earlier builds kept everything in `default.store`. At launch, if it still holds foods or dishes, it is backed up (`pre-split`), they are copied to `synced.store`, checked on disk, and only then removed. Earlier builds didn't mark imported foods, so one of Your Foods goes there only if a meal logged in Pasa has its name and no meal from another app does. The rest become `OnDeviceFood`s. An interrupted split runs again and matches by ID. If it fails, `default.store` is opened whole, on this device only, and the next launch tries again; iCloud can't be turned on until it succeeds. The check and the backup open the file with SQLite directly and wait up to 2 seconds for a lock (`lockWaitMilliseconds`), because iOS 27 can still hold one while it closes the previous container.
 - Supports iCloud-backed mode (`useCloudKitPersistence`) with local fallback.
 - Handles persistence failure recovery:
   - ensures app support directory
@@ -552,11 +552,22 @@ Other files:
 - `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun, Cancel and a restore write, that a failed save finishes nothing and can be tried again, and that someone who matches the default body counts as having answered.
 - `YourFoodsTests.swift`: imported and re-logged Health foods staying on the device, editing with and without Save in iCloud, deleting.
 - `CloudStorageQuotaTests.swift`: which upload errors mean a full iCloud account, and the reason coming and going with them.
-- `StoreLayoutTests.swift`: on-disk V8, V9 and iCloud-mode stores splitting and V10 stores opening with nothing lost, an interrupted and a failed split, iCloud on and off, and what each file holds.
+- `StoreLayoutTests.swift`: on-disk V8, V9 and iCloud-mode stores splitting and V10 stores opening with nothing lost, an interrupted and a failed split, a store that is locked for a moment, iCloud on and off, and what each file holds.
 - `SettingsSyncTests.swift`: two devices, each with its own store: joining, merging, placeholders, clearing a value, sync turned off for a while.
 - `HealthChangesTests.swift`: which deletions are followed, the first look, erased Health data, anchors, remembered deletions, body values.
 
-Most recent run in this workspace context: 348 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
+Most recent run in this workspace context: 350 passed, 0 failed on the iOS 18.6 and 27.2 simulators.
+
+## Builds and TestFlight
+
+`.github/workflows/ci.yml` stands in for Xcode Cloud when its minutes run out. It is a copy of Chalk's.
+
+- It is off unless the repository variable `USE_GITHUB_ACTIONS` is `true` (`gh variable set USE_GITHUB_ACTIONS --body false` goes back to Xcode Cloud). "Run workflow" on the Actions page works either way.
+- While on, pull requests are tested, and every push to `main` that changes more than Markdown is tested and then sent to TestFlight.
+- The App Store Connect key is in the `testflight` environment (`ASC_KEY_P8`, `ASC_KEY_ID`, `ASC_ISSUER_ID`), which only `main` can use.
+- Build numbers are the highest one on App Store Connect plus the run, such as `90.12.1`. That is above Xcode Cloud's 90 and below its 91, so switching back and forth keeps them in order (`.github/scripts/latest_build.rb`).
+- The archive is unsigned, because signing on a runner makes a new development certificate each time. The next step adds entitlements so the export keeps HealthKit and iCloud. An app extension needs its entitlements at `<Name>/<Name>.entitlements`.
+- `DEVELOPER_DIR` and the simulator in the test step must both exist on GitHub's `xcode-27` image.
 
 ## Operational Notes
 
