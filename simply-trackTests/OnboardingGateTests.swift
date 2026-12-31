@@ -10,7 +10,7 @@ final class OnboardingGateTests: XCTestCase {
     private let suiteName = "OnboardingGateTests"
 
     override func setUp() async throws {
-        let schema = Schema(SimplyTrackSchemaV7.models)
+        let schema = Schema(SimplyTrackSchemaV8.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, configurations: [configuration])
         defaults = UserDefaults(suiteName: suiteName)
@@ -37,7 +37,8 @@ final class OnboardingGateTests: XCTestCase {
             OnboardingSignals(quickStartDone: true),
             OnboardingSignals(ranBefore: true),
             OnboardingSignals(hasEntries: true),
-            OnboardingSignals(hasYourFoods: true)
+            OnboardingSignals(hasYourFoods: true),
+            OnboardingSignals(hasWater: true)
         ]
         for signal in signals {
             XCTAssertEqual(OnboardingGate.decide(signal), .skip, "\(signal)")
@@ -73,6 +74,12 @@ final class OnboardingGateTests: XCTestCase {
 
         context.insert(FoodCatalogItem(name: "Adobo", defaultAmountDescription: "1 cup", caloriesPerDefaultAmount: 300, isUserAdded: true))
         XCTAssertEqual(try OnboardingGate.signals(in: context, defaults: defaults).hasYourFoods, true)
+    }
+
+    func testLoggedWaterSkips() throws {
+        context.insert(WaterEntry(milliliters: 250))
+        XCTAssertTrue(try OnboardingGate.signals(in: context, defaults: defaults).hasWater)
+        XCTAssertEqual(decision(), .skip)
     }
 
     func testInterruptedSetupComesBackEvenAfterHealthWroteKeysAndMeals() {

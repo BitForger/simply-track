@@ -8,7 +8,7 @@
 import SwiftUI
 import SwiftData
 
-/// The Settings root: a short list that opens Profile, Targets, Privacy & Sync and Your Foods.
+/// The Settings root: a short list that opens Profile, Targets, Water, Privacy & Sync and Your Foods.
 struct SettingsView: View {
     @Query private var profiles: [UserProfile]
     @Query(sort: \FoodCatalogItem.name) private var foodCatalog: [FoodCatalogItem]
@@ -19,19 +19,24 @@ struct SettingsView: View {
     /// Owned here so Health import results stay cached when Your Foods is closed and re-opened.
     @State private var importModel = HealthFoodImportModel()
     @AppStorage(BodyUnits.defaultsKey) private var storedUnits = ""
+    @AppStorage(DayWeather.defaultsKey) private var weatherData: Data?
 
     let onRunSetup: () -> Void
     let onRequestHealthKit: () async -> Void
     let hasHealthKitAccess: Bool
+    /// For the water target's extra-activity line.
+    let todayActiveCalories: Double
 
     init(
         onRunSetup: @escaping () -> Void,
         onRequestHealthKit: @escaping () async -> Void,
-        hasHealthKitAccess: Bool
+        hasHealthKitAccess: Bool,
+        todayActiveCalories: Double
     ) {
         self.onRunSetup = onRunSetup
         self.onRequestHealthKit = onRequestHealthKit
         self.hasHealthKitAccess = hasHealthKitAccess
+        self.todayActiveCalories = todayActiveCalories
     }
 
     private var profile: UserProfile? {
@@ -73,6 +78,27 @@ struct SettingsView: View {
                             systemImage: "target",
                             color: .pasaDaily,
                             value: SettingsSummary.targetsValue(daily: profile.dailyCalorieTarget)
+                        )
+                    }
+                    .pasaRowBackground()
+
+                    NavigationLink {
+                        WaterSettingsView(profile: profile, todayActiveCalories: todayActiveCalories)
+                            .environment(saveController)
+                    } label: {
+                        row(
+                            "Water",
+                            systemImage: "drop.fill",
+                            color: .pasaWater,
+                            value: SettingsSummary.waterValue(
+                                tracksWater: profile.tracksWater,
+                                targetMl: WaterTargetCalculator.target(
+                                    for: profile,
+                                    activeCaloriesToday: todayActiveCalories,
+                                    weather: DayWeather.cached(weatherData, on: .now)
+                                ).total,
+                                units: BodyUnits.resolve(storedUnits)
+                            )
                         )
                     }
                     .pasaRowBackground()
@@ -146,7 +172,8 @@ struct SettingsView: View {
         SettingsView(
             onRunSetup: {},
             onRequestHealthKit: {},
-            hasHealthKitAccess: false
+            hasHealthKitAccess: false,
+            todayActiveCalories: 0
         )
     }
     .modelContainer(for: [UserProfile.self, FoodCatalogItem.self, FoodEntry.self], inMemory: true)

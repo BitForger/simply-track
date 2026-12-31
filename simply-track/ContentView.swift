@@ -7,6 +7,7 @@
 
 import SwiftUI
 import SwiftData
+import Combine
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
@@ -15,6 +16,7 @@ struct ContentView: View {
     @Query private var profiles: [UserProfile]
     @Query(sort: \FoodEntry.consumedAt, order: .reverse) private var entries: [FoodEntry]
     @Query(sort: \FoodCatalogItem.name) private var foodCatalog: [FoodCatalogItem]
+    @Query(ContentView.recentWater) private var waterEntries: [WaterEntry]
 
     @State private var showingAddEntrySheet = false
     /// Set while Run Setup Again or Personalize Target is on screen.
@@ -24,11 +26,26 @@ struct ContentView: View {
     /// Active calories for each day of this week, Sunday first. Empty when Health isn't supplying them.
     @State private var weeklyActiveCaloriesByDay: [Double] = []
     @State private var activeCaloriesFallbackMessage: String = ""
+    /// Moves at midnight and on return to the app, so an app left open doesn't keep showing yesterday's water.
+    @State private var currentDay = Date.now
     @State private var healthWrites = FoodEntryHealthQueue()
+    @State private var waterHealth = WaterHealthSync()
     @StateObject private var syncCoordinator = HealthKitSyncCoordinator()
     private let reminderManager = ReminderManager()
     /// False right after a restore, so nothing is made that would compete with what is still arriving.
     var createsMissingData = true
+
+    /// Home shows today's water and Log also yesterday's. The lower bound only gets older as the app stays open, so it never
+    /// cuts off a later day.
+    private static var recentWater: FetchDescriptor<WaterEntry> {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let cutoff = calendar.date(byAdding: .day, value: -2, to: today) ?? today
+        return FetchDescriptor(
+            predicate: #Predicate { $0.consumedAt >= cutoff },
+            sortBy: [SortDescriptor(\.consumedAt, order: .reverse)]
+        )
+    }
 
     private var dailyActiveCaloriesBurned: Double {
         let todayIndex = Calendar.gregorianSundayStart.component(.weekday, from: .now) - 1
@@ -46,6 +63,9 @@ struct ContentView: View {
 
     private var useHealthSync: Bool { profile?.useHealthSync ?? false }
     private var includeActiveCaloriesInMax: Bool { profile?.includeActiveCaloriesInMax ?? false }
+    private var waterUsesActiveCalories: Bool {
+        (profile?.tracksWater ?? false) && (profile?.adjustsWaterForActivity ?? false)
+    }
 
     /// Today's limit as Home shows it. Nil without a profile.
     private var dailyLimit: Double? {
@@ -78,7 +98,11 @@ struct ContentView: View {
                     onLog: { addEntry($0) },
                     onUndoLog: { deleteEntries(ids: [$0]) },
                     onSyncNow: syncNow,
-                    onAllowHealthAccess: { _ = await authorizeAndSyncHealthKit() }
+                    onAllowHealthAccess: { _ = await authorizeAndSyncHealthKit() },
+                    waterEntries: waterEntries,
+                    today: currentDay,
+                    onLogWater: { addWater(milliliters: $0, consumedAt: $1) },
+                    onUndoWater: { deleteWater(id: $0) }
                 )
             }
             .tabItem {
@@ -96,7 +120,10 @@ struct ContentView: View {
                     onUndoLog: { deleteEntries(ids: [$0]) },
                     onDeleteEntries: deleteEntries,
                     onEditEntry: updateEntry,
-                    onLogAgain: logAgain
+                    onLogAgain: logAgain,
+                    waterEntries: profile?.tracksWater == true ? waterEntries : [],
+                    onEditWater: updateWater,
+                    onDeleteWater: { deleteWater(id: $0) }
                 )
             }
             .tabItem {
@@ -109,7 +136,8 @@ struct ContentView: View {
                     onRequestHealthKit: {
                         _ = await authorizeAndSyncHealthKit()
                     },
-                    hasHealthKitAccess: syncCoordinator.hasHealthKitAccess
+                    hasHealthKitAccess: syncCoordinator.hasHealthKitAccess,
+                    todayActiveCalories: dailyActiveCaloriesBurned
                 )
             }
             .tabItem {
@@ -122,8 +150,12 @@ struct ContentView: View {
             }
         }
         .tint(.accentColor)
+        .waterWidgetSync(profile: profile, entries: waterEntries, activeCalories: dailyActiveCaloriesBurned, day: currentDay)
+        .waterHealthSync(waterHealth, profile: profile, entries: waterEntries)
         // Plays for Save, one-tap logging (while the Add sheet is still up), Log Again and Edit.
         .sensoryFeedback(.success, trigger: savedEntryCount)
+        .modifier(WaterReminderRefresher(activeCalories: dailyActiveCaloriesBurned))
+        .waterWeatherRefresh(profile: profile)
         .sheet(isPresented: $showingAddEntrySheet) {
             FoodEntrySheet(
                 foodCatalog: foodCatalog,
@@ -150,6 +182,7 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, newPhase in
             guard newPhase == .active else { return }
 
+            currentDay = .now
             syncCoordinator.refreshAuthorizationStatus()
             Task {
                 // Notifications may have been allowed in iOS Settings while Pasa was in the background.
@@ -176,7 +209,7 @@ struct ContentView: View {
         }
         .onChange(of: profile?.includeActiveCaloriesInMax) { previous, enabled in
             guard enabled == true else {
-                clearActiveCaloriesState()
+                if !waterUsesActiveCalories { clearActiveCaloriesState() }
                 return
             }
 
@@ -185,6 +218,16 @@ struct ContentView: View {
                 // A profile that just loaded isn't the user asking, so it must not raise the Health sheet.
                 await refreshActiveCaloriesBurned(requestAuthorizationIfNeeded: previous != nil)
             }
+        }
+        // Water only reads what Health already allows; it never raises the permission sheet.
+        .onChange(of: waterUsesActiveCalories) { _, uses in
+            guard uses else { return }
+            Task { await refreshActiveCaloriesBurned(requestAuthorizationIfNeeded: false) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+            currentDay = .now
+            guard waterUsesActiveCalories else { return }
+            Task { await refreshActiveCaloriesBurned(requestAuthorizationIfNeeded: false) }
         }
     }
 
@@ -196,6 +239,7 @@ struct ContentView: View {
         if let profile {
             LegacyProfilePreferencesMigrationService.migrateIfNeeded(profile: profile)
         }
+        WaterWidgetSync().importPending(into: modelContext)
         FoodEntrySourceRepair.repair(storedEntries())
         if createsMissingData {
             CatalogSeeder.seedIfNeeded(in: modelContext)
@@ -242,7 +286,7 @@ struct ContentView: View {
         guard useHealthSync else { return false }
 
         // Active energy is asked for in the same sheet, so turning the bonus on later needs no second one.
-        _ = await syncCoordinator.requestAuthorization(includeActiveCalories: true)
+        _ = await syncCoordinator.requestAuthorization(includeActiveCalories: true, includeWater: profile?.tracksWater == true)
         syncCoordinator.refreshAuthorizationStatus()
         guard syncCoordinator.hasHealthKitAccess else {
             profile?.useHealthSync = false
@@ -251,6 +295,7 @@ struct ContentView: View {
 
         await refreshFromHealthKit()
         await syncAllEntriesWithHealthKit()
+        syncWaterWithHealth()
         return true
     }
 
@@ -287,6 +332,37 @@ struct ContentView: View {
         }
 
         return entry.id
+    }
+
+    /// Water has its own Health queue; `waterHealthSync` picks up what's logged.
+    @discardableResult
+    @MainActor private func addWater(milliliters: Double, consumedAt: Date) -> UUID {
+        let entry = WaterEntry(milliliters: milliliters, consumedAt: consumedAt, updatedAt: .now)
+        withAnimation {
+            modelContext.insert(entry)
+        }
+        try? modelContext.save()
+        savedEntryCount += 1
+        return entry.id
+    }
+
+    @MainActor private func updateWater(_ entry: WaterEntry, milliliters: Double, consumedAt: Date) {
+        entry.milliliters = milliliters
+        entry.consumedAt = consumedAt
+        entry.updatedAt = .now
+        try? modelContext.save()
+        savedEntryCount += 1
+        waterHealth.markChanged(entry.id)
+    }
+
+    @MainActor private func deleteWater(id: UUID) {
+        let descriptor = FetchDescriptor<WaterEntry>(predicate: #Predicate { $0.id == id })
+        let matches = (try? modelContext.fetch(descriptor)) ?? []
+        waterHealth.delete(matches)
+        withAnimation {
+            matches.forEach(modelContext.delete)
+        }
+        try? modelContext.save()
     }
 
     @MainActor private func logAgain(_ entry: FoodEntry) {
@@ -422,6 +498,12 @@ struct ContentView: View {
     private func syncNow() async {
         await refreshFromHealthKit()
         await syncAllEntriesWithHealthKit()
+        await syncWaterWithHealth()?.value
+    }
+
+    @discardableResult
+    private func syncWaterWithHealth() -> Task<Void, Never>? {
+        waterHealth.sync(context: modelContext, useHealthSync: useHealthSync, tracksWater: profile?.tracksWater == true)
     }
 
     private func refreshHealthDataForCurrentPreferences() async {
@@ -500,5 +582,5 @@ private struct PersistenceStatusBannerView: View {
 
 #Preview {
     ContentView()
-        .modelContainer(for: [FoodEntry.self, FoodCatalogItem.self, UserProfile.self])
+        .modelContainer(for: [FoodEntry.self, FoodCatalogItem.self, UserProfile.self, WaterEntry.self])
 }

@@ -1,0 +1,50 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pasa water in the Log</title><style>
+*{box-sizing:border-box}body{margin:0;color:var(--foreground);font:15px/1.45 var(--font-sans,-apple-system,sans-serif)}
+section{margin:0 0 44px}h2{font-size:20px;margin:0 0 2px}section>p{margin:0 0 14px;color:var(--muted-foreground)}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.row{grid-template-rows:auto auto}.opt{display:grid;grid-template-rows:subgrid;grid-row:span 2;gap:10px}
+.opt h3{font-size:15px;margin:0 0 2px}.opt p{margin:0;font-size:13px;color:var(--muted-foreground)}
+.pick{color:var(--success,#2D6A4F);font-weight:600}
+.s{--f:#2D6A4F;--w:#2B6685;--t:#C4462A;--o:#966B1A;--g:#7d7a74;--c:#FFFDF8;--l:#e6e1d6;background:#F6EEE0;color:#111;border-radius:34px;overflow:hidden;width:380px;zoom:.6;padding:20px 16px 26px;font:17px/1.3 -apple-system,"SF Pro Text",system-ui,sans-serif;border:1px solid #0002;align-self:start}
+.h .s{height:800px}.t .s{height:760px}.r .s{height:560px}
+.s h4{font-size:32px;margin:4px 0 14px;letter-spacing:-.4px}.s h5{font-size:16px;margin:20px 16px 8px;color:var(--g);font-weight:600}
+.s .nav{text-align:center;font-weight:600;font-size:17px;margin:2px 0 18px;position:relative}.s .nav:before{content:"‹";position:absolute;left:4px;top:-11px;font-size:32px;color:var(--f);font-weight:400}
+.card{background:var(--c);border-radius:24px;padding:14px 16px}.list{padding:0 16px}
+.li{display:flex;align-items:center;gap:10px;min-height:50px;padding:8px 0;border-top:1px solid var(--l)}.li:first-child{border:0}.li>:last-child{margin-left:auto}
+.v{color:var(--g);white-space:nowrap}.cap{font-size:13px;color:var(--g);line-height:1.35}.foot{margin:8px 16px 0}
+.n{font:600 21px ui-rounded,"SF Pro Rounded",system-ui}.n i,.v i{font-style:normal;color:var(--g)}.big{font:700 42px ui-rounded,system-ui;letter-spacing:-.5px}
+.bar{height:5px;border-radius:9px;background:#0001;margin:9px 0;overflow:hidden}.bar b{display:block;height:100%;border-radius:9px;background:var(--f)}.bar .w{background:var(--w)}
+.chips{display:flex;gap:8px;margin-top:12px;white-space:nowrap}.ch{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 14px;border-radius:22px;background:var(--c)}
+.ch.p{background:var(--f);color:#fff;font-weight:600}.ch.b{background:#2B66851c;color:var(--w);font-weight:600;flex:1;justify-content:center}.ch.wf{background:var(--w);color:#fff;font-weight:600}
+.pl{color:var(--f);font-weight:700}.sw{width:52px;height:31px;border-radius:16px;background:var(--f);flex:none;position:relative}.sw:after{content:"";position:absolute;right:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff}.sw.off{background:#0002}.sw.off:after{right:23px}
+.seg{display:flex;background:#0000000f;border-radius:18px;padding:3px;font-size:14px;font-weight:500}.seg span{flex:1;text-align:center;padding:7px 0;border-radius:15px}.seg .on{background:#fff;font-weight:600}
+.pill{background:#0000000d;border-radius:18px;padding:6px 12px}
+.wall{background:linear-gradient(#c9b99a,#8fa08c)!important;height:566px;padding:24px!important}
+.wg{background:var(--c);border-radius:30px;padding:16px}.sm{width:158px;height:158px;position:relative}.md{width:100%;height:158px}
+.wl{text-align:center;font-size:12px;color:#fff;margin:6px 0 16px}.sm+.wl{width:158px}
+.wb{display:flex;align-items:center;justify-content:center;height:36px;border-radius:18px;background:var(--w);color:#fff;font-weight:600;font-size:15px;flex:1}.wb.q{background:#2B66851c;color:var(--w)}
+.lock{display:flex;gap:14px;align-items:center;justify-content:center;background:#23302b;border-radius:28px;padding:16px;color:#fff}
+.circ{width:66px;height:66px;border-radius:50%;background:#fff2;display:grid;place-items:center}
+.note{background:#fffdf8ee;border-radius:24px;padding:14px 16px;box-shadow:0 2px 10px #0001}.note .top{display:flex;gap:10px;font-size:15px}.note img,.ic{width:38px;height:38px;border-radius:9px;background:#F6EEE0;border:1px solid var(--l);flex:none;display:grid;place-items:center}
+.acts{display:flex;gap:8px;margin-top:12px}
+svg{display:block}
+@media(max-width:600px){.s{height:auto!important}.row{grid-template-rows:none}.row{grid-template-columns:minmax(0,1fr);gap:28px}.s{zoom:.86}}
+.l .s{height:850px}.in{color:#a9a59d}</style></head><body><script>
+{
+const drop='<svg width="18" height="22" viewBox="0 0 18 22" style="flex:none"><path d="M9 1C12 6 17 10 17 14.500A8 7 0 0 1 1 14.500C1 10 6 6 9 1Z" fill="#2B6685"/></svg>';
+const top='<h4>Log</h4>',form='<div class="card" style="display:flex;justify-content:space-between"><span class="in">What did you eat?</span><b class="pl">⌕</b></div><div class="chips"><span class="ch">Pandesal <span class="v">240</span><b class="pl">+</b></span><span class="ch">Cooked Rice <span class="v">206</span><b class="pl">+</b></span></div>';
+const h=(a,b)=>`<h5 style="display:flex;justify-content:space-between"><span>${a}</span><span>${b}</span></h5>`;
+const li=(a,c,v)=>`<div class="li"><span>${a}<div class="cap">${c}</div></span><span class="v">${v}</span></div>`;
+const w=(a,c,v)=>`<div class="li">${drop}<span>${a}${c?`<div class="cap">${c}</div>`:''}</span><span class="v">${v}</span></div>`;
+const m=[['Chicken Adobo','1 serving · 12:30','420'],['Cooked Rice','1 cup · 12:30','206'],['Coffee with Milk','1 cup · 8:05','60'],['Pandesal','2 pieces · 8:00','240']].map(x=>li(...x));
+const y=li('Salmon','100 g · 19:10','208')+li('Scrambled Eggs','2 large · 8:20','180');
+const o=[
+['A. One row a day','Meals stay easy to scan. Tap the row to see, edit or delete each drink.',1,
+top+form+h('Today','926 cal')+`<div class="card list">${m.join('')}${w('Water','4 times','1,250 mL ›')}</div>`+h('Yesterday','388 cal')+`<div class="card list">${y}${w('Water','7 times','2,500 mL ›')}</div>`],
+['B. Mixed in by time','The whole day in order, with the usual swipes. Drinks can outnumber meals.',0,
+top+form+h('Today','926 cal')+`<div class="card list">${w('Water','13:10','250 mL')}${m[0]}${m[1]}${w('Water','12:20','250 mL')}${w('Water','10:30','500 mL')}${m[2]}${w('Water','8:05','250 mL')}${m[3]}</div>`],
+['C. Food and Water tabs','A full water log with its own quick buttons. One more tap, and the day is split in two.',0,
+top+'<div class="seg" style="margin-bottom:16px"><span>Food</span><span class="on">Water</span></div><div class="chips"><span class="ch b">+ 250</span><span class="ch b">+ 500</span><span class="ch b">Other</span></div>'+h('Today','1,250 mL')+`<div class="card list">${w('250 mL','','13:10')}${w('250 mL','','12:20')}${w('500 mL','','10:30')}${w('250 mL','','8:05')}</div>`+h('Yesterday','2,500 mL')+`<div class="card list">${w('500 mL','','20:15')}${w('250 mL','','18:40')}${w('500 mL','','15:30')}</div>`]];
+document.body.insertAdjacentHTML('beforeend',`<section class="l"><h2>Water in the Log tab</h2><p>Only appears while Track water is on.</p><div class="row">${o.map(([n,d,r,b])=>`<div class="opt"><div><h3>${n}</h3><p>${r?'<span class="pick">Recommended.</span> ':''}${d}</p></div><div class="s">${b}</div></div>`).join('')}</div></section>`);
+}
+</script></body></html>

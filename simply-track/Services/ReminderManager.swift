@@ -8,13 +8,16 @@
 import Foundation
 import UserNotifications
 
-/// The part of `UNUserNotificationCenter` the reminder uses, so tests can stand in for it.
+/// The part of `UNUserNotificationCenter` the reminders use, so tests can stand in for it.
 nonisolated protocol ReminderNotificationCenter: Sendable {
     func authorizationStatus() async -> UNAuthorizationStatus
     /// Shows the iOS prompt the first time it's called.
     func requestAuthorization() async throws -> Bool
     func add(_ request: UNNotificationRequest) async throws
     func removePending(identifier: String)
+    func pendingRequests() async -> [UNNotificationRequest]
+    /// Replaces every registered category.
+    func setCategories(_ categories: Set<UNNotificationCategory>)
 }
 
 nonisolated struct SystemNotificationCenter: ReminderNotificationCenter {
@@ -32,6 +35,14 @@ nonisolated struct SystemNotificationCenter: ReminderNotificationCenter {
 
     func removePending(identifier: String) {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
+    }
+
+    func pendingRequests() async -> [UNNotificationRequest] {
+        await UNUserNotificationCenter.current().pendingNotificationRequests()
+    }
+
+    func setCategories(_ categories: Set<UNNotificationCategory>) {
+        UNUserNotificationCenter.current().setNotificationCategories(categories)
     }
 }
 

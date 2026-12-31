@@ -1,7 +1,7 @@
 import Foundation
 
 /// How height, weight and loss pace are shown. Display only: profiles always store centimetres and kilograms.
-enum BodyUnits: String, CaseIterable, Identifiable {
+nonisolated enum BodyUnits: String, CaseIterable, Identifiable {
     case metric
     case us
 

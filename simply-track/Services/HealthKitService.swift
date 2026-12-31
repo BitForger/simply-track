@@ -34,7 +34,7 @@ final class HealthKitService {
         }
     }
 
-    func requestAuthorization(includeActiveCalories: Bool) async throws {
+    func requestAuthorization(includeActiveCalories: Bool, includeWater: Bool = false) async throws {
 #if canImport(HealthKit)
         guard HKHealthStore.isHealthDataAvailable(),
               let dietaryType else {
@@ -42,6 +42,11 @@ final class HealthKitService {
         }
 
         var readTypes: Set<HKObjectType> = [dietaryType]
+        var shareTypes: Set<HKSampleType> = [dietaryType]
+        if includeWater {
+            readTypes.insert(HKQuantityType(.dietaryWater))
+            shareTypes.insert(HKQuantityType(.dietaryWater))
+        }
         if includeActiveCalories {
             guard let activeEnergyType else {
                 throw ServiceError.unsupported
@@ -51,7 +56,7 @@ final class HealthKitService {
         }
 
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            store.requestAuthorization(toShare: [dietaryType], read: readTypes) { granted, error in
+            store.requestAuthorization(toShare: shareTypes, read: readTypes) { granted, error in
                 if let error {
                     continuation.resume(throwing: error)
                 } else if granted {

@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		842CAD6F305B5ADC00740400 /* AGENTS.md in Resources */ = {isa = PBXBuildFile; fileRef = 842CAD6E305B5ADC00740400 /* AGENTS.md */; };
+		A7D1E0023080000000C0DCD6 /* PasaWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A7D1E0013080000000C0DCD6 /* PasaWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -18,13 +19,35 @@
 			remoteGlobalIDString = 842CAD3A305A2B4600740400;
 			remoteInfo = "simply-track";
 		};
+		A7D1E0033080000000C0DCD6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8490351230411B95009B4195 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A7D1E0053080000000C0DCD6;
+			remoteInfo = PasaWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A7D1E0093080000000C0DCD6 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A7D1E0023080000000C0DCD6 /* PasaWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		841BC60B3071E90300C0DCD6 /* simply-trackTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "simply-trackTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		842CAD3B305A2B4600740400 /* simply-track.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "simply-track.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		842CAD53305A320500740400 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		842CAD6E305B5ADC00740400 /* AGENTS.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = AGENTS.md; sourceTree = "<group>"; };
+		A7D1E0013080000000C0DCD6 /* PasaWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PasaWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -34,6 +57,13 @@
 				Info.plist,
 			);
 			target = 842CAD3A305A2B4600740400 /* simply-track */;
+		};
+		A7D1E0123080000000C0DCD6 /* Exceptions for "PasaWidgets" folder in "PasaWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = A7D1E0053080000000C0DCD6 /* PasaWidgets */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -49,6 +79,19 @@
 				842CAD54305A320500740400 /* Exceptions for "simply-track" folder in "simply-track" target */,
 			);
 			path = "simply-track";
+			sourceTree = "<group>";
+		};
+		A7D1E0103080000000C0DCD6 /* PasaWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A7D1E0123080000000C0DCD6 /* Exceptions for "PasaWidgets" folder in "PasaWidgets" target */,
+			);
+			path = PasaWidgets;
+			sourceTree = "<group>";
+		};
+		A7D1E0113080000000C0DCD6 /* PasaShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PasaShared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -68,6 +111,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A7D1E0073080000000C0DCD6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -77,6 +127,8 @@
 				842CAD6E305B5ADC00740400 /* AGENTS.md */,
 				842CAD53305A320500740400 /* README.md */,
 				842CAD30305A2AE800740400 /* simply-track */,
+				A7D1E0113080000000C0DCD6 /* PasaShared */,
+				A7D1E0103080000000C0DCD6 /* PasaWidgets */,
 				841BC60C3071E90300C0DCD6 /* simply-trackTests */,
 				8490351B30411B95009B4195 /* Products */,
 			);
@@ -87,6 +139,7 @@
 			children = (
 				842CAD3B305A2B4600740400 /* simply-track.app */,
 				841BC60B3071E90300C0DCD6 /* simply-trackTests.xctest */,
+				A7D1E0013080000000C0DCD6 /* PasaWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -124,13 +177,16 @@
 				842CAD37305A2B4600740400 /* Sources */,
 				842CAD38305A2B4600740400 /* Frameworks */,
 				842CAD39305A2B4600740400 /* Resources */,
+				A7D1E0093080000000C0DCD6 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A7D1E0043080000000C0DCD6 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				842CAD30305A2AE800740400 /* simply-track */,
+				A7D1E0113080000000C0DCD6 /* PasaShared */,
 			);
 			name = "simply-track";
 			packageProductDependencies = (
@@ -138,6 +194,29 @@
 			productName = "simply-track";
 			productReference = 842CAD3B305A2B4600740400 /* simply-track.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A7D1E0053080000000C0DCD6 /* PasaWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A7D1E0133080000000C0DCD6 /* Build configuration list for PBXNativeTarget "PasaWidgets" */;
+			buildPhases = (
+				A7D1E0063080000000C0DCD6 /* Sources */,
+				A7D1E0073080000000C0DCD6 /* Frameworks */,
+				A7D1E0083080000000C0DCD6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A7D1E0113080000000C0DCD6 /* PasaShared */,
+				A7D1E0103080000000C0DCD6 /* PasaWidgets */,
+			);
+			name = PasaWidgets;
+			packageProductDependencies = (
+			);
+			productName = PasaWidgets;
+			productReference = A7D1E0013080000000C0DCD6 /* PasaWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -153,6 +232,9 @@
 						CreatedOnToolsVersion = 27.0;
 					};
 					842CAD3A305A2B4600740400 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					A7D1E0053080000000C0DCD6 = {
 						CreatedOnToolsVersion = 27.0;
 					};
 				};
@@ -173,6 +255,7 @@
 			targets = (
 				842CAD3A305A2B4600740400 /* simply-track */,
 				841BC60A3071E90300C0DCD6 /* simply-trackTests */,
+				A7D1E0053080000000C0DCD6 /* PasaWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -193,6 +276,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A7D1E0083080000000C0DCD6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -210,6 +300,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A7D1E0063080000000C0DCD6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -217,6 +314,11 @@
 			isa = PBXTargetDependency;
 			target = 842CAD3A305A2B4600740400 /* simply-track */;
 			targetProxy = 84A1D1013072000000C0DCD6 /* PBXContainerItemProxy */;
+		};
+		A7D1E0043080000000C0DCD6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A7D1E0053080000000C0DCD6 /* PasaWidgets */;
+			targetProxy = A7D1E0033080000000C0DCD6 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -289,8 +391,9 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Pasa;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pasa reads meals and active energy from Apple Health so today's number includes them.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Pasa saves the meals you log to Apple Health.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pasa reads meals, water and active energy from Apple Health so today's numbers include them.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Pasa saves the meals and water you log to Apple Health.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Pasa uses your approximate location to check today's heat and humidity for your water target. It isn't saved.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -310,7 +413,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
-				MARKETING_VERSION = 2027.0;
+				MARKETING_VERSION = 2027.1;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.bitforger.simplytrack;
 				PRODUCT_NAME = "simply-track";
 				REGISTER_APP_GROUPS = YES;
@@ -348,8 +451,9 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Pasa;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pasa reads meals and active energy from Apple Health so today's number includes them.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Pasa saves the meals you log to Apple Health.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pasa reads meals, water and active energy from Apple Health so today's numbers include them.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Pasa saves the meals and water you log to Apple Health.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Pasa uses your approximate location to check today's heat and humidity for your water target. It isn't saved.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -369,7 +473,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
-				MARKETING_VERSION = 2027.0;
+				MARKETING_VERSION = 2027.1;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.bitforger.simplytrack;
 				PRODUCT_NAME = "simply-track";
 				REGISTER_APP_GROUPS = YES;
@@ -509,6 +613,80 @@
 			};
 			name = Release;
 		};
+		A7D1E0143080000000C0DCD6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CODE_SIGN_ENTITLEMENTS = PasaWidgets/PasaWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = MPPPZ6U5V9;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PasaWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Pasa;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2027.1;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.bitforger.simplytrack.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A7D1E0153080000000C0DCD6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CODE_SIGN_ENTITLEMENTS = PasaWidgets/PasaWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = MPPPZ6U5V9;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PasaWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Pasa;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2027.1;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.bitforger.simplytrack.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -535,6 +713,15 @@
 			buildConfigurations = (
 				8490352B30411B96009B4195 /* Debug */,
 				8490352C30411B96009B4195 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A7D1E0133080000000C0DCD6 /* Build configuration list for PBXNativeTarget "PasaWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A7D1E0143080000000C0DCD6 /* Debug */,
+				A7D1E0153080000000C0DCD6 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

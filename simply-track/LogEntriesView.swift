@@ -42,6 +42,11 @@ struct LogEntriesView: View {
     let onDeleteEntries: (IndexSet) -> Void
     let onEditEntry: (FoodEntry, EditableFoodEntryValues) -> Void
     let onLogAgain: (FoodEntry) -> Void
+    /// Empty while water isn't tracked, which hides the Water rows.
+    var waterEntries: [WaterEntry] = []
+    var onEditWater: (WaterEntry, Double, Date) -> Void = { _, _, _ in }
+    var onDeleteWater: (UUID) -> Void = { _ in }
+    @AppStorage(BodyUnits.defaultsKey) private var storedUnits = ""
 
     private var todayEntries: [FoodEntry] {
         entries.filter { Calendar.current.isDateInToday($0.consumedAt) }
@@ -75,6 +80,15 @@ struct LogEntriesView: View {
         todayEntries.isEmpty && yesterdayEntries.isEmpty
     }
 
+    /// The empty state is about both days having nothing at all, water included.
+    private var showsEmptyState: Bool {
+        hasNoEntries && !hasWater(on: .now) && !hasWater(on: yesterdayDate)
+    }
+
+    private func hasWater(on day: Date) -> Bool {
+        !WaterTargetCalculator.entries(waterEntries, on: day).isEmpty
+    }
+
     private var isEditing: Bool {
         editMode.isEditing
     }
@@ -84,7 +98,7 @@ struct LogEntriesView: View {
             if !isEditing {
                 entryForm
             }
-            if hasNoEntries {
+            if showsEmptyState {
                 emptyStateSection
             } else {
                 daySections
@@ -220,7 +234,7 @@ struct LogEntriesView: View {
     @ViewBuilder
     private var daySections: some View {
         Section {
-            if todayEntries.isEmpty {
+            if todayEntries.isEmpty, !hasWater(on: .now) {
                 Text("Nothing logged today.")
                     .foregroundStyle(.secondary)
                     .pasaRowBackground()
@@ -229,13 +243,15 @@ struct LogEntriesView: View {
             ForEach(todayEntries) { entry in
                 entryRow(entry)
             }
+
+            waterRow(on: .now, title: "Today")
         } header: {
             dayHeader("Today", total: todayCalories, hasEntries: !todayEntries.isEmpty)
         }
 
         Section {
 #if os(iOS)
-            if yesterdayEntries.isEmpty {
+            if yesterdayEntries.isEmpty, !hasWater(on: yesterdayDate) {
                 Text("Nothing logged yesterday.")
                     .foregroundStyle(.secondary)
                     .pasaRowBackground()
@@ -244,6 +260,8 @@ struct LogEntriesView: View {
                     entryRow(entry)
                 }
             }
+
+            waterRow(on: yesterdayDate, title: "Yesterday")
 
             if #unavailable(iOS 26.0) {
                 Button {
@@ -303,6 +321,21 @@ struct LogEntriesView: View {
         }
         .textCase(nil)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Edit mode is for meals, so the row steps aside there like the form does.
+    @ViewBuilder
+    private func waterRow(on day: Date, title: String) -> some View {
+        if !isEditing, hasWater(on: day) {
+            WaterDayRow(
+                entries: waterEntries,
+                day: day,
+                title: title,
+                units: BodyUnits.resolve(storedUnits),
+                onEdit: onEditWater,
+                onDelete: onDeleteWater
+            )
+        }
     }
 
     @ViewBuilder

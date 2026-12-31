@@ -3,7 +3,7 @@ import XCTest
 @testable import simply_track
 
 final class ReminderManagerTests: XCTestCase {
-    private final class FakeCenter: ReminderNotificationCenter, @unchecked Sendable {
+    final class FakeCenter: ReminderNotificationCenter, @unchecked Sendable {
         var status: UNAuthorizationStatus
         var answer = true
         private(set) var prompts = 0
@@ -23,9 +23,21 @@ final class ReminderManagerTests: XCTestCase {
             return answer
         }
 
+        private(set) var adds = 0
+        private(set) var categories: Set<UNNotificationCategory> = []
+
         func add(_ request: UNNotificationRequest) async throws {
             if let addError, !requests.isEmpty { throw addError }
+            // Like iOS, the same identifier replaces.
+            removePending(identifier: request.identifier)
             requests.append(request)
+            adds += 1
+        }
+
+        func pendingRequests() async -> [UNNotificationRequest] { requests }
+
+        func setCategories(_ categories: Set<UNNotificationCategory>) {
+            self.categories = categories
         }
 
         func removePending(identifier: String) {

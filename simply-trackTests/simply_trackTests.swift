@@ -144,8 +144,8 @@ final class simply_trackTests: XCTestCase {
         let saturdayEvening = makeUTCDate(year: 2026, month: 10, day: 10, hour: 23, minute: 59)
         let nextSundayMidnight = makeUTCDate(year: 2026, month: 10, day: 11, hour: 0, minute: 0)
         let entries = [
-            SimplyTrackSchemaV7.FoodEntry(foodName: "Saturday", amountDescription: "1 serving", calories: 200, consumedAt: saturdayEvening),
-            SimplyTrackSchemaV7.FoodEntry(foodName: "Next Sunday", amountDescription: "1 serving", calories: 900, consumedAt: nextSundayMidnight)
+            SimplyTrackSchemaV8.FoodEntry(foodName: "Saturday", amountDescription: "1 serving", calories: 200, consumedAt: saturdayEvening),
+            SimplyTrackSchemaV8.FoodEntry(foodName: "Next Sunday", amountDescription: "1 serving", calories: 900, consumedAt: nextSundayMidnight)
         ]
 
         XCTAssertEqual(range.start, makeUTCDate(year: 2026, month: 10, day: 4, hour: 0))
@@ -160,10 +160,10 @@ final class simply_trackTests: XCTestCase {
         let previousSaturday = makeUTCDate(year: 2026, month: 10, day: 3, hour: 20)
 
         let entries = [
-            SimplyTrackSchemaV7.FoodEntry(foodName: "Sunday", amountDescription: "1 serving", calories: 100, consumedAt: sunday),
-            SimplyTrackSchemaV7.FoodEntry(foodName: "Wednesday", amountDescription: "1 serving", calories: 250, consumedAt: wednesday),
-            SimplyTrackSchemaV7.FoodEntry(foodName: "Saturday", amountDescription: "1 serving", calories: 400, consumedAt: saturday),
-            SimplyTrackSchemaV7.FoodEntry(foodName: "Previous Saturday", amountDescription: "1 serving", calories: 900, consumedAt: previousSaturday)
+            SimplyTrackSchemaV8.FoodEntry(foodName: "Sunday", amountDescription: "1 serving", calories: 100, consumedAt: sunday),
+            SimplyTrackSchemaV8.FoodEntry(foodName: "Wednesday", amountDescription: "1 serving", calories: 250, consumedAt: wednesday),
+            SimplyTrackSchemaV8.FoodEntry(foodName: "Saturday", amountDescription: "1 serving", calories: 400, consumedAt: saturday),
+            SimplyTrackSchemaV8.FoodEntry(foodName: "Previous Saturday", amountDescription: "1 serving", calories: 900, consumedAt: previousSaturday)
         ]
 
         XCTAssertEqual(CalorieSummaryCalculator.dailyTotal(from: entries, on: wednesday), 250)
@@ -176,7 +176,7 @@ final class simply_trackTests: XCTestCase {
     }
 
     func testUserProfileUsesMifflinStJeorForDefaultTargets() {
-        let profile = SimplyTrackSchemaV7.UserProfile()
+        let profile = SimplyTrackSchemaV8.UserProfile()
 
         XCTAssertEqual(profile.estimatedBMR(), 1698.75, accuracy: 0.001)
         XCTAssertEqual(profile.estimatedTDEE(), 2335.78125, accuracy: 0.001)
@@ -185,27 +185,27 @@ final class simply_trackTests: XCTestCase {
     }
 
     func testUserProfileUsesOtherEquationPathsAndWeightLossFloor() {
-        let harrisBenedict = SimplyTrackSchemaV7.UserProfile(
+        let harrisBenedict = SimplyTrackSchemaV8.UserProfile(
             sexRawValue: BiologicalSex.female.rawValue,
             tdeeEquationRawValue: TDEEEquation.harrisBenedict.rawValue
         )
         XCTAssertEqual(harrisBenedict.estimatedBMR(), 1553.368, accuracy: 0.001)
         XCTAssertEqual(harrisBenedict.estimatedTDEE(), 2135.881, accuracy: 0.001)
 
-        let katchFallback = SimplyTrackSchemaV7.UserProfile(
+        let katchFallback = SimplyTrackSchemaV8.UserProfile(
             tdeeEquationRawValue: TDEEEquation.katchMcArdle.rawValue,
             leanBodyMassKg: nil
         )
         XCTAssertEqual(katchFallback.estimatedBMR(), 1698.75, accuracy: 0.001)
 
-        let katchWithLeanBodyMass = SimplyTrackSchemaV7.UserProfile(
+        let katchWithLeanBodyMass = SimplyTrackSchemaV8.UserProfile(
             tdeeEquationRawValue: TDEEEquation.katchMcArdle.rawValue,
             leanBodyMassKg: 60
         )
         XCTAssertEqual(katchWithLeanBodyMass.estimatedBMR(), 1666, accuracy: 0.001)
         XCTAssertEqual(katchWithLeanBodyMass.estimatedTDEE(), 2290.75, accuracy: 0.001)
 
-        let aggressiveCut = SimplyTrackSchemaV7.UserProfile(
+        let aggressiveCut = SimplyTrackSchemaV8.UserProfile(
             heightCm: 155,
             weightKg: 45,
             activityMultiplier: 1.2,

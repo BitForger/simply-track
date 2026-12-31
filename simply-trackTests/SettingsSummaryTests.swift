@@ -21,6 +21,12 @@ final class SettingsSummaryTests: XCTestCase {
         XCTAssertEqual(SettingsSummary.targetsValue(daily: 2_334.6, locale: locale), "2,335 a day")
     }
 
+    func testWaterValue() {
+        XCTAssertEqual(SettingsSummary.waterValue(tracksWater: false, targetMl: 2_900, locale: locale), "Off")
+        XCTAssertEqual(SettingsSummary.waterValue(tracksWater: true, targetMl: 2_900, locale: locale), "2,900 mL a day")
+        XCTAssertEqual(SettingsSummary.waterValue(tracksWater: true, targetMl: 2_900, units: .us, locale: locale), "98 fl oz a day")
+    }
+
     func testPrivacyValue() {
         XCTAssertEqual(SettingsSummary.privacyValue(useHealthSync: true), "Health on")
         XCTAssertEqual(SettingsSummary.privacyValue(useHealthSync: false), "Health off")
