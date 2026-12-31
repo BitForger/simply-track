@@ -3,7 +3,6 @@ import SwiftData
 import SwiftUI
 import WidgetKit
 
-/// The app's side of the water widgets: takes in what they logged and tells them what to show.
 struct WaterWidgetSync {
     var store: WaterWidgetStore = .shared
     var reload: () -> Void = {
@@ -11,8 +10,6 @@ struct WaterWidgetSync {
         ControlCenter.shared.reloadAllControls()
     }
 
-    /// Moves widget logs into SwiftData under their own IDs. Files are removed only once the entries are
-    /// saved and the snapshot counts them, so an interrupted run loses nothing and adds nothing twice.
     func importPending(
         into context: ModelContext,
         now: Date = .now,
@@ -49,13 +46,11 @@ struct WaterWidgetSync {
         reload()
     }
 
-    /// Writes the snapshot and reloads the widgets only when something changed.
     func publish(_ snapshot: WaterWidgetSnapshot) {
         guard store.snapshot() != snapshot, store.write(snapshot) else { return }
         reload()
     }
 
-    /// Reads the store, not a view's query, which can lag behind an import.
     func publish(
         from context: ModelContext,
         profile: UserProfile,
@@ -91,7 +86,6 @@ struct WaterWidgetSync {
             day: calendar.startOfDay(for: now),
             totalMl: WaterTargetCalculator.dailyTotal(from: today, on: now),
             targetMl: WaterTargetCalculator.target(for: profile, activeCaloriesToday: activeCalories, weather: weather).total,
-            // For later days, which today's activity and weather say nothing about.
             baseTargetMl: WaterTargetCalculator.target(for: profile, activeCaloriesToday: 0, weather: nil).total,
             quickAmounts: WaterVolume.quickAmounts(units),
             usesUSUnits: units == .us,
@@ -105,13 +99,11 @@ struct WaterWidgetSync {
         return entries.filter { Calendar.current.isDate($0.consumedAt, inSameDayAs: day) }
     }
 
-    /// A stable order, so an unchanged snapshot compares equal.
     private static func sorted(_ ids: Set<UUID>) -> [UUID] {
         ids.sorted { $0.uuidString < $1.uuidString }
     }
 }
 
-/// Keeps the widgets current while the app's main view is up.
 private struct WaterWidgetSyncModifier: ViewModifier {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
@@ -126,7 +118,6 @@ private struct WaterWidgetSyncModifier: ViewModifier {
     private var units: BodyUnits { BodyUnits.resolve(storedUnits) }
     private var weather: DayWeather? { DayWeather.cached(weatherData, on: day) }
 
-    /// Changes whenever the widgets would show something else.
     private var shown: WaterWidgetSnapshot? {
         profile.map {
             WaterWidgetSync.snapshot(

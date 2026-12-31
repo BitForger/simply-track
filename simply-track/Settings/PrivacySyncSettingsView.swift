@@ -1,7 +1,6 @@
 import SwiftUI
 import SwiftData
 
-/// Settings › Privacy & Sync: iCloud, Apple Health, reminders and setup.
 struct PrivacySyncSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
@@ -10,6 +9,7 @@ struct PrivacySyncSettingsView: View {
 
     let profile: UserProfile
     let hasHealthKitAccess: Bool
+    let iCloudError: PersistenceStatus.PersistenceError?
     let onRunSetup: () -> Void
     let onRequestHealthKit: () async -> Void
 
@@ -34,10 +34,15 @@ struct PrivacySyncSettingsView: View {
                             .foregroundStyle(Color.pasaWeekly)
                     }
                 }
+                if let reason = iCloudError?.errorDescription {
+                    Text(reason)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             } header: {
                 Text("iCloud")
             } footer: {
-                Text("Data stays on disk either way. Turn this on to sync through iCloud after you relaunch the app.")
+                Text("Keeps your dishes, Your Foods, targets and settings the same on your devices, starting the next time you open Pasa. Meals, water and body details never go to iCloud, and foods from Apple Health only if you choose to save them there. Pasa works the same with this off.")
             }
             .pasaRowBackground()
 
@@ -47,7 +52,6 @@ struct PrivacySyncSettingsView: View {
                         get: { profile.useHealthSync },
                         set: { isOn in
                             profile.useHealthSync = isOn
-                            // Water not asked about yet: one sheet for it and, if needed, meals.
                             if isOn, profile.tracksWater, HealthKitWaterStore().access() == .notAsked,
                                !healthKitService.isSharingDenied() {
                                 Task { await onRequestHealthKit() }
@@ -62,7 +66,6 @@ struct PrivacySyncSettingsView: View {
                         }
                     }
                     if healthKitService.isSharingDenied() {
-                        // iOS won't show the Health sheet again, so a button here would do nothing.
                         Text(HealthKitSyncCoordinator.deniedMessage)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -81,6 +84,8 @@ struct PrivacySyncSettingsView: View {
                     }
                 } header: {
                     Text("Apple Health")
+                } footer: {
+                    Text("Meals and water reach your other devices through Apple Health, if Health is on in your iCloud settings.")
                 }
                 .pasaRowBackground()
             }
@@ -102,7 +107,6 @@ struct PrivacySyncSettingsView: View {
                     }
                 }
                 NotificationPermissionNotice(
-                    // On, but from another device: iOS hasn't been asked on this one.
                     needsPermission: profile.enableReminders && reminderPermission == .notAsked,
                     message: reminderMessage,
                     onAllow: { await allowNotifications() }
@@ -130,7 +134,7 @@ struct PrivacySyncSettingsView: View {
         }
         .pasaListBackground()
         .navigationTitle("Privacy & Sync")
-        .onDisappear { saveController.flush(modelContext) }
+        .onDisappear { saveController.commitNow(modelContext) }
         .task { await refreshReminderPermission() }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
@@ -149,7 +153,6 @@ struct PrivacySyncSettingsView: View {
         ReminderSchedule(data: reminderScheduleData)
     }
 
-    /// Name, time and switch in one row. At accessibility text sizes the time goes under the name.
     @ViewBuilder
     private func reminderRow(_ meal: ReminderMeal) -> some View {
         let isOn = reminderSchedule.isOn(meal)
@@ -219,7 +222,6 @@ struct PrivacySyncSettingsView: View {
         reminderPermission = await reminderManager.permission()
     }
 
-    /// For a reminder that is already on. Saying no leaves it on for the other devices.
     private func allowNotifications() async {
         if case .error(let error) = await reminderManager.updateReminderSchedule(enabled: true) {
             reminderPermissionMessage = "Reminder setup failed: \(error.localizedDescription)"

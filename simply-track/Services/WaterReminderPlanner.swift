@@ -1,12 +1,10 @@
 import Foundation
 
-/// One logged drink, as the planner needs it.
 nonisolated struct WaterDrink: Equatable, Sendable {
     var milliliters: Double
     var date: Date
 }
 
-/// A water notification that should be pending.
 nonisolated struct PlannedWaterReminder: Equatable, Sendable {
     var identifier: String
     var fireDate: Date
@@ -15,15 +13,11 @@ nonisolated struct PlannedWaterReminder: Equatable, Sendable {
     var body: String
 }
 
-/// Decides which water reminders to have pending. iOS can't check progress when a notification fires,
-/// so the app plans again after every change.
 nonisolated enum WaterReminderPlanner {
     static let identifierPrefix = "water-reminder-"
     static let title = "A glass of water would help"
-    /// How far behind pace someone has to be before today's reminder is kept.
     static let slack = 250.0
     static let daysAhead = 2
-    /// After this much within an hour, reminders wait an hour.
     static let hourlyLimit = 1_000.0
 
     static func plan(
@@ -47,7 +41,6 @@ nonisolated enum WaterReminderPlanner {
             guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
             var previous: Date?
             for (index, minutes) in schedule.checkpoints.enumerated() {
-                // A time skipped by daylight saving moves later, where it can land on the next one.
                 guard let fireDate = calendar.date(
                     bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day
                 ), fireDate != previous else { continue }
@@ -75,7 +68,6 @@ nonisolated enum WaterReminderPlanner {
         return reminders
     }
 
-    /// Rounded, and never more than 500 mL (16 fl oz): Pasa doesn't tell anyone to catch up fast.
     static func amountText(_ milliliters: Double, units: BodyUnits) -> String {
         let shown: Double
         switch units {
@@ -88,7 +80,6 @@ nonisolated enum WaterReminderPlanner {
         return WaterVolume.text(milliliters: shown, units: units)
     }
 
-    /// An hour after the latest drink that brought an hour's total to the limit. Nil if none did.
     private static func pauseEnd(after drinks: [WaterDrink]) -> Date? {
         drinks
             .filter { last in

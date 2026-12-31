@@ -1,20 +1,32 @@
 import SwiftUI
 import SwiftData
 
-/// Settings › Your Foods: how foods are saved, the Health import and the saved foods themselves.
 struct YourFoodsSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(SettingsSaveController.self) private var saveController
     @Query(sort: \FoodCatalogItem.name) private var foodCatalog: [FoodCatalogItem]
+    @Query(sort: \OnDeviceFood.name) private var onDeviceFoods: [OnDeviceFood]
     @Query(sort: \FoodEntry.consumedAt, order: .reverse) private var entries: [FoodEntry]
+    @Query private var dishes: [Dish]
 
     let profile: UserProfile
     let hasHealthKitAccess: Bool
     let onRequestHealthKit: () async -> Void
     @Bindable var importModel: HealthFoodImportModel
+    @State private var editorTarget: FoodEditorTarget?
 
-    private var personalCatalog: [FoodCatalogItem] {
-        foodCatalog.filter { $0.isUserAdded }
+    private var savedFoods: [any SavedFood] { foodCatalog + onDeviceFoods }
+
+    private var personalCatalog: [any SavedFood] {
+        savedFoods
+            .filter(\.isUserAdded)
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    private static func detail(for food: any SavedFood) -> String {
+        [food.defaultAmountDescription, food.staysOnDevice ? "On this device" : ""]
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
     }
 
     private var importBlockReason: ImportBlockReason? {
@@ -53,8 +65,9 @@ struct YourFoodsSettingsView: View {
                     Task {
                         await importModel.loadCandidates(
                             blockReason: importBlockReason,
-                            existingCatalog: foodCatalog,
-                            entries: entries
+                            existingCatalog: savedFoods,
+                            entries: entries,
+                            dishNames: dishes.map(\.name)
                         )
                     }
                 } label: {
@@ -71,7 +84,7 @@ struct YourFoodsSettingsView: View {
 
                 switch importBlockReason {
                 case .syncOff:
-                    Text("Turn on Health sync under Privacy & Sync to import foods you've logged in other apps.")
+                    Text("Turn on Health sync in Settings, under Privacy & Sync, to import foods you've logged in other apps.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .pasaRowBackground()
@@ -96,27 +109,33 @@ struct YourFoodsSettingsView: View {
                 }
             }
 
-            Section("Foods") {
+            Section {
                 if personalCatalog.isEmpty {
                     Text("No saved foods yet.")
                         .foregroundStyle(.secondary)
                         .pasaRowBackground()
                 } else {
-                    ForEach(personalCatalog) { item in
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(item.name)
-                                Text(item.defaultAmountDescription)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Text("\(Int(item.caloriesPerDefaultAmount)) cal")
-                                .foregroundStyle(.secondary)
+                    ForEach(personalCatalog, id: \.id) { item in
+                        Button {
+                            editorTarget = FoodEditorTarget(item)
+                        } label: {
+                            FoodRow(
+                                name: item.name,
+                                amount: Self.detail(for: item),
+                                calories: item.caloriesPerDefaultAmount
+                            )
                         }
+                        .foregroundStyle(.primary)
+                        .accessibilityHint("Edits this food")
                         .pasaRowBackground()
                     }
                     .onDelete(perform: deletePersonalCatalogItems)
+                }
+            } header: {
+                Text("Foods")
+            } footer: {
+                if personalCatalog.contains(where: \.staysOnDevice) {
+                    Text("Foods from Apple Health stay on this device. To keep one in iCloud, tap it and turn on Save in iCloud.")
                 }
             }
         }
@@ -131,14 +150,28 @@ struct YourFoodsSettingsView: View {
         }
         .sheet(isPresented: $importModel.showingSheet) {
             HealthKitCatalogImportSheet(candidates: importModel.candidates) { selected in
-                let inserted = importModel.importItems(selected, existingCatalog: foodCatalog, into: modelContext)
+                let inserted = importModel.importItems(selected, existingCatalog: savedFoods, into: modelContext)
                 if inserted > 0 {
                     saveController.commitNow(modelContext)
                 }
             }
             .tint(.accentColor)
         }
-        .onDisappear { saveController.flush(modelContext) }
+        .sheet(item: $editorTarget) { target in
+            FoodEditorSheet(target: target) { edit in
+                YourFoods.update(
+                    id: target.id,
+                    name: edit.name,
+                    amount: edit.amount,
+                    calories: edit.calories,
+                    savesToICloud: edit.savesToICloud,
+                    in: modelContext
+                )
+                saveController.commitNow(modelContext)
+            }
+            .tint(.accentColor)
+        }
+        .onDisappear { saveController.commitNow(modelContext) }
         .onChange(of: profile.autoSaveToCatalog) { _, _ in saveController.scheduleSave(modelContext) }
         .alert("Couldn't Save Settings", isPresented: $saveController.showingSaveError) {
             Button("OK", role: .cancel) {}
@@ -148,10 +181,8 @@ struct YourFoodsSettingsView: View {
     }
 
     private func deletePersonalCatalogItems(offsets: IndexSet) {
-        let idsToDelete = offsets.map { personalCatalog[$0].id }
-        for item in foodCatalog where idsToDelete.contains(item.id) {
-            modelContext.delete(item)
-        }
+        let foods = personalCatalog
+        YourFoods.delete(ids: Set(offsets.map { foods[$0].id }), in: modelContext)
         saveController.scheduleSave(modelContext)
     }
 }
@@ -183,7 +214,6 @@ private struct HealthKitCatalogImportSheet: View {
                         Image(systemName: selectedIDs.contains(candidate.id) ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(selectedIDs.contains(candidate.id) ? Color.pasaWeekly : Color.secondary)
                     }
-                    // Makes the whole row tappable, not only the text.
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

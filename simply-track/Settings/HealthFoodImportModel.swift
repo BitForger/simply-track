@@ -15,12 +15,9 @@ struct HealthImportCandidate: Identifiable {
     }
 }
 
-/// State for "Import Foods from Health". The Settings root owns it, so the 10-minute cache of scanned
-/// foods survives leaving and re-opening the Your Foods page.
 @MainActor
 @Observable
 final class HealthFoodImportModel {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
     var showingSheet = false
@@ -36,9 +33,15 @@ final class HealthFoodImportModel {
     private let pageDays = 30
     private let cacheTTL: TimeInterval = 10 * 60
 
-    /// Scans Health (or reuses a recent scan) and opens the import sheet when there is something to import.
-    func loadCandidates(blockReason: ImportBlockReason?, existingCatalog: [FoodCatalogItem], entries: [FoodEntry]) async {
+    func loadCandidates(
+        blockReason: ImportBlockReason?,
+        existingCatalog: [any SavedFood],
+        entries: [FoodEntry],
+        dishNames: [String] = []
+    ) async {
         guard blockReason == nil else { return }
+
+        cachedCandidates = HealthImportCandidateService.excluding(dishNames, from: cachedCandidates, name: \.name)
 
         if HealthImportCandidateService.shouldUseCachedResult(fetchedAt: cachedFetchedAt, ttl: cacheTTL),
            !cachedCandidates.isEmpty,
@@ -69,10 +72,10 @@ final class HealthFoodImportModel {
         }
 
         let importedCandidates = HealthImportCandidateService
-            .importedCandidates(from: fetchedPayloads, existingCatalog: existingCatalog)
+            .importedCandidates(from: fetchedPayloads, existingCatalog: existingCatalog, dishNames: dishNames)
             .map(HealthImportCandidate.init)
         let localFallbackCandidates = HealthImportCandidateService
-            .localFallbackCandidates(from: entries, existingCatalog: existingCatalog)
+            .localFallbackCandidates(from: entries, existingCatalog: existingCatalog, dishNames: dishNames)
             .map(HealthImportCandidate.init)
         let fallbackCandidates = importedCandidates.isEmpty ? localFallbackCandidates : importedCandidates
 
@@ -97,9 +100,8 @@ final class HealthFoodImportModel {
         }
     }
 
-    /// Adds the chosen foods to Your Foods, skipping names that already exist. Returns how many were added.
     @discardableResult
-    func importItems(_ selected: [HealthImportCandidate], existingCatalog: [FoodCatalogItem], into context: ModelContext) -> Int {
+    func importItems(_ selected: [HealthImportCandidate], existingCatalog: [any SavedFood], into context: ModelContext) -> Int {
         var existingNames = Set(existingCatalog.map { Self.normalizedName($0.name) })
         var insertedCount = 0
 
@@ -108,11 +110,10 @@ final class HealthFoodImportModel {
             guard !normalized.isEmpty, !existingNames.contains(normalized) else { continue }
 
             context.insert(
-                FoodCatalogItem(
+                OnDeviceFood(
                     name: candidate.name,
                     defaultAmountDescription: candidate.amountDescription,
-                    caloriesPerDefaultAmount: candidate.calories,
-                    isUserAdded: true
+                    caloriesPerDefaultAmount: candidate.calories
                 )
             )
             existingNames.insert(normalized)

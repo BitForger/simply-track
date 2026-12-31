@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Step 2: the body answers behind the estimate.
 struct AboutYouStepView: View {
     @Bindable var model: OnboardingFlowModel
     let showsStepNumber: Bool
@@ -21,6 +20,15 @@ struct AboutYouStepView: View {
                     Text("Step 2 of 4").font(.caption)
                 }
             }
+
+            Section {
+                FillFromHealthButton { model.fill(from: $0) }
+            } footer: {
+                if model.mode == .restored {
+                    Text("Your targets, dishes and foods are back. iCloud never holds the details below, so add them once on each device.")
+                }
+            }
+            .pasaRowBackground()
 
             Section {
                 sexRow
@@ -44,7 +52,7 @@ struct AboutYouStepView: View {
                 Text("For Your Estimate")
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Pasa uses these only to estimate your daily target. They stay on your device and in your iCloud, if you turn it on.")
+                    Text("Pasa uses these only to estimate your daily target. They stay on this device and never go to iCloud.")
                     if let message = model.missingMessage {
                         Text(message)
                     }
@@ -63,7 +71,6 @@ struct AboutYouStepView: View {
         }
     }
 
-    /// A menu rather than a Picker, so nothing is selected until the user picks.
     private var sexRow: some View {
         Menu {
             Picker("Sex", selection: $model.sex) {

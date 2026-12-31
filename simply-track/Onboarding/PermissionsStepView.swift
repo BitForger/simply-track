@@ -3,7 +3,6 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Step 4: Apple Health, the reminder and iCloud. Each asks only after saying why, on a tap.
 struct PermissionsStepView: View {
     @Bindable var model: OnboardingFlowModel
     let requestHealth: () async -> Bool
@@ -23,14 +22,14 @@ struct PermissionsStepView: View {
                 healthSection
             }
             reminderSection
-            iCloudSection
+            if model.mode != .restored {
+                iCloudSection
+            }
         }
         .pasaListBackground()
         .navigationTitle("Optional")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            // A reminder that is on elsewhere still needs permission here, so offer the button.
-            // So does one with every meal off, which would never arrive.
             if model.reminder == .on {
                 let isAllowed = await reminderManager.permission() == .allowed
                 if !isAllowed || ReminderSchedule.load().enabledMeals.isEmpty {
@@ -40,18 +39,18 @@ struct PermissionsStepView: View {
         }
         .safeAreaInset(edge: .bottom) {
             OnboardingButtonBar {
-                OnboardingPrimaryButton(title: model.mode == .firstRun ? "Start Using Pasa" : "Done", action: onFinish)
+                OnboardingPrimaryButton(title: model.mode == .rerun ? "Done" : "Start Using Pasa", action: onFinish)
                     .disabled(isAsking)
             }
         }
     }
 
-    // MARK: - Apple Health
-
     private var healthSection: some View {
         Section {
             rowTitle("Apple Health", systemImage: "heart.fill", color: .pasaAbove)
-            Text("Save your meals to Apple Health and bring in meals from other apps.")
+            Text(model.mode == .restored
+                 ? "Brings back the meals and water you saved to Apple Health, and saves new ones there."
+                 : "Save your meals to Apple Health and bring in meals from other apps. It also carries them to your other devices.")
 
             switch model.health {
             case .undecided:
@@ -71,7 +70,7 @@ struct PermissionsStepView: View {
                 note(message)
             }
         } header: {
-            if model.mode != .personalize {
+            if model.mode == .firstRun || model.mode == .rerun {
                 Text("Step 4 of 4").font(.caption)
             }
         } footer: {
@@ -95,9 +94,6 @@ struct PermissionsStepView: View {
             : .refused("Not connected. You can connect later in Settings › Privacy & Sync.")
     }
 
-    // MARK: - Reminder
-
-    /// What turning reminders on here gives: Evening at 20:00, or the times already chosen in Settings.
     private var reminderSchedule: ReminderSchedule {
         var schedule = ReminderSchedule.load()
         schedule.ensureOneIsOn()
@@ -160,8 +156,6 @@ struct PermissionsStepView: View {
 #endif
     }
 
-    // MARK: - iCloud
-
     private var iCloudSection: some View {
         Section {
             Toggle(isOn: $model.iCloudSync) {
@@ -175,15 +169,12 @@ struct PermissionsStepView: View {
         } header: {
             Text("iCloud")
         } footer: {
-            // Running setup again only records the choice, like the Settings toggle.
             Text(model.mode == .firstRun
-                 ? "Keeps Pasa the same on your iPhone and iPad, in your private iCloud."
-                 : "Keeps Pasa the same on your iPhone and iPad, in your private iCloud. Takes effect the next time you open Pasa.")
+                 ? "Keeps your dishes, foods, targets and settings the same on your iPhone and iPad. Meals, water and body details never go to iCloud."
+                 : "Keeps your dishes, foods, targets and settings the same on your iPhone and iPad. Meals, water and body details never go to iCloud. Takes effect the next time you open Pasa.")
         }
         .pasaRowBackground()
     }
-
-    // MARK: - Rows
 
     private func rowTitle(_ title: String, systemImage: String, color: Color) -> some View {
         Label {

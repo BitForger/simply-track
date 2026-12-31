@@ -32,7 +32,6 @@ final class WaterReminderScheduleTests: XCTestCase {
         XCTAssertEqual(schedule.startMinutes, 9 * 60)
         XCTAssertEqual(schedule.endMinutes, 20 * 60)
         XCTAssertEqual(schedule.maxPerDay, 4)
-        // 11:10, 13:25, 15:35, 17:50
         XCTAssertEqual(schedule.checkpoints, [670, 805, 935, 1_070])
         XCTAssertEqual(WaterReminderSchedule(data: Data("junk".utf8)), WaterReminderSchedule())
     }
@@ -74,7 +73,6 @@ final class WaterReminderScheduleTests: XCTestCase {
 }
 
 final class WaterReminderPlannerTests: XCTestCase {
-    /// Checkpoints at 11:00, 13:00, 15:00 and 17:00, so 2,000 mL expects 400, 800, 1,200 and 1,600.
     private let schedule = onSchedule(start: 9 * 60, end: 19 * 60)
 
     private func plan(
@@ -131,7 +129,6 @@ final class WaterReminderPlannerTests: XCTestCase {
 
     func testALitreWithinAnHourPausesForAnHour() {
         let drinks = [drink(500, 10, 10), drink(500, 10, 40)]
-        // Behind at 11:00 for a large target, but 11:00 is inside the hour after 10:40.
         XCTAssertEqual(todayHours(plan(date(10, 10, 45), drinks, target: 8_000)), [13, 15, 17])
     }
 
@@ -167,7 +164,6 @@ final class WaterReminderPlannerTests: XCTestCase {
 
     func testDaylightSavingKeepsWallClockTimes() {
         let calendar = gregorian("America/New_York")
-        // Clocks go forward on March 14, 2027.
         let now = date(13, 21, month: 3, calendar: calendar)
 
         let reminders = plan(now, calendar: calendar)
@@ -319,7 +315,7 @@ final class WaterReminderActionTests: XCTestCase {
     private let now = Date.now
 
     override func setUp() async throws {
-        let schema = Schema(SimplyTrackSchemaV8.models)
+        let schema = Schema(SimplyTrackSchemaV11.models)
         container = try ModelContainer(
             for: schema,
             configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)]

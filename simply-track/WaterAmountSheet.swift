@@ -1,13 +1,11 @@
 import SwiftUI
 
-/// Logs an amount of water other than the one-tap ones, now or earlier, or edits one already logged.
 struct WaterAmountSheet: View {
     private static let allowedMilliliters = 1.0...3_000.0
 
     @Environment(\.dismiss) private var dismiss
 
     let units: BodyUnits
-    /// Millilitres and when it was drunk.
     let onSave: (Double, Date) -> Void
 
     @State private var amountText: String
@@ -39,7 +37,6 @@ struct WaterAmountSheet: View {
     }
 
     private var validMilliliters: Double? {
-        // An untouched amount isn't converted back, which would nudge it in fluid ounces.
         if let original, original.text == amountText { return original.milliliters }
         guard let value = Double(amountText) else { return nil }
         let milliliters = WaterVolume.milliliters(fromDisplayValue: value, units: units)

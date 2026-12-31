@@ -8,15 +8,13 @@ final class ProfileStoreTests: XCTestCase {
     private var context: ModelContext { container.mainContext }
 
     override func setUp() async throws {
-        let schema = Schema(SimplyTrackSchemaV8.models)
+        let schema = Schema(SimplyTrackSchemaV11.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, configurations: [configuration])
     }
 
-    /// What an earlier build inserted on first launch: init defaults, Health sync on.
     private func oldDefault() -> UserProfile { UserProfile() }
 
-    /// What this build creates: init defaults, Health sync off.
     private func freshDefault() -> UserProfile { UserProfile(useHealthSync: false) }
 
     private func finished() -> UserProfile {
@@ -58,7 +56,6 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertEqual(try stored().count, 1)
     }
 
-    /// The V6 score summed the targets, which would rank a 2,336 default above a 1,400 target.
     func testOwnLowTargetBeatsTheLargerFactoryTarget() throws {
         context.insert(freshDefault())
         context.insert(UserProfile(dailyCalorieTarget: 1_400, weeklyCalorieTarget: 9_800, useHealthSync: false))
@@ -78,7 +75,6 @@ final class ProfileStoreTests: XCTestCase {
         context.insert(edited)
 
         XCTAssertTrue(ProfileStore.current(in: context) === edited)
-        // The finished one holds a decision the winner doesn't, so it stays.
         XCTAssertEqual(try stored().count, 2)
     }
 
@@ -101,7 +97,6 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertEqual(try stored().count, 2)
     }
 
-    /// Turning Health off on the profile Pasa showed must survive the hidden duplicates that still have it on.
     func testHealthTurnedOffOnTheShownProfileStaysOff() {
         let shown = freshDefault()
         let duplicate = oldDefault()
@@ -118,6 +113,7 @@ final class ProfileStoreTests: XCTestCase {
             { $0.autoSaveToCatalog = false },
             { $0.useHealthSync = true },
             { $0.age = 41 },
+            { $0.enterBody(30, \.age) },
             { $0.activityMultiplier = 1.55 },
             { $0.nutritionGoal = .loseWeight },
             { $0.weightLossPace = .halfPoundPerWeek },
@@ -177,6 +173,23 @@ final class ProfileStoreTests: XCTestCase {
         let second = finished()
 
         XCTAssertTrue(ProfileStore.best(in: [first, second]) === ProfileStore.best(in: [second, first]))
+    }
+
+    func testABodyDetailEnteredByHandCountsEvenWhenItMatchesTheDefault() {
+        let profile = freshDefault()
+        XCTAssertFalse(ProfileStore.hasBody(profile))
+
+        profile.enterBody(nil, \.weightKg)
+        XCTAssertFalse(ProfileStore.hasBody(profile))
+
+        profile.enterBody(75, \.weightKg)
+        XCTAssertTrue(ProfileStore.hasBody(profile))
+        XCTAssertTrue(ProfileStore.best(in: [oldDefault(), profile]) === profile)
+    }
+
+    func testABodyFromAnEarlierBuildCountsWhenItDiffersFromTheDefaults() {
+        XCTAssertTrue(ProfileStore.hasBody(UserProfile(weightKg: 90)))
+        XCTAssertFalse(UserProfile(weightKg: 90).hasEnteredBody)
     }
 
     func testFactoryTargetMatchesTheModelDefaults() {

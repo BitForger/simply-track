@@ -15,7 +15,6 @@ final class WeekConsistencyTests: XCTestCase {
     ) -> WeekConsistency {
         var padded = totals
         while padded.count < 7 { padded.append(0) }
-        // By default every day with a positive total counts as logged.
         let loggedDays = logged ?? Set(padded.indices.filter { padded[$0] > 0 })
         return WeekConsistencyCalculator.summarize(
             dayTotals: padded,
@@ -26,8 +25,6 @@ final class WeekConsistencyTests: XCTestCase {
             dayBonuses: bonuses
         )
     }
-
-    // MARK: - Worked examples
 
     func testS1NormalWednesdayIsFineAndTwoOfThreeOnTarget() {
         let result = summarize(totals: [2_150, 2_480, 2_050, 1_240], today: 3)
@@ -74,7 +71,6 @@ final class WeekConsistencyTests: XCTestCase {
     }
 
     func testS5SaturdayPartyIsAboveEvenThoughOnlyTodayIsOver() {
-        // 13,500 over the first six days, 3,900 today.
         let result = summarize(totals: [2_250, 2_250, 2_250, 2_250, 2_250, 2_250, 3_900], today: 6)
 
         XCTAssertEqual(result.weekState, .above)
@@ -83,7 +79,6 @@ final class WeekConsistencyTests: XCTestCase {
     }
 
     func testS6BurnBonusRaisesEachDaysLimitAndTheWeeklyTarget() {
-        // Thursday, Lose weight: bonus is 0.8 × active energy 300/250/400/300/250.
         let bonuses = [240.0, 200, 320, 240, 200]
         let totals = [2_400.0, 2_700, 2_500, 2_600, 800]
         let result = summarize(totals: totals, today: 4, bonuses: bonuses)
@@ -102,20 +97,16 @@ final class WeekConsistencyTests: XCTestCase {
     func testS7WeeklyTargetBelowSevenTimesDailyOnlyWarnsWhenFollowingTargetsBreaksTheCap() {
         let weekly = 15_000.0
 
-        // Saturday morning after six days at exactly 2,300.
         let saturday = summarize(totals: Array(repeating: 2_300, count: 6) + [0], logged: Set(0..<6), today: 6, weekly: weekly)
         XCTAssertEqual(saturday.onTargetDays, 6)
         XCTAssertEqual(saturday.projection, 16_100, accuracy: 0.001)
         XCTAssertEqual(saturday.weekState, .headingOver)
         XCTAssertEqual(saturday.fitPerDay, 1_200, accuracy: 0.001)
 
-        // The canonical Wednesday plans the later days at the weekly share, 15,000 / 7.
         let wednesday = summarize(totals: [2_150, 2_480, 2_050, 1_240], today: 3, weekly: weekly)
         XCTAssertEqual(wednesday.projection, 15_409, accuracy: 1)
         XCTAssertEqual(wednesday.weekState, .fine)
     }
-
-    // MARK: - Boundaries
 
     func testADayExactlyAtItsLimitIsOnTarget() {
         let result = summarize(totals: [2_300, 2_301, 0], today: 2)
@@ -132,7 +123,6 @@ final class WeekConsistencyTests: XCTestCase {
     }
 
     func testTodayOverDoesNotMakeTheWeekWarnOnItsOwn() {
-        // 2,510 today is over, but the week still has plenty of room.
         let result = summarize(totals: [2_150, 2_480, 2_050, 2_510], today: 3)
 
         XCTAssertEqual(result.weekState, .fine)
@@ -162,7 +152,6 @@ final class WeekConsistencyTests: XCTestCase {
     }
 
     func testTheBandAllowsAProjectionJustOverTheTarget() {
-        // The band is 5% of 16,100 = 805, so 16,905 is the most the projection may reach.
         let withinBand = summarize(totals: [3_000, 3_000, 1_700, 0], today: 3)
         XCTAssertEqual(withinBand.projection, 16_900, accuracy: 0.001)
         XCTAssertEqual(withinBand.weekState, .fine)
@@ -180,8 +169,6 @@ final class WeekConsistencyTests: XCTestCase {
         XCTAssertEqual(result.loggedCompletedDays, 0)
         XCTAssertEqual(result.onTargetDays, 0)
     }
-
-    // MARK: - Guards
 
     func testZeroOrNegativeTargetsJudgeNothing() {
         for (daily, weekly) in [(0.0, 16_100.0), (2_300, 0), (-1, -1)] {

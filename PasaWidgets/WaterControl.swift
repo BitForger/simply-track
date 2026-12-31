@@ -2,7 +2,6 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// Control Center, the Lock Screen and the Action button: logs the first quick amount.
 struct WaterControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "LogWater", provider: WaterControlProvider()) { value in

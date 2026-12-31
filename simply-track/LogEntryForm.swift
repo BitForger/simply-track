@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The one-line entry form at the top of the Log list. Returns list sections, so it belongs inside a `List`.
 struct LogEntryForm: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -10,7 +9,8 @@ struct LogEntryForm: View {
     let isOpen: Bool
     var focus: FocusState<EntryFormField?>.Binding
     let recents: [FoodSuggestion]
-    let catalog: [FoodCatalogItem]
+    let catalog: [any SavedFood]
+    let dishes: [Dish]
     let savesByDefault: Bool
     let todayTotal: Double
     let dailyLimit: Double?
@@ -40,7 +40,7 @@ struct LogEntryForm: View {
                         .font(.caption)
                         .foregroundStyle(Color.pasaAbove)
                 }
-                if FoodSuggestionService.isNewFood(draft.name, catalog: catalog) {
+                if FoodSuggestionService.isNewFood(draft.name, catalog: catalog, dishes: dishes) {
                     Toggle("Save to Your Foods", isOn: saveToCatalog)
                 }
                 actionRow
@@ -73,14 +73,12 @@ struct LogEntryForm: View {
         }
     }
 
-    // MARK: Rows
-
     private var nameRow: some View {
         EntryNameRow(
             name: $draft.name,
             focus: focus,
             showsClear: isOpen,
-            hasCatalog: !catalog.isEmpty,
+            hasCatalog: !catalog.isEmpty || !dishes.isEmpty,
             onClear: onClear,
             onShowAllFoods: onShowAllFoods
         )
@@ -145,14 +143,13 @@ struct LogEntryForm: View {
         }
     }
 
-    // MARK: Values
-
     private var suggestions: [FoodSuggestion] {
         guard focus.wrappedValue == .name else { return [] }
         return FoodSuggestionService.inlineMatches(
             query: draft.name,
             recents: recents,
             catalog: catalog,
+            dishes: dishes,
             amount: draft.amount,
             calories: draft.validation.parsedCalories
         )

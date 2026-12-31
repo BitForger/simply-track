@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// What's left of today after this meal, above what's still missing. Shared by the Log form and the Add and Edit Entry sheet.
 struct EntryFormFooter: View {
     let validation: FoodEntryFormValidation
     let consumedAt: Date

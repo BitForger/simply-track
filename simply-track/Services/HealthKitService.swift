@@ -1,17 +1,9 @@
-//
-//  HealthKitService.swift
-//  simply-track
-//
-//  Created by Noah on 10/2/26.
-//
-
 import Foundation
 #if canImport(HealthKit)
 import HealthKit
 #endif
 
 final class HealthKitService {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
 #if canImport(HealthKit)
@@ -79,7 +71,6 @@ final class HealthKitService {
 #endif
     }
 
-    /// True once the user has turned down saving meals. iOS won't show the Health sheet again.
     func isSharingDenied() -> Bool {
 #if canImport(HealthKit)
         guard HKHealthStore.isHealthDataAvailable(), let dietaryType else { return false }
@@ -102,8 +93,6 @@ final class HealthKitService {
 #endif
     }
 
-    /// Active energy for each day of the week starting at `weekStart`, Sunday first. Days with no
-    /// samples, and days after `endDate`, are 0.
     func fetchActiveCaloriesByDay(from weekStart: Date, to endDate: Date) async throws -> [Double] {
 #if canImport(HealthKit)
         guard let activeEnergyType else {
@@ -144,25 +133,49 @@ final class HealthKitService {
     func fetchEntries(from startDate: Date, to endDate: Date) async throws -> [CalorieEntryPayload] {
 #if canImport(HealthKit)
         let samples = try await fetchSamples(from: startDate, to: endDate)
-        return samples.map { sample in
-            Self.payload(
-                sampleUUID: sample.uuid,
-                start: sample.startDate,
-                end: sample.endDate,
-                kilocalories: sample.quantity.doubleValue(for: .kilocalorie()),
-                metadata: sample.metadata ?? [:]
-            )
-        }
+        return samples.map(Self.payload(from:))
 #else
         throw ServiceError.unsupported
 #endif
     }
 
-    /// Maps one dietary-energy sample to an entry payload.
-    ///
-    /// Pasa writes `localEntryID` into the metadata of its own samples, so a valid one means the
-    /// sample is Pasa's own entry (`manual`, keeping its ID). Anything else came from another app
-    /// (`healthKit`, identified by the sample UUID).
+    func fetchChanges(since anchor: Data?) async throws -> HealthChanges<CalorieEntryPayload> {
+        guard let dietaryType else { throw ServiceError.unsupported }
+        return try await HealthChanges.read(dietaryType, since: anchor, from: store, payload: Self.payload(from:))
+    }
+
+    func entriesWithSamples(among ids: Set<UUID>) async throws -> Set<UUID> {
+        guard let dietaryType else { throw ServiceError.unsupported }
+        return Set(try await Self.samples(of: dietaryType, forEntries: ids, in: store).map { Self.payload(from: $0).id })
+    }
+
+    static func samples(
+        of type: HKQuantityType,
+        forEntries ids: Set<UUID>,
+        in store: HKHealthStore
+    ) async throws -> [HKQuantitySample] {
+        guard !ids.isEmpty else { return [] }
+        let predicate = NSCompoundPredicate(orPredicateWithSubpredicates: [
+            HKQuery.predicateForObjects(withMetadataKey: "localEntryID", allowedValues: ids.map(\.uuidString)),
+            HKQuery.predicateForObjects(with: ids)
+        ])
+        let descriptor = HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: type, predicate: predicate)],
+            sortDescriptors: []
+        )
+        return try await descriptor.result(for: store)
+    }
+
+    private static func payload(from sample: HKQuantitySample) -> CalorieEntryPayload {
+        payload(
+            sampleUUID: sample.uuid,
+            start: sample.startDate,
+            end: sample.endDate,
+            kilocalories: sample.quantity.doubleValue(for: .kilocalorie()),
+            metadata: sample.metadata ?? [:]
+        )
+    }
+
     static func payload(
         sampleUUID: UUID,
         start: Date,
@@ -173,8 +186,8 @@ final class HealthKitService {
         let localID = (metadata["localEntryID"] as? String).flatMap(UUID.init(uuidString:))
         return CalorieEntryPayload(
             id: localID ?? sampleUUID,
-            foodName: metadata["foodName"] as? String ?? "Health Entry",
-            amountDescription: metadata["amount"] as? String ?? "Imported",
+            foodName: metadata["foodName"] as? String ?? UnnamedHealthMeal.name,
+            amountDescription: metadata["amount"] as? String ?? UnnamedHealthMeal.amount,
             calories: kilocalories,
             consumedAt: start,
             updatedAt: metadata["updatedAt"] as? Date ?? end,
@@ -202,7 +215,7 @@ final class HealthKitService {
 #endif
     }
 
-    func deleteEntries(_ entries: [CalorieEntryPayload]) async throws {
+    func deleteEntries(_ entries: [CalorieEntryPayload], keeping: Set<UUID> = []) async throws {
 #if canImport(HealthKit)
         guard let dietaryType else {
             throw ServiceError.unsupported
@@ -222,7 +235,13 @@ final class HealthKitService {
         }
 
         guard !subpredicates.isEmpty else { return }
-        let predicate = NSCompoundPredicate(orPredicateWithSubpredicates: subpredicates)
+        var predicate = NSCompoundPredicate(orPredicateWithSubpredicates: subpredicates)
+        if !keeping.isEmpty {
+            predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                predicate,
+                NSCompoundPredicate(notPredicateWithSubpredicate: HKQuery.predicateForObjects(with: keeping))
+            ])
+        }
 
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             store.deleteObjects(of: dietaryType, predicate: predicate) { success, _, error in
@@ -266,8 +285,6 @@ final class HealthKitService {
             throw ServiceError.unsupported
         }
 
-        try await deleteEntries(entries)
-
         let samples = entries.map { entry in
             HKQuantitySample(
                 type: dietaryType,
@@ -283,7 +300,7 @@ final class HealthKitService {
             )
         }
 
-        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             store.save(samples) { success, error in
                 if let error {
                     continuation.resume(throwing: error)
@@ -293,6 +310,11 @@ final class HealthKitService {
                     continuation.resume(throwing: ServiceError.authorizationUnavailable)
                 }
             }
+        }
+
+        do {
+            try await deleteEntries(entries, keeping: Set(samples.map(\.uuid)))
+        } catch let error as HKError where error.code == .errorNoData {
         }
     }
 #endif
@@ -338,6 +360,7 @@ final class HealthKitService {
         }
 
         return localEntries.filter { local in
+            guard local.source != FoodEntrySource.healthKit else { return false }
             let key = mergeKey(for: local)
             guard let remote = remoteByKey[key] else {
                 return true

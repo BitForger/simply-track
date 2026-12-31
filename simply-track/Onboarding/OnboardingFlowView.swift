@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The four setup steps. First run starts at Welcome; Personalize Target starts at About You and ends
-/// at Your Target.
 struct OnboardingFlowView: View {
     private enum Step: Hashable {
         case aboutYou, target, permissions
@@ -10,19 +8,18 @@ struct OnboardingFlowView: View {
     @Bindable var model: OnboardingFlowModel
     let requestHealth: () async -> Bool
     let onReminderOn: () -> Void
-    /// Returns false when iCloud sync couldn't be opened.
     let onRestore: () -> Bool
-    let onFinish: () -> Void
-    /// Skip on first run, Cancel otherwise.
-    let onSkip: () -> Void
+    let onFinish: () throws -> Void
+    let onSkip: () throws -> Void
 
     @State private var path: [Step] = []
     @State private var showingSkipAlert = false
     @State private var showingRestoreError = false
+    @State private var showingSaveError = false
 
     private var isFirstRun: Bool { model.mode == .firstRun }
     private var exitTitle: String { isFirstRun ? "Skip" : "Cancel" }
-    private var showsStepNumbers: Bool { model.mode != .personalize }
+    private var showsStepNumbers: Bool { model.mode == .firstRun || model.mode == .rerun }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -32,7 +29,7 @@ struct OnboardingFlowView: View {
                 }
         }
         .alert("Skip Setup?", isPresented: $showingSkipAlert) {
-            Button("Skip", action: onSkip)
+            Button("Skip") { attempt(onSkip) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Pasa will start with 2,000 a day. You can personalize it any time in Settings.")
@@ -42,11 +39,12 @@ struct OnboardingFlowView: View {
         } message: {
             Text("Your data is still in iCloud. Try again, or start fresh and turn on sync later in Settings.")
         }
+        .setupSaveAlert(isPresented: $showingSaveError)
     }
 
     @ViewBuilder
     private var root: some View {
-        if model.mode == .personalize {
+        if model.mode == .personalize || model.mode == .restored {
             view(for: .aboutYou)
         } else {
             WelcomeStepView(
@@ -62,8 +60,12 @@ struct OnboardingFlowView: View {
     private func view(for step: Step) -> some View {
         switch step {
         case .aboutYou:
-            AboutYouStepView(model: model, showsStepNumber: showsStepNumbers) { path.append(.target) }
-                .onboardingExit(exitTitle, action: exit)
+            if model.mode == .restored {
+                AboutYouStepView(model: model, showsStepNumber: false) { path.append(.permissions) }
+            } else {
+                AboutYouStepView(model: model, showsStepNumber: showsStepNumbers) { path.append(.target) }
+                    .onboardingExit(exitTitle, action: exit)
+            }
         case .target:
             TargetStepView(
                 model: model,
@@ -71,24 +73,23 @@ struct OnboardingFlowView: View {
                 buttonTitle: model.mode == .personalize ? "Save" : "Continue"
             ) {
                 if model.mode == .personalize {
-                    onFinish()
+                    attempt(onFinish)
                 } else {
                     path.append(.permissions)
                 }
             }
             .onboardingExit(exitTitle, action: exit)
         case .permissions:
-            // First run has a Not Now per row here instead of Skip.
             PermissionsStepView(
                 model: model,
                 requestHealth: requestHealth,
                 onReminderOn: onReminderOn,
-                onFinish: onFinish
+                onFinish: { attempt(onFinish) }
             )
             .toolbar {
-                if !isFirstRun {
+                if model.mode == .rerun {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Cancel", action: onSkip)
+                        Button("Cancel") { attempt(onSkip) }
                     }
                 }
             }
@@ -99,7 +100,15 @@ struct OnboardingFlowView: View {
         if isFirstRun {
             showingSkipAlert = true
         } else {
-            onSkip()
+            attempt(onSkip)
+        }
+    }
+
+    private func attempt(_ action: () throws -> Void) {
+        do {
+            try action()
+        } catch {
+            showingSaveError = true
         }
     }
 }

@@ -4,7 +4,6 @@ enum EntryFormField: Hashable {
     case name, amount, calories
 }
 
-/// The name field with its Clear and All Foods buttons. Shared by the Log form and the Add and Edit Entry sheet.
 struct EntryNameRow: View {
     @Binding var name: String
     var focus: FocusState<EntryFormField?>.Binding
@@ -12,10 +11,11 @@ struct EntryNameRow: View {
     let hasCatalog: Bool
     let onClear: () -> Void
     let onShowAllFoods: () -> Void
+    var prompt: String = "What did you eat?"
 
     var body: some View {
         HStack(spacing: 4) {
-            TextField("What did you eat?", text: $name)
+            TextField(prompt, text: $name)
                 .focused(focus, equals: .name)
                 .submitLabel(.next)
                 .onSubmit { focus.wrappedValue = .amount }
@@ -47,7 +47,6 @@ struct EntryNameRow: View {
     }
 }
 
-/// Amount and Calories side by side, stacked at accessibility sizes.
 struct EntryAmountCaloriesRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 

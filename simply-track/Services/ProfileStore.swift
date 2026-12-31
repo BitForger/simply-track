@@ -1,29 +1,29 @@
 import Foundation
 import SwiftData
 
-/// The one place a `UserProfile` is chosen, created and de-duplicated.
-///
-/// Older builds could insert several profiles on first launch, and iCloud can bring a second one in from
-/// another device. The store picks the best one and deletes another only when nothing would be lost.
+extension UserProfile {
+    func enterBody<Value>(_ value: Value?, _ detail: ReferenceWritableKeyPath<UserProfile, Value>) {
+        guard let value else { return }
+        self[keyPath: detail] = value
+        hasEnteredBody = true
+    }
+}
+
 enum ProfileStore {
-    /// What a profile holds when nobody has set a target: the Mifflin-St Jeor TDEE of the init defaults.
     static let factoryDailyTarget = 2335.78125
-    /// What skipping setup writes.
     static let startingDailyTarget = 2_000.0
     static let startingWeeklyTarget = 14_000.0
 
-    // MARK: - What a profile holds
-
-    /// True when age, sex, height and weight are still the init defaults, so nobody has entered them.
-    static func hasDefaultBody(_ profile: UserProfile) -> Bool {
-        profile.age == 30
-            && profile.sexRawValue == BiologicalSex.male.rawValue
-            && isClose(profile.heightCm, 175)
-            && isClose(profile.weightKg, 75)
+    static func hasBody(_ profile: UserProfile) -> Bool {
+        profile.hasEnteredBody
+            || profile.age != 30
+            || profile.sexRawValue != BiologicalSex.male.rawValue
+            || !isClose(profile.heightCm, 175)
+            || !isClose(profile.weightKg, 75)
     }
 
     private static func hasDefaultMetabolismAndGoal(_ profile: UserProfile) -> Bool {
-        hasDefaultBody(profile)
+        !hasBody(profile)
             && isClose(profile.activityMultiplier, 1.375, tolerance: 0.0001)
             && profile.nutritionGoalRawValue == NutritionGoal.maintain.rawValue
             && profile.weightLossPaceRawValue == WeightLossPace.onePoundPerWeek.rawValue
@@ -41,7 +41,6 @@ enum ProfileStore {
             && isClose(profile.weeklyCalorieTarget, startingWeeklyTarget)
     }
 
-    /// True when the profile holds something a person entered: body, goal or their own targets.
     static func hasOwnData(_ profile: UserProfile) -> Bool {
         !hasDefaultMetabolismAndGoal(profile) || !(hasFactoryTargets(profile) || hasStartingTargets(profile))
     }
@@ -50,11 +49,6 @@ enum ProfileStore {
         abs(lhs - rhs) < tolerance
     }
 
-    // MARK: - Choosing
-
-    /// Entered data outranks a finished setup, which outranks settings someone switched.
-    /// `useHealthSync` is left out: older builds defaulted it on and this one defaults it off, so it
-    /// says nothing about which profile the person used.
     private static func score(_ profile: UserProfile) -> Int {
         var score = 0
         if hasOwnData(profile) { score += 100_000 }
@@ -67,8 +61,6 @@ enum ProfileStore {
         return score
     }
 
-    /// The profile to show and edit. Ties keep the first one, which is the one earlier builds showed.
-    /// Two finished profiles are ordered by ID instead, so every device picks the same one.
     static func best(in profiles: [UserProfile]) -> UserProfile? {
         guard var best = profiles.first else { return nil }
         for candidate in profiles.dropFirst() {
@@ -84,8 +76,6 @@ enum ProfileStore {
         return best
     }
 
-    /// True only when deleting `loser` cannot lose anything: it holds nothing a person entered, no
-    /// setting is switched in it that `winner` doesn't also have, and `winner` holds its water choices.
     static func isRedundant(_ loser: UserProfile, keeping winner: UserProfile) -> Bool {
         guard hasDefaultMetabolismAndGoal(loser) else { return false }
 
@@ -101,7 +91,6 @@ enum ProfileStore {
             && keepsWaterChoices(of: loser, in: winner)
     }
 
-    /// True when every water field in `loser` is either the default or the same in `winner`.
     private static func keepsWaterChoices(of loser: UserProfile, in winner: UserProfile) -> Bool {
         (!loser.tracksWater || winner.tracksWater)
             && (loser.customWaterTargetMl == nil || loser.customWaterTargetMl == winner.customWaterTargetMl)
@@ -111,9 +100,6 @@ enum ProfileStore {
             && (!loser.adjustsWaterForWeather || winner.adjustsWaterForWeather)
     }
 
-    // MARK: - Store
-
-    /// Removes redundant profiles and returns the one to use. Never creates one.
     @discardableResult
     static func deduplicate(in context: ModelContext) -> UserProfile? {
         guard let profiles = try? context.fetch(FetchDescriptor<UserProfile>()),
@@ -129,8 +115,6 @@ enum ProfileStore {
         return winner
     }
 
-    /// The profile to use, creating one if the store has none. New profiles start with Health sync off
-    /// unless this device already had Health access.
     @discardableResult
     static func current(in context: ModelContext, newProfileUsesHealth: Bool = false) -> UserProfile {
         if let existing = deduplicate(in: context) { return existing }

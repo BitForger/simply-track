@@ -1,22 +1,12 @@
-//
-//  ReminderManager.swift
-//  simply-track
-//
-//  Created by Noah on 10/2/26.
-//
-
 import Foundation
 import UserNotifications
 
-/// The part of `UNUserNotificationCenter` the reminders use, so tests can stand in for it.
 nonisolated protocol ReminderNotificationCenter: Sendable {
     func authorizationStatus() async -> UNAuthorizationStatus
-    /// Shows the iOS prompt the first time it's called.
     func requestAuthorization() async throws -> Bool
     func add(_ request: UNNotificationRequest) async throws
     func removePending(identifier: String)
     func pendingRequests() async -> [UNNotificationRequest]
-    /// Replaces every registered category.
     func setCategories(_ categories: Set<UNNotificationCategory>)
 }
 
@@ -46,22 +36,17 @@ nonisolated struct SystemNotificationCenter: ReminderNotificationCenter {
     }
 }
 
-/// Schedules the reminders in `ReminderSchedule`. It never changes the preference: `UserProfile.enableReminders` is
-/// shared between devices, while permission to notify belongs to each one.
 actor ReminderManager {
     enum ReminderUpdateStatus {
         case scheduled
         case disabled
         case denied
-        /// iOS hasn't been asked yet, and this call wasn't allowed to ask.
         case notDetermined
         case error(Error)
     }
 
-    /// Whether this device can deliver reminders.
     enum Permission {
         case allowed
-        /// iOS hasn't been asked on this device.
         case notAsked
         case off
     }
@@ -78,7 +63,6 @@ actor ReminderManager {
         self.loadSchedule = loadSchedule
     }
 
-    /// Never shows a prompt.
     func permission() async -> Permission {
         switch await center.authorizationStatus() {
         case .notDetermined: .notAsked
@@ -87,7 +71,6 @@ actor ReminderManager {
         }
     }
 
-    /// Pass `promptIfNeeded: false` anywhere the user didn't just ask for a reminder.
     func updateReminderSchedule(enabled: Bool, promptIfNeeded: Bool = true) async -> ReminderUpdateStatus {
         guard enabled else {
             removeAll()
@@ -110,13 +93,11 @@ actor ReminderManager {
 
         for meal in ReminderMeal.allCases {
             center.removePending(identifier: meal.notificationIdentifier)
-            // Read for each meal: the schedule can change while an earlier one is being added.
             let schedule = loadSchedule()
             guard schedule.isOn(meal) else { continue }
             do {
                 try await center.add(Self.request(for: meal, minutes: schedule.minutes(for: meal)))
             } catch {
-                // All or nothing, so a failed setup leaves no reminder behind.
                 removeAll()
                 return .error(error)
             }

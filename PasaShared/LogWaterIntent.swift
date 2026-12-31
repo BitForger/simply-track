@@ -3,11 +3,9 @@ import Foundation
 import WidgetKit
 
 nonisolated extension Notification.Name {
-    /// Posted in whichever process runs the intent, so a running app imports at once.
     static let waterLoggedOutsideApp = Notification.Name("waterLoggedOutsideApp")
 }
 
-/// Used by the widget buttons, the Control Center control and Shortcuts.
 struct LogWaterIntent: AppIntent {
     static let title: LocalizedStringResource = "Log Water"
     static let description = IntentDescription("Adds water to today in Pasa.")

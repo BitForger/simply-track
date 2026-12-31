@@ -1,10 +1,3 @@
-//
-//  PasaListStyle.swift
-//  simply-track
-//
-//  Created by Noah on 12/19/26.
-//
-
 import SwiftUI
 
 struct PasaListBackgroundModifier: ViewModifier {

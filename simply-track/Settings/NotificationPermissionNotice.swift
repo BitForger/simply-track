@@ -3,9 +3,7 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Why a reminder can't arrive on this device, with the button that fixes it.
 struct NotificationPermissionNotice: View {
-    /// The reminder is on but iOS hasn't been asked on this device.
     let needsPermission: Bool
     let message: String?
     let onAllow: () async -> Void

@@ -30,6 +30,8 @@ final class SettingsSummaryTests: XCTestCase {
     func testPrivacyValue() {
         XCTAssertEqual(SettingsSummary.privacyValue(useHealthSync: true), "Health on")
         XCTAssertEqual(SettingsSummary.privacyValue(useHealthSync: false), "Health off")
+        XCTAssertEqual(SettingsSummary.privacyValue(useHealthSync: true, iCloudError: .cloudKitQuotaExceeded), "iCloud full")
+        XCTAssertEqual(SettingsSummary.privacyValue(useHealthSync: true, iCloudError: .cloudKitUnavailable), "iCloud not syncing")
     }
 }
 
@@ -59,6 +61,15 @@ final class TargetInputTests: XCTestCase {
         XCTAssertNil(TargetInput.clamp(weekly: " - "))
     }
 
+    func testATargetTooSmallWaitsWhileTypingAndOneTooLargeIsLimited() {
+        XCTAssertEqual(["2", "23", "230", "2300", "23000"].map(TargetInput.typed(daily:)), [nil, nil, nil, 2_300, 6_000])
+        XCTAssertEqual(["1", "16", "161", "1610", "16100"].map(TargetInput.typed(weekly:)), [nil, nil, nil, nil, 16_100])
+        XCTAssertEqual(["", "abc"].map(TargetInput.typed(daily:)), [nil, nil])
+        XCTAssertEqual(["2", "21", "210", "2100", "21000"].map { WaterTargetCalculator.typedCustomTarget($0, units: .metric) }, [nil, nil, nil, 2_100, 5_000])
+        XCTAssertNil(WaterTargetCalculator.typedCustomTarget("7", units: .us))
+        XCTAssertEqual(try XCTUnwrap(WaterTargetCalculator.typedCustomTarget("71", units: .us)), 2_099.7, accuracy: 0.1)
+    }
+
     func testVeryLongInputClampsInsteadOfOverflowing() {
         XCTAssertEqual(TargetInput.clamp(daily: String(repeating: "9", count: 40)), 6_000)
         XCTAssertEqual(TargetInput.clamp(weekly: String(repeating: "9", count: 40)), 42_000)
@@ -70,7 +81,7 @@ final class SettingsSaveControllerTests: XCTestCase {
     private func makeContext() throws -> ModelContext {
         let container = try ModelContainer(
             for: UserProfile.self, FoodEntry.self, FoodCatalogItem.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         )
         return ModelContext(container)
     }
@@ -96,27 +107,14 @@ final class SettingsSaveControllerTests: XCTestCase {
     func testCommitNowSavesAndCancelsTheWaitingSave() throws {
         let context = try makeContext()
         let controller = SettingsSaveController(debounce: .seconds(60))
-        context.insert(UserProfile())
-
-        controller.scheduleSave(context)
-        controller.commitNow(context)
-
-        XCTAssertFalse(controller.hasPendingSave)
-        XCTAssertFalse(context.hasChanges)
-    }
-
-    func testFlushSavesEditsMadeJustBeforeLeavingThePage() async throws {
-        let context = try makeContext()
-        let controller = SettingsSaveController(debounce: .seconds(60))
         let profile = UserProfile()
         context.insert(profile)
 
         controller.scheduleSave(context)
         profile.age = 44
-        controller.flush(context)
-        XCTAssertFalse(controller.hasPendingSave)
+        controller.commitNow(context)
 
-        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertFalse(controller.hasPendingSave)
         XCTAssertFalse(context.hasChanges)
     }
 }

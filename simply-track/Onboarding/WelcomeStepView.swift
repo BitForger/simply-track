@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Step 1: what Pasa does, or the offer to restore when iCloud already holds Pasa data.
 struct WelcomeStepView: View {
     let model: OnboardingFlowModel
     let onStart: () -> Void
@@ -32,7 +31,7 @@ struct WelcomeStepView: View {
                 if offersRestore {
                     OnboardingFeatureRow(
                         title: "Your Pasa data is in iCloud.",
-                        detail: "Restore your meals, foods and targets on this iPhone.",
+                        detail: "Restore your dishes, foods and targets on this device. Meals come back from Apple Health.",
                         systemImage: "icloud",
                         color: .pasaWeekly
                     )
@@ -51,7 +50,7 @@ struct WelcomeStepView: View {
                     )
                     OnboardingFeatureRow(
                         title: "Private by design",
-                        detail: "Your meals stay on this iPhone, in your iCloud or in Apple Health. No accounts.",
+                        detail: "Your meals stay on this device and, if you choose, in Apple Health. No accounts.",
                         systemImage: "lock.shield",
                         color: .pasaWeekly
                     )

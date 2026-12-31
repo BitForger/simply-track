@@ -1,20 +1,11 @@
-//
-//  EntryPayloads.swift
-//  simply-track
-//
-//  Created by Noah on 10/2/26.
-//
-
 import Foundation
 
-/// The values stored in `FoodEntry.source`.
 enum FoodEntrySource {
     static let manual = "manual"
     static let healthKit = "healthKit"
 }
 
 extension FoodEntry {
-    /// True for entries that came from another app through Apple Health, not Pasa's own entries.
     var isFromAppleHealth: Bool { source == FoodEntrySource.healthKit }
 }
 
@@ -62,7 +53,6 @@ struct CalorieEntryPayload: Hashable {
 }
 
 struct ActiveCaloriesByDayResult {
-    /// Seven values, Sunday first.
     let calories: [Double]
     let fallbackNote: String?
 }

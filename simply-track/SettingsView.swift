@@ -1,50 +1,35 @@
-//
-//  SettingsView.swift
-//  simply-track
-//
-//  Created by Noah on 8/27/26.
-//
-
 import SwiftUI
 import SwiftData
 
-/// The Settings root: a short list that opens Profile, Targets, Water, Privacy & Sync and Your Foods.
 struct SettingsView: View {
     @Query private var profiles: [UserProfile]
-    @Query(sort: \FoodCatalogItem.name) private var foodCatalog: [FoodCatalogItem]
 
-    /// Shared by the pages so edits made on any of them are saved the same way. Pushed pages don't inherit
-    /// environment values set inside the list, so each destination gets it explicitly.
     @State private var saveController = SettingsSaveController()
-    /// Owned here so Health import results stay cached when Your Foods is closed and re-opened.
-    @State private var importModel = HealthFoodImportModel()
     @AppStorage(BodyUnits.defaultsKey) private var storedUnits = ""
     @AppStorage(DayWeather.defaultsKey) private var weatherData: Data?
 
     let onRunSetup: () -> Void
     let onRequestHealthKit: () async -> Void
     let hasHealthKitAccess: Bool
-    /// For the water target's extra-activity line.
+    let iCloudError: PersistenceStatus.PersistenceError?
     let todayActiveCalories: Double
 
     init(
         onRunSetup: @escaping () -> Void,
         onRequestHealthKit: @escaping () async -> Void,
         hasHealthKitAccess: Bool,
+        iCloudError: PersistenceStatus.PersistenceError?,
         todayActiveCalories: Double
     ) {
         self.onRunSetup = onRunSetup
         self.onRequestHealthKit = onRequestHealthKit
         self.hasHealthKitAccess = hasHealthKitAccess
+        self.iCloudError = iCloudError
         self.todayActiveCalories = todayActiveCalories
     }
 
     private var profile: UserProfile? {
         ProfileStore.best(in: profiles)
-    }
-
-    private var savedFoodCount: Int {
-        foodCatalog.filter { $0.isUserAdded }.count
     }
 
     var body: some View {
@@ -107,6 +92,7 @@ struct SettingsView: View {
                         PrivacySyncSettingsView(
                             profile: profile,
                             hasHealthKitAccess: hasHealthKitAccess,
+                            iCloudError: iCloudError,
                             onRunSetup: onRunSetup,
                             onRequestHealthKit: onRequestHealthKit
                         )
@@ -116,46 +102,37 @@ struct SettingsView: View {
                             "Privacy & Sync",
                             systemImage: "lock.shield",
                             color: .pasaWeekly,
-                            value: SettingsSummary.privacyValue(useHealthSync: profile.useHealthSync)
-                        )
-                    }
-                    .pasaRowBackground()
-
-                    NavigationLink {
-                        YourFoodsSettingsView(
-                            profile: profile,
-                            hasHealthKitAccess: hasHealthKitAccess,
-                            onRequestHealthKit: onRequestHealthKit,
-                            importModel: importModel
-                        )
-                        .environment(saveController)
-                    } label: {
-                        row(
-                            "Your Foods",
-                            systemImage: "fork.knife",
-                            color: .pasaDaily,
-                            value: savedFoodCount.formatted()
+                            value: SettingsSummary.privacyValue(useHealthSync: profile.useHealthSync, iCloudError: iCloudError),
+                            needsAttention: iCloudError != nil
                         )
                     }
                     .pasaRowBackground()
                 }
             } else {
-                // Only after restoring from iCloud, until the profile arrives.
-                Section {
-                    Text("Your settings are still arriving from iCloud.")
-                        .foregroundStyle(.secondary)
-                        .pasaRowBackground()
-                }
+                SettingsLoadingSection()
             }
         }
         .pasaListBackground()
         .navigationTitle("Settings")
     }
 
-    private func row(_ title: String, systemImage: String, color: Color, value: String) -> some View {
+    private func row(
+        _ title: String,
+        systemImage: String,
+        color: Color,
+        value: String,
+        needsAttention: Bool = false
+    ) -> some View {
         LabeledContent {
-            Text(value)
-                .foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                if needsAttention {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .foregroundStyle(Color.pasaAbove)
+                        .accessibilityHidden(true)
+                }
+                Text(value)
+                    .foregroundStyle(.secondary)
+            }
         } label: {
             Label {
                 Text(title)
@@ -167,14 +144,25 @@ struct SettingsView: View {
     }
 }
 
+struct SettingsLoadingSection: View {
+    var body: some View {
+        Section {
+            Text("Your settings are loading.")
+                .foregroundStyle(.secondary)
+                .pasaRowBackground()
+        }
+    }
+}
+
 #Preview {
     NavigationStack {
         SettingsView(
             onRunSetup: {},
             onRequestHealthKit: {},
             hasHealthKitAccess: false,
+            iCloudError: .cloudKitQuotaExceeded,
             todayActiveCalories: 0
         )
     }
-    .modelContainer(for: [UserProfile.self, FoodCatalogItem.self, FoodEntry.self], inMemory: true)
+    .modelContainer(for: [UserProfile.self, FoodCatalogItem.self, OnDeviceFood.self, FoodEntry.self], inMemory: true)
 }

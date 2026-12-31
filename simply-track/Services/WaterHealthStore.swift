@@ -1,7 +1,6 @@
 import Foundation
 import HealthKit
 
-/// One water sample or entry, in millilitres.
 struct WaterSamplePayload: Equatable {
     var id: UUID
     var milliliters: Double
@@ -24,26 +23,23 @@ extension WaterSamplePayload {
     }
 }
 
-/// Whether Pasa may save water. Separate from meal access, and HealthKit never says what can be read.
 enum WaterHealthAccess: Equatable {
     case notAsked
     case granted
     case denied
 }
 
-/// What water sync needs from Apple Health. Tests replace it.
 protocol WaterHealthStore {
     func access() -> WaterHealthAccess
-    /// Raises the Health sheet. Only a user action may lead here.
     func requestAccess() async throws
     func samples(from start: Date, to end: Date) async throws -> [WaterSamplePayload]
-    /// Writes one sample per entry, replacing any earlier one.
+    func changes(since anchor: Data?) async throws -> HealthChanges<WaterSamplePayload>
+    func entriesWithSamples(among ids: Set<UUID>) async throws -> Set<UUID>
     func replace(_ entries: [WaterSamplePayload]) async throws
     func delete(ids: Set<UUID>) async throws
 }
 
 final class HealthKitWaterStore: WaterHealthStore {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
     private let store = HKHealthStore()
@@ -73,17 +69,35 @@ final class HealthKitWaterStore: WaterHealthStore {
     }
 
     func replace(_ entries: [WaterSamplePayload]) async throws {
-        try await delete(ids: Set(entries.map(\.id)))
-        try await store.save(entries.map(Self.sample(for:)))
+        let samples = entries.map(Self.sample(for:))
+        try await store.save(samples)
+        try await delete(ids: Set(entries.map(\.id)), keeping: Set(samples.map(\.uuid)))
     }
 
     func delete(ids: Set<UUID>) async throws {
+        try await delete(ids: ids, keeping: [])
+    }
+
+    func changes(since anchor: Data?) async throws -> HealthChanges<WaterSamplePayload> {
+        try await HealthChanges.read(type, since: anchor, from: store, payload: Self.payload(from:))
+    }
+
+    func entriesWithSamples(among ids: Set<UUID>) async throws -> Set<UUID> {
+        Set(try await HealthKitService.samples(of: type, forEntries: ids, in: store).map { Self.payload(from: $0).id })
+    }
+
+    private func delete(ids: Set<UUID>, keeping: Set<UUID>) async throws {
         guard !ids.isEmpty else { return }
-        let predicate = HKQuery.predicateForObjects(withMetadataKey: "localEntryID", allowedValues: ids.map(\.uuidString))
+        var predicate: NSPredicate = HKQuery.predicateForObjects(withMetadataKey: "localEntryID", allowedValues: ids.map(\.uuidString))
+        if !keeping.isEmpty {
+            predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                predicate,
+                NSCompoundPredicate(notPredicateWithSubpredicate: HKQuery.predicateForObjects(with: keeping))
+            ])
+        }
         do {
             _ = try await store.deleteObjects(of: type, predicate: predicate)
         } catch let error as HKError where error.code == .errorNoData {
-            // Nothing was there to delete.
         }
     }
 
@@ -97,7 +111,6 @@ final class HealthKitWaterStore: WaterHealthStore {
         )
     }
 
-    /// As with meals, a valid `localEntryID` marks Pasa's own sample; anything else is another app's.
     static func payload(from sample: HKQuantitySample) -> WaterSamplePayload {
         let localID = (sample.metadata?["localEntryID"] as? String).flatMap(UUID.init(uuidString:))
         return WaterSamplePayload(

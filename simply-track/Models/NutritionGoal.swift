@@ -1,10 +1,3 @@
-//
-//  NutritionGoal.swift
-//  simply-track
-//
-//  Created by Noah on 8/27/26.
-//
-
 import Foundation
 
 enum NutritionGoal: String, CaseIterable, Identifiable {
@@ -20,7 +13,6 @@ enum NutritionGoal: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The share of active calories burned that is added to the daily and weekly limit.
     var burnMultiplier: Double {
         self == .loseWeight ? 0.8 : 1.0
     }

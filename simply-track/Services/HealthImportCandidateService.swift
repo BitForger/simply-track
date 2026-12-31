@@ -6,7 +6,6 @@ struct HealthImportCandidateRecord: Hashable {
     let calories: Double
 }
 
-/// Why importing foods from Health is unavailable.
 enum ImportBlockReason {
     case syncOff, noAccess
 
@@ -47,11 +46,12 @@ enum HealthImportCandidateService {
 
     static func localFallbackCandidates(
         from entries: [FoodEntry],
-        existingCatalog: [FoodCatalogItem]
+        existingCatalog: [any SavedFood],
+        dishNames: [String] = []
     ) -> [HealthImportCandidateRecord] {
         let healthKitEntries = entries.filter {
             $0.isFromAppleHealth
-                && !FoodSuggestionService.isHealthPlaceholder(name: $0.foodName, amount: $0.amountDescription)
+                && !UnnamedHealthMeal.matches(name: $0.foodName, amount: $0.amountDescription)
         }
         var latestByName: [String: FoodEntry] = [:]
 
@@ -64,7 +64,7 @@ enum HealthImportCandidateService {
             latestByName[key] = entry
         }
 
-        return latestByName.values
+        return excluding(dishNames, from: Array(latestByName.values), name: \.foodName)
             .filter { entry in !containsCatalogItem(named: entry.foodName, in: existingCatalog) }
             .map {
                 HealthImportCandidateRecord(
@@ -78,14 +78,15 @@ enum HealthImportCandidateService {
 
     static func importedCandidates(
         from payloads: [CalorieEntryPayload],
-        existingCatalog: [FoodCatalogItem]
+        existingCatalog: [any SavedFood],
+        dishNames: [String] = []
     ) -> [HealthImportCandidateRecord] {
         var latestByName: [String: CalorieEntryPayload] = [:]
 
         for payload in payloads {
             let key = normalizedKey(payload.foodName)
             guard !key.isEmpty,
-                  !FoodSuggestionService.isHealthPlaceholder(name: payload.foodName, amount: payload.amountDescription)
+                  !UnnamedHealthMeal.matches(name: payload.foodName, amount: payload.amountDescription)
             else { continue }
             if let existing = latestByName[key], existing.consumedAt >= payload.consumedAt {
                 continue
@@ -93,7 +94,7 @@ enum HealthImportCandidateService {
             latestByName[key] = payload
         }
 
-        return latestByName.values
+        return excluding(dishNames, from: Array(latestByName.values), name: \.foodName)
             .filter { payload in !containsCatalogItem(named: payload.foodName, in: existingCatalog) }
             .map {
                 HealthImportCandidateRecord(
@@ -105,7 +106,12 @@ enum HealthImportCandidateService {
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    private static func containsCatalogItem(named name: String, in catalog: [FoodCatalogItem]) -> Bool {
+    static func excluding<Item>(_ dishNames: [String], from items: [Item], name: (Item) -> String) -> [Item] {
+        let dishKeys = Set(dishNames.map { normalizedKey($0) })
+        return items.filter { !dishKeys.contains(normalizedKey(name($0))) }
+    }
+
+    private static func containsCatalogItem(named name: String, in catalog: [any SavedFood]) -> Bool {
         let key = normalizedKey(name)
         return catalog.contains { normalizedKey($0.name) == key }
     }

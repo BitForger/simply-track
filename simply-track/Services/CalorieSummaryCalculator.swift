@@ -1,10 +1,3 @@
-//
-//  CalorieSummaryCalculator.swift
-//  simply-track
-//
-//  Created by Noah on 8/27/26.
-//
-
 import Foundation
 
 struct CalorieSummaryCalculator {
@@ -35,13 +28,10 @@ struct CalorieSummaryCalculator {
         max(0, target - total)
     }
 
-    /// The day's limit: the target plus the goal's share of active calories when Adjusted max is on.
     static func dailyLimit(target: Double, goal: NutritionGoal, activeCalories: Double, includesActiveCalories: Bool) -> Double {
         includesActiveCalories ? target + activeCalories * goal.burnMultiplier : target
     }
 
-    /// What's left of today's limit after a meal. Nil when there's no calorie value or limit to compare with,
-    /// or when the meal isn't on today's date. Negative means over.
     static func remainingAfterMeal(
         calories: Double?,
         consumedAt: Date,

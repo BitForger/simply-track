@@ -10,7 +10,7 @@ final class OnboardingGateTests: XCTestCase {
     private let suiteName = "OnboardingGateTests"
 
     override func setUp() async throws {
-        let schema = Schema(SimplyTrackSchemaV8.models)
+        let schema = Schema(SimplyTrackSchemaV11.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, configurations: [configuration])
         defaults = UserDefaults(suiteName: suiteName)
@@ -56,7 +56,6 @@ final class OnboardingGateTests: XCTestCase {
         }
     }
 
-    /// An earlier build created a profile and seeded foods on its first launch, even if nothing was logged.
     func testStoreFromAnEarlierBuildSkips() {
         context.insert(UserProfile())
         XCTAssertEqual(decision(), .skip)

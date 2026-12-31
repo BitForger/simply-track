@@ -4,16 +4,13 @@ import Observation
 import SwiftUI
 import WeatherKit
 
-/// Today's heat where this device is. It's all that's kept of a lookup: no coordinate or place.
 nonisolated struct DayWeather: Codable, Equatable, Sendable {
     var day: Date
     var highTemperatureC: Double
-    /// 0 to 100, at the hottest hour.
     var humidityPercent: Double
 
     static let defaultsKey = "waterWeather"
 
-    /// Nil unless the stored weather is for `date`'s day. Views pass their `@AppStorage` data, so they all agree.
     static func cached(_ data: Data?, on date: Date, calendar: Calendar = .current) -> DayWeather? {
         guard let data,
               let weather = try? JSONDecoder().decode(DayWeather.self, from: data),
@@ -25,7 +22,6 @@ nonisolated struct DayWeather: Codable, Equatable, Sendable {
         cached(defaults.data(forKey: defaultsKey), on: date)
     }
 
-    /// "91° and 65% humidity".
     static func caption(temperatureC: Double, humidityPercent: Double, units: BodyUnits) -> String {
         let degrees = units == .us ? temperatureC * 9 / 5 + 32 : temperatureC
         return "\(Int(degrees.rounded()))° and \(Int(humidityPercent.rounded()))% humidity"
@@ -50,7 +46,6 @@ protocol WaterLocationProviding {
 }
 
 protocol WaterWeatherProviding {
-    /// The hottest hour of `day`.
     func hottestHour(at location: CLLocation, on day: DateInterval) async throws -> WeatherReading
 }
 
@@ -58,7 +53,6 @@ enum WaterWeatherError: Error {
     case noWeather
 }
 
-/// Fetches today's weather at most once a day, and only where location is already allowed.
 @Observable
 final class WaterWeather {
     static let shared = WaterWeather()
@@ -88,7 +82,6 @@ final class WaterWeather {
 
     nonisolated deinit {}
 
-    /// The setting is shared between devices, but it only works on one that allows location.
     func isOn(_ profile: UserProfile) -> Bool {
         profile.adjustsWaterForWeather && permission == .allowed
     }
@@ -97,7 +90,6 @@ final class WaterWeather {
         permission = location.permission
     }
 
-    /// The only call that may show the location prompt. For the Settings switch.
     func requestPermission() async -> LocationPermission {
         permission = await location.requestPermission()
         return permission
@@ -137,13 +129,11 @@ final class WaterWeather {
             defaults.set(try JSONEncoder().encode(weather), forKey: DayWeather.defaultsKey)
             defaults.removeObject(forKey: Self.failureKey)
         } catch {
-            // Not printed: a location or weather error can name the place.
             defaults.set(date, forKey: Self.failureKey)
         }
     }
 }
 
-/// Approximate, when-in-use, one reading at a time.
 final class SystemWaterLocation: NSObject, WaterLocationProviding {
     private lazy var manager: CLLocationManager = {
         let manager = CLLocationManager()
@@ -188,7 +178,6 @@ final class SystemWaterLocation: NSObject, WaterLocationProviding {
 
 extension SystemWaterLocation: @preconcurrency CLLocationManagerDelegate {
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        // Also called when the manager is made, before anyone has answered.
         guard permission != .notAsked else { return }
         let waiters = permissionWaiters
         permissionWaiters = []
@@ -206,8 +195,6 @@ extension SystemWaterLocation: @preconcurrency CLLocationManagerDelegate {
     }
 }
 
-/// Hourly rather than daily: the daily forecast only has the lowest and highest humidity, not the one
-/// that goes with the high.
 struct WeatherKitProvider: WaterWeatherProviding {
     func hottestHour(at location: CLLocation, on day: DateInterval) async throws -> WeatherReading {
         let hours = try await WeatherService.shared.weather(
@@ -225,7 +212,6 @@ struct WeatherKitProvider: WaterWeatherProviding {
     }
 }
 
-/// Looks the weather up on return to the app, and when it's switched on.
 private struct WaterWeatherRefresher: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
 

@@ -26,8 +26,6 @@ final class HealthSourceTests: XCTestCase {
         FoodEntry(id: id, foodName: name, amountDescription: amount, calories: 270, source: source, healthKitSampleIdentifier: sampleID)
     }
 
-    // MARK: - Sample mapping
-
     func testPasaSampleMapsToManualEntryWithItsOwnID() {
         let localID = UUID()
         let updatedAt = start.addingTimeInterval(-500)
@@ -57,6 +55,16 @@ final class HealthSourceTests: XCTestCase {
         XCTAssertEqual(result.updatedAt, start.addingTimeInterval(60))
     }
 
+    func testAnUnnamedSampleIsNeverSuggestedOrImported() {
+        let unnamed = payload(metadata: [:])
+        let stored = entry(source: FoodEntrySource.healthKit, sampleID: UUID().uuidString, name: unnamed.foodName, amount: unnamed.amountDescription)
+        stored.consumedAt = start
+
+        XCTAssertTrue(FoodSuggestionService.recents(from: [stored], now: start).isEmpty)
+        XCTAssertTrue(HealthImportCandidateService.importedCandidates(from: [unnamed], existingCatalog: []).isEmpty)
+        XCTAssertTrue(HealthImportCandidateService.localFallbackCandidates(from: [stored], existingCatalog: []).isEmpty)
+    }
+
     func testInvalidLocalEntryIDIsTreatedAsForeign() {
         let result = payload(metadata: ["localEntryID": "not-a-uuid", "foodName": "Rice"])
 
@@ -64,8 +72,6 @@ final class HealthSourceTests: XCTestCase {
         XCTAssertEqual(result.id, sampleUUID)
         XCTAssertEqual(result.foodName, "Rice")
     }
-
-    // MARK: - Merge
 
     func testEqualUpdatedAtMergeKeepsManualLabelOnMislabeledEntry() {
         let id = UUID()
@@ -91,8 +97,6 @@ final class HealthSourceTests: XCTestCase {
         XCTAssertTrue(inserted[0].isFromAppleHealth)
     }
 
-    // MARK: - Repair
-
     func testRepairRelabelsPasaEntriesAndLeavesTheRestAlone() {
         let mislabeled = entry(source: FoodEntrySource.healthKit, sampleID: UUID().uuidString)
         let foreignID = UUID()
@@ -114,8 +118,6 @@ final class HealthSourceTests: XCTestCase {
         XCTAssertTrue(entry(source: FoodEntrySource.healthKit, sampleID: nil).isFromAppleHealth)
         XCTAssertFalse(entry(source: FoodEntrySource.manual, sampleID: nil).isFromAppleHealth)
     }
-
-    // MARK: - Import candidates
 
     func testLocalFallbackCandidatesIgnoreManualEntriesAndPlaceholders() {
         let foreignID = UUID()

@@ -1,7 +1,6 @@
 import SwiftUI
 import SwiftData
 
-/// Settings › Profile: the body measurements and the metabolism numbers they feed.
 struct ProfileSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(SettingsSaveController.self) private var saveController
@@ -24,6 +23,13 @@ struct ProfileSettingsView: View {
 
         Form {
             Section {
+                FillFromHealthButton { values in
+                    profile.enterBody(values.sex, \.biologicalSex)
+                    profile.enterBody(values.age, \.age)
+                    profile.enterBody(values.heightCm, \.heightCm)
+                    profile.enterBody(values.weightKg, \.weightKg)
+                }
+
                 Picker(
                     "Units",
                     selection: Binding(get: { units }, set: { storedUnits = $0.rawValue })
@@ -37,7 +43,7 @@ struct ProfileSettingsView: View {
                     "Biological Sex",
                     selection: Binding(
                         get: { profile.biologicalSex },
-                        set: { profile.biologicalSex = $0 }
+                        set: { profile.enterBody($0, \.biologicalSex) }
                     )
                 ) {
                     ForEach(BiologicalSex.allCases) { sex in
@@ -46,9 +52,9 @@ struct ProfileSettingsView: View {
                 }
 
                 BodyMeasurementRows(
-                    age: Binding(get: { profile.age }, set: { if let age = $0 { profile.age = age } }),
-                    heightCm: Binding(get: { profile.heightCm }, set: { if let cm = $0 { profile.heightCm = cm } }),
-                    weightKg: Binding(get: { profile.weightKg }, set: { if let kg = $0 { profile.weightKg = kg } }),
+                    age: Binding(get: { profile.age }, set: { profile.enterBody($0, \.age) }),
+                    heightCm: Binding(get: { profile.heightCm }, set: { profile.enterBody($0, \.heightCm) }),
+                    weightKg: Binding(get: { profile.weightKg }, set: { profile.enterBody($0, \.weightKg) }),
                     units: units
                 )
 
@@ -60,7 +66,7 @@ struct ProfileSettingsView: View {
             } header: {
                 Text("Body")
             } footer: {
-                Text("Used to estimate your daily energy needs. Activity multiplier: \(profile.activityMultiplier.formatted(.number.precision(.fractionLength(3)))).")
+                Text("Used to estimate your daily energy needs. Sex, age, height and weight stay on this device. Activity multiplier: \(profile.activityMultiplier.formatted(.number.precision(.fractionLength(3)))).")
             }
             .pasaRowBackground()
 
@@ -85,7 +91,8 @@ struct ProfileSettingsView: View {
         }
         .pasaListBackground()
         .navigationTitle("Profile")
-        .onDisappear { saveController.flush(modelContext) }
+        .onDisappear { saveController.commitNow(modelContext) }
+        .onChange(of: profile.hasEnteredBody) { _, _ in saveController.scheduleSave(modelContext) }
         .onChange(of: profile.age) { _, _ in saveController.scheduleSave(modelContext) }
         .onChange(of: profile.heightCm) { _, _ in saveController.scheduleSave(modelContext) }
         .onChange(of: profile.weightKg) { _, _ in saveController.scheduleSave(modelContext) }

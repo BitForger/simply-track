@@ -1,6 +1,5 @@
 import Foundation
 
-/// The activity choices behind `UserProfile.activityMultiplier`.
 enum ActivityLevel: String, CaseIterable, Identifiable {
     case sedentary
     case lightlyActive
@@ -30,7 +29,6 @@ enum ActivityLevel: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The level nearest a stored multiplier.
     static func closest(to multiplier: Double) -> ActivityLevel {
         allCases.min { abs($0.multiplier - multiplier) < abs($1.multiplier - multiplier) } ?? .lightlyActive
     }

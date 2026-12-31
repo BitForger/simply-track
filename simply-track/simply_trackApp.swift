@@ -1,18 +1,9 @@
-//
-//  simply_trackApp.swift
-//  simply-track
-//
-//  Created by Noah on 8/27/26.
-//
-
 import SwiftUI
 import SwiftData
+import CoreData
 import SQLite3
 
-// MARK: - Persistence Status Tracking
-/// Tracks the current data persistence mode and any associated errors.
 @Observable final class PersistenceStatus {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
     enum Mode: Equatable {
@@ -22,70 +13,64 @@ import SQLite3
 
     var mode: Mode = .localOnly
     var error: PersistenceError?
-    var isCloudKitQuotaError: Bool = false
 
-    enum PersistenceError: LocalizedError {
+    func recordUpload(error uploadError: (any Error)?) {
+        guard mode == .cloudKitBacked else { return }
+        if let uploadError {
+            if CloudStorageQuota.isExceeded(uploadError) { error = .cloudKitQuotaExceeded }
+        } else if error == .cloudKitQuotaExceeded {
+            error = nil
+        }
+    }
+
+    enum PersistenceError: LocalizedError, Equatable {
         case cloudKitQuotaExceeded
-        case cloudKitUnavailable(String)
-        case localStorageFailed(String)
+        case cloudKitUnavailable
 
         var errorDescription: String? {
             switch self {
             case .cloudKitQuotaExceeded:
-                return "iCloud Storage Full"
-            case .cloudKitUnavailable(let details):
-                return "CloudKit Unavailable: \(details)"
-            case .localStorageFailed(let details):
-                return "Local Storage Error: \(details)"
-            }
-        }
-
-        var failureReason: String? {
-            switch self {
-            case .cloudKitQuotaExceeded:
-                return "You don't have enough iCloud storage space. Free up space in iCloud Settings, then relaunch the app."
+                "iCloud is full. New changes stay on this device until there's room."
             case .cloudKitUnavailable:
-                return "CloudKit sync is unavailable. Data is stored locally on this device."
-            case .localStorageFailed(let details):
-                return details
-            }
-        }
-
-        var recoverySuggestion: String? {
-            switch self {
-            case .cloudKitQuotaExceeded:
-                return "Delete files or photos from iCloud, or upgrade your iCloud storage plan."
-            case .cloudKitUnavailable:
-                return "You can keep using the app locally, or turn CloudKit sync back on in Settings after checking your iCloud account settings."
-            case .localStorageFailed:
-                return "Try restarting the app. If the problem persists, contact support."
+                "Pasa couldn't open iCloud. New changes stay on this device, and it tries again the next time you open Pasa."
             }
         }
     }
 }
 
-/// The app's model container. It can be rebuilt with iCloud sync on while the app runs; views that
-/// read the store are keyed on `generation` so they remount against the new container.
 @MainActor
 @Observable
 final class AppPersistence {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
     let status = PersistenceStatus()
     private(set) var container: ModelContainer
     private(set) var generation = 0
+    @ObservationIgnored private var uploadObserver: (any NSObjectProtocol)?
 
     init() {
+        uploadObserver = Self.observeUploads(status)
         container = simply_trackApp.createModelContainer(persistenceStatus: status)
     }
 
-    /// Reopens the same store with iCloud sync. If that fails, the current container stays as it is.
-    /// This never runs the launch recovery, which removes SQLite sidecar files and so must not run
-    /// while a container has the store open.
+    private static func observeUploads(_ status: PersistenceStatus) -> any NSObjectProtocol {
+        NotificationCenter.default.addObserver(
+            forName: NSPersistentCloudKitContainer.eventChangedNotification,
+            object: nil,
+            queue: .main
+        ) { [weak status] notification in
+            let event = notification.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
+            guard let event = event as? NSPersistentCloudKitContainer.Event,
+                  event.type == .export, event.endDate != nil else { return }
+            let error = event.error
+            MainActor.assumeIsolated { status?.recordUpload(error: error) }
+        }
+    }
+
     @discardableResult
     func enableCloudSync() -> Bool {
         if status.mode != .cloudKitBacked {
+            guard !StoreLayout.needsSplit(in: simply_trackApp.appSupportURL) else { return false }
             do {
                 try container.mainContext.save()
                 container = try simply_trackApp.makeCloudKitContainer()
@@ -95,7 +80,6 @@ final class AppPersistence {
             }
             status.mode = .cloudKitBacked
             status.error = nil
-            status.isCloudKitQuotaError = false
             generation += 1
         }
         UserDefaults.standard.set(true, forKey: simply_trackApp.cloudKitPersistenceEnabledKey)
@@ -109,7 +93,6 @@ struct simply_trackApp: App {
 
     fileprivate static let cloudKitPersistenceEnabledKey = "useCloudKitPersistence"
 
-    /// Decided here, before any view can write to the store or to UserDefaults.
     private let needsSetup: Bool
 
     init() {
@@ -119,19 +102,11 @@ struct simply_trackApp: App {
         needsSetup = OnboardingGate.evaluate(context: persistence.container.mainContext) == .show
     }
 
-    private static let appSupportURL = URL.applicationSupportDirectory
-    private static let persistentStoreBaseName = "default.store"
+    fileprivate static let appSupportURL = URL.applicationSupportDirectory
+    private static let storeNames = [StoreLayout.localStoreName, StoreLayout.syncedStoreName]
     private static let backupDirectoryName = "StoreBackups"
-    private static let maxRetainedBackups = 3
+    private static let maxRetainedBackups = 6
     private static let maxBackupAgeDays = 30
-
-    private static var persistentStoreURLs: [URL] {
-        [
-            appSupportURL.appendingPathComponent(persistentStoreBaseName),
-            appSupportURL.appendingPathComponent("\(persistentStoreBaseName)-shm"),
-            appSupportURL.appendingPathComponent("\(persistentStoreBaseName)-wal")
-        ]
-    }
 
     private static func ensureAppSupportDirectoryExists() {
         do {
@@ -140,16 +115,17 @@ struct simply_trackApp: App {
                 withIntermediateDirectories: true
             )
         } catch {
-            // Keep startup resilient; persistent store setup handles failure explicitly.
             print("Warning: Could not ensure Application Support directory: \(error)")
         }
     }
 
-    /// Creates a transactionally consistent SQLite snapshot and prunes old backups.
-    /// This should only be invoked for major events (e.g. store recovery paths), not every launch.
-    private static func backupPersistentStoreIfPresent(reason: String) {
+    private static func backUpStores(reason: String) {
+        storeNames.forEach { backUpStore(named: $0, reason: reason) }
+    }
+
+    private static func backUpStore(named storeName: String, reason: String) {
         let fileManager = FileManager.default
-        let primaryStoreURL = appSupportURL.appendingPathComponent(persistentStoreBaseName)
+        let primaryStoreURL = appSupportURL.appendingPathComponent(storeName)
         guard fileManager.fileExists(atPath: primaryStoreURL.path) else { return }
 
         let backupDirectory = appSupportURL.appendingPathComponent(backupDirectoryName, isDirectory: true)
@@ -159,7 +135,7 @@ struct simply_trackApp: App {
             try pruneBackups(in: backupDirectory, fileManager: fileManager)
 
             let timestamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
-            let backupName = "\(persistentStoreBaseName).\(reason).\(timestamp).sqlite"
+            let backupName = "\(storeName).\(reason).\(timestamp).sqlite"
             let backupURL = backupDirectory.appendingPathComponent(backupName)
 
             if fileManager.fileExists(atPath: backupURL.path) {
@@ -174,7 +150,7 @@ struct simply_trackApp: App {
         }
     }
 
-    private static func createSQLiteSnapshot(from sourceURL: URL, to destinationURL: URL) throws {
+    static func createSQLiteSnapshot(from sourceURL: URL, to destinationURL: URL) throws {
         var sourceDB: OpaquePointer?
         var destinationDB: OpaquePointer?
 
@@ -183,12 +159,14 @@ struct simply_trackApp: App {
             throw sqliteError(resultCode: sourceOpenResult, database: sourceDB, context: "opening source store")
         }
         defer { sqlite3_close(sourceDB) }
+        sqlite3_busy_timeout(sourceDB, StoreLayout.lockWaitMilliseconds)
 
         let destinationOpenResult = sqlite3_open_v2(destinationURL.path, &destinationDB, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil)
         guard destinationOpenResult == SQLITE_OK, let destinationDB else {
             throw sqliteError(resultCode: destinationOpenResult, database: destinationDB, context: "opening backup destination")
         }
         defer { sqlite3_close(destinationDB) }
+        sqlite3_busy_timeout(destinationDB, StoreLayout.lockWaitMilliseconds)
 
         guard let backupHandle = sqlite3_backup_init(destinationDB, "main", sourceDB, "main") else {
             throw sqliteError(resultCode: sqlite3_errcode(destinationDB), database: destinationDB, context: "initializing sqlite backup")
@@ -211,7 +189,6 @@ struct simply_trackApp: App {
         let now = Date()
         let maxAgeInterval = TimeInterval(maxBackupAgeDays * 24 * 60 * 60)
 
-        // Remove backups older than the age cap first.
         for backupURL in backupURLs {
             let values = try backupURL.resourceValues(forKeys: [.contentModificationDateKey])
             let modifiedDate = values.contentModificationDate ?? .distantPast
@@ -220,7 +197,6 @@ struct simply_trackApp: App {
             }
         }
 
-        // Re-list after age pruning, then enforce max count by deleting oldest first.
         var retained = try fileManager.contentsOfDirectory(
             at: backupDirectory,
             includingPropertiesForKeys: [.contentModificationDateKey],
@@ -250,10 +226,13 @@ struct simply_trackApp: App {
         )
     }
 
-    /// Removes SQLite sidecar files that can prevent a healthy local store from opening after a failed launch.
-    private static func removePersistentStoreSidecars() {
+    private static func removePersistentStoreSidecars(isSplit: Bool) {
         let fileManager = FileManager.default
-        for storeURL in persistentStoreURLs where storeURL.lastPathComponent != persistentStoreBaseName {
+        let broken = isSplit
+            ? storeNames.filter { !StoreLayout.opensAlone($0, in: appSupportURL) }
+            : [StoreLayout.localStoreName]
+        let sidecars = broken.flatMap { ["\($0)-shm", "\($0)-wal"] }
+        for storeURL in sidecars.map({ appSupportURL.appendingPathComponent($0) }) {
             if fileManager.fileExists(atPath: storeURL.path) {
                 do {
                     try fileManager.removeItem(at: storeURL)
@@ -265,81 +244,58 @@ struct simply_trackApp: App {
         }
     }
 
-    /// Detects if an error is due to CloudKit storage quota being exceeded.
-    private static func isCloudKitQuotaError(_ error: Error) -> Bool {
-        let nsError = error as NSError
-        // CloudKit error codes: https://developer.apple.com/documentation/cloudkit/ckerrorcode
-        // 5 = quotaExceeded (within a specific operation)
-        // 10 = limitExceeded (general quota exceeded)
-        let isQuotaCode = nsError.code == 5 || nsError.code == 10
-        let isCloudKitDomain = nsError.domain == "CKErrorDomain" || nsError.domain == "com.apple.cloudkit.error"
-        return isQuotaCode && isCloudKitDomain
-    }
-
     private static var isCloudKitPersistenceEnabled: Bool {
         UserDefaults.standard.bool(forKey: cloudKitPersistenceEnabledKey)
     }
 
-    /// The store stays in the app's own Application Support. The default, `.automatic`, moves it into the
-    /// App Group once the app has one, which would open an empty store in place of the user's history.
-    static func storeConfiguration(
-        schema: Schema,
-        cloudKitDatabase: ModelConfiguration.CloudKitDatabase
-    ) -> ModelConfiguration {
-        ModelConfiguration(
-            schema: schema,
-            isStoredInMemoryOnly: false,
-            groupContainer: .none,
-            cloudKitDatabase: cloudKitDatabase
-        )
-    }
-
     fileprivate static func makeCloudKitContainer() throws -> ModelContainer {
-        let schema = Schema(SimplyTrackSchemaV8.models)
-        let configuration = storeConfiguration(schema: schema, cloudKitDatabase: .automatic)
-        return try ModelContainer(for: schema, configurations: [configuration])
+        try StoreLayout.container(in: appSupportURL, cloudKitDatabase: .automatic)
     }
 
-    /// Creates and returns a ModelContainer, updating persistenceStatus for the active storage mode.
+    private static func splitStoreIfNeeded() -> Bool {
+        guard StoreLayout.needsSplit(in: appSupportURL) else { return true }
+        backUpStore(named: StoreLayout.localStoreName, reason: "pre-split")
+        do {
+            try StoreLayout.split(in: appSupportURL)
+            return true
+        } catch {
+            print("ERROR: Could not split the store. Using it whole, on this device only: \(error)")
+            return false
+        }
+    }
+
     fileprivate static func createModelContainer(persistenceStatus: PersistenceStatus) -> ModelContainer {
         print("DEBUG: Initializing SimplyTrack app with SwiftData")
         Self.ensureAppSupportDirectoryExists()
 
-        let schema = Schema(SimplyTrackSchemaV8.models)
         let useCloudKit = isCloudKitPersistenceEnabled
+        let isSplit = splitStoreIfNeeded()
 
-        let localPersistentConfiguration = storeConfiguration(schema: schema, cloudKitDatabase: .none)
+        func makeLocalContainer() throws -> ModelContainer {
+            isSplit
+                ? try StoreLayout.container(in: appSupportURL, cloudKitDatabase: .none)
+                : try StoreLayout.unsplitContainer(in: appSupportURL)
+        }
 
-        if useCloudKit {
+        if useCloudKit, isSplit {
             do {
                 print("INFO: Attempting to initialize CloudKit-backed SwiftData store")
                 let container = try makeCloudKitContainer()
                 persistenceStatus.mode = .cloudKitBacked
                 persistenceStatus.error = nil
-                persistenceStatus.isCloudKitQuotaError = false
                 print("INFO: Successfully initialized CloudKit-backed store")
                 return container
             } catch {
-                let isQuotaError = Self.isCloudKitQuotaError(error)
-                persistenceStatus.isCloudKitQuotaError = isQuotaError
-
-                if isQuotaError {
-                    print("ERROR: CloudKit storage quota exceeded: \(error)")
-                    persistenceStatus.error = .cloudKitQuotaExceeded
-                } else {
-                    print("WARNING: Failed to open CloudKit-backed SwiftData store: \(error)")
-                    persistenceStatus.error = .cloudKitUnavailable(error.localizedDescription)
-                }
+                print("WARNING: Failed to open CloudKit-backed SwiftData store: \(error)")
+                persistenceStatus.error = CloudStorageQuota.isExceeded(error)
+                    ? .cloudKitQuotaExceeded
+                    : .cloudKitUnavailable
             }
         }
 
-        // Local on-disk store is the default and the fallback when CloudKit is off or unavailable.
         do {
             print("INFO: Attempting to initialize local-only persistent SwiftData store")
-            let container = try ModelContainer(
-                for: schema,
-                configurations: [localPersistentConfiguration]
-            )
+            let container = try makeLocalContainer()
             persistenceStatus.mode = .localOnly
             if !useCloudKit {
                 persistenceStatus.error = nil
@@ -350,27 +306,22 @@ struct simply_trackApp: App {
             print("ERROR: Failed to open local persistent SwiftData store: \(error)")
 
             print("INFO: Capturing store backup before local recovery cleanup")
-            Self.backupPersistentStoreIfPresent(reason: "pre-recovery")
+            Self.backUpStores(reason: "pre-recovery")
 
             print("INFO: Attempting to recover local store by clearing stale SQLite sidecar files")
-            Self.removePersistentStoreSidecars()
+            Self.removePersistentStoreSidecars(isSplit: isSplit)
 
             do {
-                let recoveredContainer = try ModelContainer(
-                    for: schema,
-                    configurations: [localPersistentConfiguration]
-                )
+                let recoveredContainer = try makeLocalContainer()
                 persistenceStatus.mode = .localOnly
                 if !useCloudKit {
                     persistenceStatus.error = nil
                 }
-                persistenceStatus.isCloudKitQuotaError = false
                 print("INFO: Successfully recovered local-only persistent store after cleanup")
                 return recoveredContainer
             } catch {
                 print("ERROR: Local persistent store recovery failed: \(error)")
                 persistenceStatus.mode = .localOnly
-                persistenceStatus.error = .localStorageFailed(error.localizedDescription)
                 preconditionFailure("Could not create a persistent ModelContainer after local storage recovery failure: \(error)")
             }
         }

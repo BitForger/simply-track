@@ -1,64 +1,97 @@
 import Foundation
 import SwiftData
 
-/// Writes a finished or skipped setup to the store.
 @MainActor
 enum OnboardingCompletion {
+    typealias Save = (ModelContext) throws -> Void
+
     static func finishFirstRun(
         _ model: OnboardingFlowModel,
         skipped: Bool,
         context: ModelContext,
         defaults: UserDefaults = .standard,
-        now: Date = .now
-    ) {
+        now: Date = .now,
+        save: Save = { try $0.save() }
+    ) throws {
         let current = ProfileStore.current(in: context)
-        // A new install has nothing in it, so entered data here arrived from iCloud during setup.
-        let arrivedFromElsewhere = ProfileStore.hasOwnData(current)
+        let hasEarlierData = ProfileStore.hasOwnData(current)
 
-        if !arrivedFromElsewhere {
-            if skipped {
-                model.commitSkip(to: current)
-            } else {
-                model.commit(to: current)
+        try apply(in: context, save: save) {
+            if !hasEarlierData {
+                if skipped {
+                    model.commitSkip(to: current)
+                } else {
+                    model.commit(to: current)
+                }
+            } else if !skipped {
+                let profile = UserProfile(useHealthSync: false)
+                context.insert(profile)
+                model.commit(to: profile)
             }
-        } else if !skipped {
-            // Keep what arrived and add the answers beside it.
-            let profile = UserProfile(useHealthSync: false)
-            context.insert(profile)
-            model.commit(to: profile)
         }
-        save(context)
+        if !skipped {
+            SettingsSync.recordSetup(at: now, defaults: defaults)
+        }
 
         defaults.set(model.units.rawValue, forKey: BodyUnits.defaultsKey)
-        defaults.set(skipped && !arrivedFromElsewhere, forKey: OnboardingGate.startingTargetKey)
+        defaults.set(skipped && !hasEarlierData, forKey: OnboardingGate.startingTargetKey)
         FirstUseDay.record(now, defaults: defaults)
         OnboardingGate.markDone(defaults: defaults)
     }
 
-    /// Run Setup Again and Personalize Target, on a profile that exists.
     static func finishAgain(
         _ model: OnboardingFlowModel,
         context: ModelContext,
-        defaults: UserDefaults = .standard
-    ) {
-        model.commit(to: ProfileStore.current(in: context))
-        save(context)
+        defaults: UserDefaults = .standard,
+        save: Save = { try $0.save() }
+    ) throws {
+        let profile = ProfileStore.current(in: context)
+        try apply(in: context, save: save) { model.commit(to: profile) }
 
         defaults.set(model.units.rawValue, forKey: BodyUnits.defaultsKey)
         defaults.set(false, forKey: OnboardingGate.startingTargetKey)
     }
 
-    /// Whether a restore has brought enough back to show Home.
-    static func restoreHasArrived(profiles: [UserProfile], hasEntries: Bool) -> Bool {
-        hasEntries && profiles.contains { $0.hasCompletedQuickStart || $0.dailyCalorieTarget > 0 }
+    static func adoptRestoredSettings(context: ModelContext, defaults: UserDefaults = .standard) -> UserProfile {
+        let profile = ProfileStore.current(in: context)
+        SettingsSync.reconcile(in: context, defaults: defaults)
+        return profile
     }
 
-    private static func save(_ context: ModelContext) {
+    static func finishRestore(
+        _ model: OnboardingFlowModel?,
+        context: ModelContext,
+        defaults: UserDefaults = .standard,
+        now: Date = .now,
+        save: Save = { try $0.save() }
+    ) throws {
+        let profile = ProfileStore.current(in: context)
+        try apply(in: context, save: save) {
+            if let model {
+                model.commit(to: profile)
+            } else {
+                OnboardingFlowModel(mode: .firstRun).commitSkip(to: profile)
+            }
+        }
+
+        if let model {
+            defaults.set(model.units.rawValue, forKey: BodyUnits.defaultsKey)
+        }
+        defaults.set(model == nil, forKey: OnboardingGate.startingTargetKey)
+        defaults.set(true, forKey: OnboardingGate.asksForBodyKey)
+        FirstUseDay.record(now, defaults: defaults)
+        OnboardingGate.markDone(defaults: defaults)
+    }
+
+    private static func apply(in context: ModelContext, save: Save, _ answers: () -> Void) throws {
+        try save(context)
+        answers()
         do {
-            try context.save()
+            try save(context)
         } catch {
-            // The main context autosaves, so the answers get another chance.
-            print("Warning: Could not save setup: \(error)")
+            context.rollback()
+            _ = try? context.fetch(FetchDescriptor<UserProfile>())
+            throw error
         }
     }
 }

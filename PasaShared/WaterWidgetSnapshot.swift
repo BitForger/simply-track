@@ -1,17 +1,13 @@
 import Foundation
 
-/// What the app last told the widgets. Volumes are millilitres.
 nonisolated struct WaterWidgetSnapshot: Codable, Equatable {
     var isEnabled: Bool
-    /// Start of the day `totalMl` and `targetMl` belong to.
     var day: Date
     var totalMl: Double
     var targetMl: Double
-    /// The target without that day's activity, for the days after.
     var baseTargetMl: Double
     var quickAmounts: [Double]
     var usesUSUnits: Bool
-    /// Entries already counted in `totalMl`, so a log still in the inbox isn't counted twice.
     var importedIDs: [UUID]
 
     var units: BodyUnits { usesUSUnits ? .us : .metric }

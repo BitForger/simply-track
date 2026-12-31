@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The icon for the Apple Health sync row.
 struct SyncPhaseIcon: View {
     let phase: HealthSyncPhase
 
@@ -22,7 +21,6 @@ struct SyncPhaseIcon: View {
     }
 }
 
-/// Opened from the Sync row on Home: Apple Health status, a sync action and iCloud state.
 struct SyncDetailsView: View {
     @Environment(PersistenceStatus.self) private var persistenceStatus
     @AppStorage("useCloudKitPersistence") private var useCloudKitPersistence = false
@@ -154,13 +152,13 @@ struct SyncDetailsView: View {
             .pasaRowBackground()
 
             LabeledContent("Storage") {
-                Text(persistenceStatus.mode == .cloudKitBacked ? "iCloud" : "This device only")
+                Text(persistenceStatus.mode == .cloudKitBacked ? "This device and iCloud" : "This device only")
             }
             .pasaRowBackground()
         } header: {
             Text("iCloud")
         } footer: {
-            Text("iCloud changes apply after you relaunch Pasa.")
+            Text("iCloud syncs dishes, Your Foods, targets and settings. Meals, water and body details are never sent. Turning it on or off applies after you relaunch Pasa.")
         }
     }
 }

@@ -1,8 +1,6 @@
 import Foundation
 
-/// Text for the Home Sync row and the Sync details page.
 enum SyncStatusFormatter {
-    /// The trailing value of the Home row: a time today, "Yesterday", or a short date.
     static func homeValue(
         for phase: HealthSyncPhase,
         now: Date,
@@ -26,7 +24,6 @@ enum SyncStatusFormatter {
         }
     }
 
-    /// "Today, 9:24", "Yesterday, 21:10", "Dec 18, 21:10" or "Never".
     static func lastSyncedText(
         _ date: Date?,
         now: Date,

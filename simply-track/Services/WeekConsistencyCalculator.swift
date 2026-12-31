@@ -1,19 +1,11 @@
-//
-//  WeekConsistencyCalculator.swift
-//  simply-track
-//
-
 import Foundation
 
-/// How a finished day compares with its limit.
 enum DayStatus: Equatable {
     case onTarget
     case over
     case notLogged
 }
 
-/// How the week stands against its target. There is no "below" state: being under the weekly
-/// target mid-week is never a warning.
 enum WeekState: Equatable {
     case fine
     case headingOver
@@ -21,41 +13,22 @@ enum WeekState: Equatable {
 }
 
 struct WeekConsistency: Equatable {
-    /// Seven entries, Sunday first. nil for today and the days after it: today is not judged until it's over.
     let dayStatuses: [DayStatus?]
-    /// Completed days that were logged and stayed within their limit.
     let onTargetDays: Int
-    /// Completed days with at least one entry.
     let loggedCompletedDays: Int
-    /// Completed days (Sunday = 0) with nothing logged.
     let notLoggedDays: [Int]
     let weekState: WeekState
-    /// Where the week ends if today ends at least at its limit and every later day follows the plan.
     let projection: Double
-    /// What fits each day for today and the rest of the week, against the week's bonus-adjusted target.
     let fitPerDay: Double
-    /// Today's daily target plus today's burn bonus.
     let todayLimit: Double
-    /// False when a target is zero or negative. There is nothing to judge against, so the UI stays quiet.
     let hasTargets: Bool
 
-    /// `fitPerDay` rounded to the nearest 10 for copy, never below zero.
     var fitPerDayRounded: Int { Int((max(0, fitPerDay) / 10).rounded()) * 10 }
 }
 
 enum WeekConsistencyCalculator {
-    /// Share of the week's target the projection may exceed before the week counts as heading over.
     static let projectionBand = 0.05
 
-    /// - Parameters:
-    ///   - dayTotals: seven totals, Sunday first. Days that haven't happened yet (and unlogged days) count as 0.
-    ///   - loggedDays: indexes of days with at least one entry.
-    ///   - todayIndex: Sunday = 0 … Saturday = 6.
-    ///   - dailyTarget: the base daily target, without burn bonus.
-    ///   - weeklyTarget: the base weekly target. It isn't forced to 7 × the daily target.
-    ///   - dayBonuses: the burn bonus earned on each day, Sunday first. Missing entries count as 0.
-    ///   - firstTrackedIndex: the day this device started using Pasa, if it was this week. Earlier days
-    ///     with nothing logged aren't counted as missed.
     static func summarize(
         dayTotals: [Double],
         loggedDays: Set<Int>,
@@ -114,8 +87,6 @@ enum WeekConsistencyCalculator {
             }
         }
 
-        // Future days are planned at the daily target, or at the weekly share when that is tighter,
-        // so following your own targets never raises a warning on its own.
         let planPerDay = min(dailyTarget, weeklyTarget / 7)
         let projection = pastTotal + max(todayTotal, todayLimit) + Double(daysAfterToday) * planPerDay
         let weekTotal = pastTotal + todayTotal

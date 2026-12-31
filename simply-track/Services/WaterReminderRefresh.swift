@@ -1,12 +1,10 @@
 import Foundation
 import SwiftData
 
-/// Plans the water reminders again from what's in the store, and logs from a reminder's buttons.
 enum WaterReminderRefresh {
     private static let activityDayKey = "waterReminderActivityDay"
     private static let activityCaloriesKey = "waterReminderActivityCalories"
 
-    /// Kept so a launch from a notification button, which reads no Health data, plans with the same target.
     static func recordActiveCalories(_ calories: Double, now: Date = .now, defaults: UserDefaults = .standard) {
         guard calories > 0 else { return }
         defaults.set(Calendar.current.startOfDay(for: now), forKey: activityDayKey)
@@ -19,7 +17,6 @@ enum WaterReminderRefresh {
         return defaults.double(forKey: activityCaloriesKey)
     }
 
-    /// Nil when there's no profile or water isn't tracked.
     static func input(
         context: ModelContext,
         now: Date = .now,
@@ -46,7 +43,6 @@ enum WaterReminderRefresh {
         )
     }
 
-    /// Only a toggle or a button may pass `promptIfNeeded`.
     @discardableResult
     static func refresh(
         context: ModelContext,
@@ -61,7 +57,6 @@ enum WaterReminderRefresh {
         )
     }
 
-    /// A tap on "Log 250 mL". Returns false, logging nothing, for any other action or with water off.
     @discardableResult
     static func handleAction(
         _ actionIdentifier: String,
@@ -74,7 +69,6 @@ enum WaterReminderRefresh {
         guard let milliliters = WaterReminderAction.milliliters(fromIdentifier: actionIdentifier),
               input(context: context, now: now, defaults: defaults) != nil else { return false }
 
-        // Widget logs may still be waiting, and the plan should count them.
         widgets.importPending(into: context, now: now)
         context.insert(WaterEntry(milliliters: milliliters, consumedAt: now, updatedAt: now))
         do {

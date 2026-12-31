@@ -1,6 +1,5 @@
 import Foundation
 
-/// Rules for the food fields of the Add Entry and Edit Entry forms.
 struct FoodEntryFormValidation {
     static let minCalories = 1.0
     static let maxCalories = 10000.0
@@ -8,14 +7,12 @@ struct FoodEntryFormValidation {
     let name: String
     let amount: String
     let caloriesText: String
-    /// Whether a form with all three fields empty still says what's missing.
     var allowsBlankHint = false
 
     var parsedCalories: Double? {
         Double(trimmed(caloriesText))
     }
 
-    /// The calories to save, or nil if they're missing or out of range.
     var validCalories: Double? {
         guard let calories = parsedCalories,
               calories >= Self.minCalories,
@@ -27,7 +24,6 @@ struct FoodEntryFormValidation {
         !trimmed(name).isEmpty && !trimmed(amount).isEmpty && validCalories != nil
     }
 
-    /// What's wrong with the calories that were typed.
     var caloriesMessage: String? {
         guard !trimmed(caloriesText).isEmpty else { return nil }
         guard let calories = parsedCalories else { return "Enter a numeric calorie value." }
@@ -36,7 +32,6 @@ struct FoodEntryFormValidation {
         return nil
     }
 
-    /// Why Save is disabled, when the reason is an empty field.
     var missingFieldsMessage: String? {
         let missing = (
             name: trimmed(name).isEmpty,

@@ -1,20 +1,16 @@
 import SwiftUI
 
-/// Home's water card: today's total against the target and one-tap amounts.
 struct WaterCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// Millilitres.
     let total: Double
-    /// Millilitres.
     let target: Double
     let units: BodyUnits
     let onLog: (Double) -> Void
     let onOther: () -> Void
 
     var body: some View {
-        // Compared as shown, so "98 of 98 fl oz" never reads as still short.
         let shownTotal = WaterVolume.displayValue(milliliters: total, units: units)
         let remaining = WaterVolume.displayValue(milliliters: target, units: units) - shownTotal
 
@@ -69,7 +65,6 @@ struct WaterCard: View {
                 .background(Color.pasaWater.opacity(0.12), in: Capsule())
                 .contentShape(Capsule())
         }
-        // Keeps each button's tap separate from the list row's.
         .buttonStyle(.plain)
     }
 }

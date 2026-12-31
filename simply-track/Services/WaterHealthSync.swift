@@ -2,25 +2,26 @@ import Combine
 import SwiftData
 import SwiftUI
 
-/// Apple Health sync for water: pulls what's recent, then pushes each of Pasa's entries that has no
-/// up-to-date sample. Every write runs in order. It never asks for permission.
 final class WaterHealthSync {
-    // See "Main-actor classes" in AGENTS.md.
     nonisolated deinit {}
 
-    /// The same lookback as meals.
     static let pullDays = 2
-    /// Longer, so widget and reminder logs still reach Health after some days away.
     static let pushDays = 14
 
     private let store: any WaterHealthStore
     private let queue = FoodEntryHealthQueue()
-    private var deletedIDs = Set<UUID>()
-    /// Edited entries, pushed even when the edit moved them out of the push window.
+    private let anchors: HealthAnchorStore
+    private var deletedIDs: DeletedEntryIDs
     private var changedIDs = Set<UUID>()
 
-    init(store: any WaterHealthStore = HealthKitWaterStore()) {
+    init(
+        store: any WaterHealthStore = HealthKitWaterStore(),
+        anchors: HealthAnchorStore = HealthAnchorStore(),
+        defaults: UserDefaults = .standard
+    ) {
         self.store = store
+        self.anchors = anchors
+        deletedIDs = DeletedEntryIDs(key: "deletedWaterIDs", defaults: defaults)
     }
 
     func markChanged(_ id: UUID) {
@@ -39,19 +40,16 @@ final class WaterHealthSync {
             do {
                 try await run(context: context, now: now)
             } catch {
-                // A locked phone can't be read. The next sync catches up.
                 print("Warning: Could not sync water with Apple Health: \(error)")
             }
         }
     }
 
-    /// Call with the entries about to be deleted. Another app's sample can't be deleted from Pasa, so
-    /// as with meals it isn't remembered and the next pull brings it back.
     @discardableResult
     func delete(_ entries: [WaterEntry]) -> Task<Void, Never>? {
         let ids = Set(entries.filter { $0.source != FoodEntrySource.healthKit }.map(\.id))
         guard !ids.isEmpty else { return nil }
-        deletedIDs.formUnion(ids)
+        deletedIDs.insert(ids)
         changedIDs.subtract(ids)
 
         return queue.enqueue { [self] in
@@ -72,11 +70,12 @@ final class WaterHealthSync {
         let pullStart = Calendar.current.date(byAdding: .day, value: -Self.pullDays, to: today) ?? today
         let pushStart = Calendar.current.date(byAdding: .day, value: -Self.pushDays, to: today) ?? today
 
+        try await applyChanges(context: context)
         let remote = Self.latestByID(try await store.samples(from: pushStart, to: now))
-        // Read the store after the await, so nothing is merged into a stale copy.
         let entries = WaterTargetCalculator.unique(try context.fetch(FetchDescriptor<WaterEntry>()))
         let recent = remote.values.filter { $0.consumedAt >= pullStart && !deletedIDs.contains($0.id) }
         Self.merge(recent, into: entries, insert: context.insert)
+        try context.save()
 
         guard access == .granted else { return }
         let changed = changedIDs
@@ -91,12 +90,33 @@ final class WaterHealthSync {
         changedIDs.subtract(changed)
     }
 
+    private func applyChanges(context: ModelContext) async throws {
+        let anchor = anchors.load(.water)
+        let changes = try await store.changes(since: anchor)
+
+        let own = Self.latestByID(changes.added.filter { $0.source == FoodEntrySource.manual && !deletedIDs.contains($0.id) })
+        Self.merge(own.values, into: try context.fetch(FetchDescriptor<WaterEntry>()), insert: context.insert)
+
+        let candidates = HealthDeletions.candidates(
+            among: try context.fetch(FetchDescriptor<WaterEntry>()).map { ($0.id, $0.healthKitSampleIdentifier) },
+            deletedSampleIDs: changes.deletedSampleIDs,
+            hasEarlierAnchor: anchor != nil
+        )
+        if !candidates.isEmpty {
+            let gone = candidates.subtracting(try await store.entriesWithSamples(among: candidates))
+            try context.fetch(FetchDescriptor<WaterEntry>())
+                .filter { gone.contains($0.id) }
+                .forEach(context.delete)
+        }
+
+        try context.save()
+        anchors.save(changes.anchor, for: .water)
+    }
+
     static func latestByID(_ payloads: [WaterSamplePayload]) -> [UUID: WaterSamplePayload] {
         Dictionary(payloads.map { ($0.id, $0) }) { $1.updatedAt >= $0.updatedAt ? $1 : $0 }
     }
 
-    /// Pasa's own entries with no sample, or an older one. Another app's water is never written back,
-    /// which would count it twice in Health.
     static func needingPush(local: [WaterSamplePayload], remote: [UUID: WaterSamplePayload]) -> [WaterSamplePayload] {
         local.filter { entry in
             guard entry.source != FoodEntrySource.healthKit, entry.milliliters > 0 else { return false }
@@ -105,9 +125,8 @@ final class WaterHealthSync {
         }
     }
 
-    /// The newer `updatedAt` wins; a sample with no entry becomes one.
     static func merge(
-        _ samples: [WaterSamplePayload],
+        _ samples: some Collection<WaterSamplePayload>,
         into entries: [WaterEntry],
         insert: (WaterEntry) -> Void
     ) {
@@ -127,7 +146,11 @@ final class WaterHealthSync {
                 continue
             }
 
-            guard sample.updatedAt.timeIntervalSince(entry.updatedAt) > 0.001 else { continue }
+            let difference = sample.updatedAt.timeIntervalSince(entry.updatedAt)
+            if abs(difference) <= 0.001, entry.healthKitSampleIdentifier != sample.healthKitSampleIdentifier {
+                entry.healthKitSampleIdentifier = sample.healthKitSampleIdentifier
+            }
+            guard difference > 0.001 else { continue }
             entry.milliliters = sample.milliliters
             entry.consumedAt = sample.consumedAt
             entry.updatedAt = sample.updatedAt
@@ -140,7 +163,6 @@ extension Notification.Name {
     static let waterHealthAccessRequested = Notification.Name("waterHealthAccessRequested")
 }
 
-/// Syncs on launch, on return to the app and whenever recent water changes, however it was logged.
 private struct WaterHealthSyncModifier: ViewModifier {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase

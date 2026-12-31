@@ -6,8 +6,6 @@ import SwiftData
 final class OnboardingFoundationTests: XCTestCase {
     private let posix = Locale(identifier: "en_US")
 
-    // MARK: - Units
-
     func testUnitsFollowTheLocaleUnlessOverridden() {
         XCTAssertEqual(BodyUnits.resolve(nil, locale: Locale(identifier: "en_US")), .us)
         XCTAssertEqual(BodyUnits.resolve("", locale: Locale(identifier: "de_DE")), .metric)
@@ -40,8 +38,6 @@ final class OnboardingFoundationTests: XCTestCase {
         XCTAssertEqual(WeightLossPace.onePoundPerWeek.title(for: .us), "Moderate (1 lb a week)")
         XCTAssertEqual(WeightLossPace.allCases.map(\.dailyCalorieDeficit), [250, 500, 750, 1_000])
     }
-
-    // MARK: - First use day
 
     private var calendar: Calendar {
         var calendar = Calendar.gregorianSundayStart
@@ -112,10 +108,8 @@ final class OnboardingFoundationTests: XCTestCase {
         XCTAssertEqual(text, "Wednesday 0 calories")
     }
 
-    // MARK: - Suggested foods
-
     private func makeContext() throws -> ModelContext {
-        let schema = Schema(SimplyTrackSchemaV8.models)
+        let schema = Schema(SimplyTrackSchemaV11.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         return ModelContext(try ModelContainer(for: schema, configurations: [configuration]))
     }
@@ -146,8 +140,6 @@ final class OnboardingFoundationTests: XCTestCase {
         XCTAssertEqual(items.filter { !$0.isUserAdded }.count, 2)
         XCTAssertEqual(items.filter(\.isUserAdded).count, 2)
     }
-
-    // MARK: - iCloud check
 
     func testSlowICloudCheckCountsAsNotFound() async {
         let started = Date.now

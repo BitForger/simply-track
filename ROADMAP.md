@@ -9,7 +9,7 @@ Every feature should support at least one of these and work against none of them
 - **Simple.** Clear daily and weekly progress. No clutter, no upsells.
 - **Beautiful.** Built on iOS defaults (system lists, Dynamic Type, Liquid Glass) with Pasa's own palette.
 - **Personal.** Your targets, your foods, your dishes, and the regional foods you actually eat.
-- **Private.** Data stays on device, in iCloud, or in Apple Health. No Pasa accounts or servers.
+- **Private.** Data stays on device. Apple Health and iCloud are optional, and iCloud never gets meals, water or body details. No Pasa accounts or servers.
 
 ## Releases
 
@@ -20,19 +20,25 @@ Every feature should support at least one of these and work against none of them
 - The steam tally week bowl is added to Home's Week section.
 - The version moves to 2027.0 because App Store Connect needs a number higher than 2026.2.1.
 
-### 27.1: Dishes
+### 2027.1: Water
+
+- Opt-in water tracking with a target, reminders, a widget and Apple Health sync.
+
+### 2027.2: Dishes
 
 - A dish is a named meal with ingredients and an optional recipe.
-- Log a whole dish in one tap. Its calories come from the ingredients.
-- Needs a new SwiftData schema (V8) with a migration from V7.
+- Log a dish by the serving. Its calories come from the ingredients.
+- Dishes live in a Kitchen tab, along with Your Foods.
+- Meals and water sync through Apple Health, and dishes, foods, targets and settings through iCloud. Body details stay on the device.
+- Needs new SwiftData schemas (V9 and V10) and splits the store in two.
 
-### 27.2: Pasa Dish Format
+### 2027.3: Pasa Dish Format
 
 - An open, documented file format (`.pasa`) for dishes.
 - Share dishes with friends and family through AirDrop, Messages or anything else that can send a file.
 - The format is a standard anyone can read, write and post anywhere, not just in Pasa.
 
-### 27.3: Libraries
+### 2027.4: Libraries
 
 - Libraries are collections of dishes, such as a family's cooking or a region's common foods.
 - Food is regional. Libraries let people share the dishes they actually eat.

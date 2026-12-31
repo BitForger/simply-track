@@ -1,6 +1,5 @@
 import Foundation
 
-/// The files the app and its widgets share. The SwiftData store is not among them.
 nonisolated struct WaterWidgetStore {
     static let appGroup = "group.dev.bitforger.simplytrack"
 
@@ -8,7 +7,6 @@ nonisolated struct WaterWidgetStore {
         WaterWidgetStore(directory: FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup))
     }
 
-    /// Nil without the App Group, where everything here does nothing.
     let directory: URL?
 
     var inbox: WaterInbox {
@@ -36,7 +34,6 @@ nonisolated struct WaterWidgetStore {
         }
     }
 
-    /// Queues a drink logged outside the app. Does nothing unless the app says water is on.
     @discardableResult
     func log(milliliters: Double, now: Date = .now) -> Bool {
         guard milliliters > 0, snapshot()?.isEnabled == true else { return false }

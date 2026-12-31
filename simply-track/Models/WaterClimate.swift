@@ -1,6 +1,5 @@
 import Foundation
 
-/// A typical climate for the water target, used in place of the day's weather.
 enum WaterClimate: String, CaseIterable, Identifiable {
     case mild
     case warm

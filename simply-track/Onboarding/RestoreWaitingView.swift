@@ -1,21 +1,15 @@
 import SwiftUI
 import SwiftData
 
-/// Shown while iCloud brings the data back. It creates nothing: no profile and no Suggested foods.
 struct RestoreWaitingView: View {
-    let onFinish: () -> Void
+    let onFinish: (_ hasArrived: Bool) throws -> Void
 
-    @Query private var profiles: [UserProfile]
-    @Query private var entries: [FoodEntry]
+    @Query private var settings: [SyncedSettings]
     @State private var isSlow = false
+    @State private var showingSaveError = false
     @ScaledMetric(relativeTo: .largeTitle) private var markHeight: CGFloat = 88
 
-    private var hasArrived: Bool {
-        OnboardingCompletion.restoreHasArrived(profiles: profiles, hasEntries: !entries.isEmpty)
-    }
-
     var body: some View {
-        // Scrolls only when the largest text sizes don't fit, and stays centered otherwise.
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 16) {
@@ -26,12 +20,12 @@ struct RestoreWaitingView: View {
                             .controlSize(.large)
                     }
                     Text(isSlow
-                         ? "Still syncing. Meals will appear as they arrive."
-                         : "Bringing back your meals and targets…")
+                         ? "Still syncing. Your targets and dishes will appear as they arrive."
+                         : "Bringing back your targets and dishes…")
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     if isSlow {
-                        OnboardingPrimaryButton(title: "Continue", action: onFinish)
+                        OnboardingPrimaryButton(title: "Continue", action: { finish(hasArrived: false) })
                             .controlSize(.large)
                     }
                 }
@@ -46,8 +40,17 @@ struct RestoreWaitingView: View {
             guard !Task.isCancelled else { return }
             isSlow = true
         }
-        .onChange(of: hasArrived, initial: true) { _, arrived in
-            if arrived { onFinish() }
+        .onChange(of: settings.isEmpty, initial: true) { _, isEmpty in
+            if !isEmpty { finish(hasArrived: true) }
+        }
+        .setupSaveAlert(isPresented: $showingSaveError)
+    }
+
+    private func finish(hasArrived: Bool) {
+        do {
+            try onFinish(hasArrived)
+        } catch {
+            showingSaveError = true
         }
     }
 }

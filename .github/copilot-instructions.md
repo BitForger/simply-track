@@ -27,9 +27,9 @@ In order of importance: **reliability → cleanliness → maintainability.** Nev
 ### Cleanliness
 
 - Write idiomatic, modern Swift. Prefer clarity over compactness. No single-letter names, no abbreviations, no `self.` unless required.
-- Follow existing naming and formatting. Look at neighboring files before introducing a new style. Match `// MARK: -` usage for logical sections in longer files.
-- Keep the file header comment block (`//  FileName.swift //  pasa //  Created by ...`) pattern used throughout the project.
-- No dead code, no commented-out code, no `// TODO` left behind — either do it or track it outside the code.
+- Follow existing naming and formatting. Look at neighboring files before introducing a new style.
+- No comments in code: no documentation comments, `MARK:` labels or file headers. Reasons go into an ADR in `docs/adr/`, unfinished work into an issue (`docs/adr/0001-no-comments-in-code.md`). `python3 Scripts/comments.py lint` checks it.
+- No dead code.
 - No duplicated logic. If a calculation or merge rule exists in a service, call it; never reimplement it inline in a view.
 
 ### Maintainability
@@ -63,8 +63,8 @@ In order of importance: **reliability → cleanliness → maintainability.** Nev
 
 ## 4. SwiftData & Persistence Rules (highest-risk area)
 
-- **Active schema is `SimplyTrackSchemaV7`.** Never edit a historical schema (`V1`–`V6`) — they are frozen migration snapshots.
-- Any model change requires: a **new** `SimplyTrackSchemaVN+1` enum, a migration stage added to `SimplyTrackMigrationPlan`, and container setup in `PasaApp.swift` pointed at the new version. Lightweight vs. custom migration must be a deliberate choice, documented in code.
+- **Active schema is `SimplyTrackSchemaV11`.** Never edit a historical schema (`V1`–`V10`) — they are frozen migration snapshots.
+- Any model change requires: a **new** `SimplyTrackSchemaVN+1` enum, a migration stage added to `SimplyTrackMigrationPlan`, and container setup in `PasaApp.swift` pointed at the new version. Lightweight vs. custom migration must be a deliberate choice, recorded in an ADR in `docs/adr/`.
 - Never mutate stored properties of a shipped schema version in place.
 - All writes go through the shared `ModelContext`; save explicitly after mutations that must persist, and keep save failures observable.
 - Follow the startup resilience pattern: backup before destructive recovery, prune backups, degrade CloudKit → local gracefully. Do not add new persistence paths that bypass this.
@@ -111,3 +111,4 @@ In order of importance: **reliability → cleanliness → maintainability.** Nev
 3. New logic covered by XCTest in the existing test bundle.
 4. `AGENTS.md` / `README.md` updated if structure, schema, or behavior changed.
 5. Privacy posture unchanged (still local-first, still no third parties).
+6. `python3 Scripts/comments.py lint` passes, and new decisions are in `docs/adr/`.

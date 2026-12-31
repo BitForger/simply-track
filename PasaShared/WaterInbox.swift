@@ -1,6 +1,5 @@
 import Foundation
 
-/// Widget logs waiting for the app. Each is its own file, so two processes never overwrite one another.
 nonisolated struct WaterInbox {
     struct Log: Codable, Equatable, Identifiable {
         var id: UUID
@@ -8,7 +7,6 @@ nonisolated struct WaterInbox {
         var date: Date
     }
 
-    /// Nil without the App Group, where everything here does nothing.
     let directory: URL?
 
     func pending() -> [Log] {

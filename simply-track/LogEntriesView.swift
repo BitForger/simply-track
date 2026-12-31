@@ -1,16 +1,8 @@
-//
-//  LogEntriesView.swift
-//  simply-track
-//
-//  Created by Noah on 9/17/26.
-//
-
 import SwiftUI
 
 struct LogEntriesView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
-    // Owned here: the environment's value above this view doesn't change when its Edit button is tapped.
     @State private var editMode: EditMode = .inactive
     @State private var entryBeingEdited: FoodEntry?
     @State private var selectedEntryIDs = Set<UUID>()
@@ -19,30 +11,29 @@ struct LogEntriesView: View {
     private enum AllFoodsChoice {
         case food(FoodSuggestion)
         case newFood(String)
+        case dish(DishPortionSnapshot)
     }
 
-    // The draft outlives Edit mode, which hides the form.
     @State private var draft = FoodEntryDraft()
     @State private var isFormOpen = false
     @State private var lastLogged: LoggedEntryNotice?
-    // A snapshot, so the chips don't reorder under the user's finger as they log.
     @State private var recentFoods: [FoodSuggestion] = []
     @State private var showingAllFoods = false
     @State private var allFoodsChoice: AllFoodsChoice?
+    @State private var portionDish: DishPortionSnapshot?
     @FocusState private var focus: EntryFormField?
 
     let entries: [FoodEntry]
     let useHealthSync: Bool
-    let foodCatalog: [FoodCatalogItem]
+    let foodCatalog: [any SavedFood]
+    var dishes: [Dish] = []
     let savesNewFoodsByDefault: Bool
-    /// Today's limit with any burn bonus, or nil when there's no profile.
     let dailyLimit: Double?
     let onLog: (AddFoodEntryPayload) -> UUID
     let onUndoLog: (UUID) -> Void
     let onDeleteEntries: (IndexSet) -> Void
     let onEditEntry: (FoodEntry, EditableFoodEntryValues) -> Void
     let onLogAgain: (FoodEntry) -> Void
-    /// Empty while water isn't tracked, which hides the Water rows.
     var waterEntries: [WaterEntry] = []
     var onEditWater: (WaterEntry, Double, Date) -> Void = { _, _, _ in }
     var onDeleteWater: (UUID) -> Void = { _ in }
@@ -80,7 +71,6 @@ struct LogEntriesView: View {
         todayEntries.isEmpty && yesterdayEntries.isEmpty
     }
 
-    /// The empty state is about both days having nothing at all, water included.
     private var showsEmptyState: Bool {
         hasNoEntries && !hasWater(on: .now) && !hasWater(on: yesterdayDate)
     }
@@ -127,20 +117,31 @@ struct LogEntriesView: View {
             AllFoodsSheet(
                 catalog: foodCatalog,
                 onPick: { allFoodsChoice = .food(FoodSuggestionService.suggestion(for: $0, origin: .suggested)) },
-                onNewFood: { allFoodsChoice = .newFood($0) }
+                onNewFood: { allFoodsChoice = .newFood($0) },
+                dishes: dishes,
+                onPickDish: { allFoodsChoice = DishPortionSnapshot($0).map(AllFoodsChoice.dish) }
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
             .tint(.accentColor)
         }
+        .sheet(item: $portionDish) { dish in
+            DishPortionSheet(
+                dish: dish,
+                initialTime: draft.consumedAt,
+                todayTotal: todayCalories,
+                dailyLimit: dailyLimit,
+                onLog: logDish
+            )
+            .tint(.accentColor)
+        }
         .sheet(item: $entryBeingEdited) { entry in
             FoodEntrySheet(
-                editing: entry,
+                mode: .edit(EditableFoodEntryValues(entry), onSave: { onEditEntry(entry, $0) }),
                 foodCatalog: foodCatalog,
                 recentFoods: recentFoods,
                 todayTotal: CalorieSummaryCalculator.dailyTotal(from: entries.filter { $0.id != entry.id }, on: .now),
-                dailyLimit: dailyLimit,
-                onSave: { onEditEntry(entry, $0) }
+                dailyLimit: dailyLimit
             )
             .tint(.accentColor)
         }
@@ -183,7 +184,6 @@ struct LogEntriesView: View {
             }
         }
 #if os(iOS)
-        // The tab bar would cover Delete Selected.
         .toolbar(isEditing ? .hidden : .automatic, for: .tabBar)
 #endif
         .environment(\.editMode, $editMode)
@@ -194,7 +194,6 @@ struct LogEntriesView: View {
                 selectedEntryIDs.removeAll()
             }
         }
-        // The Edit button goes away with the last entry, so it can't be left on.
         .onChange(of: hasNoEntries) { _, isEmpty in
             if isEmpty { editMode = .inactive }
         }
@@ -207,6 +206,7 @@ struct LogEntriesView: View {
             focus: $focus,
             recents: recentFoods,
             catalog: foodCatalog,
+            dishes: dishes,
             savesByDefault: savesNewFoodsByDefault,
             todayTotal: todayCalories,
             dailyLimit: dailyLimit,
@@ -214,9 +214,13 @@ struct LogEntriesView: View {
             onAdd: addDraft,
             onLogRecent: logRecent,
             onPick: { food in
-                draft.fill(with: food)
                 focus = nil
-                setFormOpen(true)
+                if case .dish(let dishID) = food.origin {
+                    portionDish = dishes.first { $0.id == dishID }.flatMap { DishPortionSnapshot($0) }
+                } else {
+                    draft.fill(with: food)
+                    setFormOpen(true)
+                }
             },
             onShowAllFoods: {
                 focus = nil
@@ -282,7 +286,6 @@ struct LogEntriesView: View {
         }
     }
 
-    /// Shown below the form when neither Today nor Yesterday has an entry.
     private var emptyStateSection: some View {
         Section {
             ContentUnavailableView {
@@ -308,7 +311,6 @@ struct LogEntriesView: View {
         }
     }
 
-    /// A section header with the day's total on the right. Reads as "Today, 1,240 cal".
     private func dayHeader(_ title: String, total: Double, hasEntries: Bool) -> some View {
         HStack {
             Text(title)
@@ -323,7 +325,6 @@ struct LogEntriesView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Edit mode is for meals, so the row steps aside there like the form does.
     @ViewBuilder
     private func waterRow(on day: Date, title: String) -> some View {
         if !isEditing, hasWater(on: day) {
@@ -407,6 +408,15 @@ struct LogEntriesView: View {
     private func addDraft() {
         guard let payload = draft.payload(now: .now, savesByDefault: savesNewFoodsByDefault) else { return }
         record(payload)
+        clearForm()
+    }
+
+    private func logDish(_ payload: AddFoodEntryPayload) {
+        record(payload)
+        clearForm()
+    }
+
+    private func clearForm() {
         draft = FoodEntryDraft()
         focus = nil
         setFormOpen(false)
@@ -436,6 +446,8 @@ struct LogEntriesView: View {
         allFoodsChoice = nil
 
         switch choice {
+        case .dish(let dish):
+            portionDish = dish
         case .food(let food):
             draft.fill(with: food)
             setFormOpen(true)
@@ -490,7 +502,16 @@ struct EditableFoodEntryValues {
     let consumedAt: Date
 }
 
-// MARK: - Previews
+extension EditableFoodEntryValues {
+    init(_ entry: FoodEntry) {
+        self.init(
+            foodName: entry.foodName,
+            amountDescription: entry.amountDescription,
+            calories: entry.calories,
+            consumedAt: entry.consumedAt
+        )
+    }
+}
 
 #if DEBUG
 private enum LogPreviewData {
@@ -512,7 +533,7 @@ private enum LogPreviewData {
 
     static let today = [
         entry("Pandesal", "1 piece", 240, hour: 7, minute: 15),
-        entry("Health Entry", "Imported", 230, hour: 10, minute: 5, fromHealth: true),
+        entry(UnnamedHealthMeal.name, UnnamedHealthMeal.amount, 230, hour: 10, minute: 5, fromHealth: true),
         entry("Chicken adobo", "1 cup", 410, hour: 12, minute: 30)
     ]
 

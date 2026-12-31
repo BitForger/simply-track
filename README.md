@@ -9,7 +9,7 @@ Pasa is a SwiftUI calorie tracking app built on SwiftData. It focuses on fast fo
 - Profile-driven targets with selectable TDEE equations (Mifflin-St Jeor, Harris-Benedict, Katch-McArdle).
 - Optional burn-adjusted max calories (base target + percentage of active calories burned).
 - First-launch setup for your daily target, with optional Apple Health, reminders and iCloud.
-- Optional iCloud-backed SwiftData persistence with local fallback and recovery handling.
+- Everything stored on the device. Optional iCloud sync for dishes, foods, targets and settings; meals and water sync through Apple Health.
 
 ## Requirements
 
@@ -65,9 +65,13 @@ pasa/
 
 - `FoodEntry`: consumed item, calories, timestamps, source, optional HealthKit sample ID.
 - `FoodCatalogItem`: reusable food templates for quick logging.
-- `UserProfile`: body metrics, target settings, goal mode, sync/reminder preferences.
+- `OnDeviceFood`: a saved food that came from Apple Health and stays out of iCloud.
+- `UserProfile`: body metrics, target settings, goal mode, sync/reminder preferences. On the device only.
+- `WaterEntry`: one drink of water.
+- `Dish`: a meal made from ingredients, logged by the serving.
+- `SyncedSettings`: the copy of targets and settings that iCloud sync carries.
 
-Active schema is `SimplyTrackSchemaV7`.
+Active schema is `SimplyTrackSchemaV11`.
 
 ## Testing
 

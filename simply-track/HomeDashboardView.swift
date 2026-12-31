@@ -1,18 +1,14 @@
 import SwiftUI
-import SwiftData
 
 struct HomeDashboardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
-    @Query private var profiles: [UserProfile]
 
-    /// What the bowl last drew for today, so a new total can grow from it when Home is next on screen.
     @State private var displayedTodayTotal: Double?
     @State private var displayedDay: Date?
     @State private var isOnScreen = false
     @State private var strokeAnimation: Animation?
-    /// A snapshot, refreshed on appear, when the app becomes active and when entries change while it's empty.
     @State private var recentFoods: [FoodSuggestion] = []
     @State private var lastLogged: LoggedEntryNotice?
     @State private var lastLoggedWater: LoggedEntryNotice?
@@ -21,12 +17,12 @@ struct HomeDashboardView: View {
     @AppStorage(DayWeather.defaultsKey) private var weatherData: Data?
     @AppStorage(FirstUseDay.defaultsKey) private var firstUseDay: Double = 0
     @AppStorage(OnboardingGate.startingTargetKey) private var skippedSetup = false
+    @AppStorage(OnboardingGate.asksForBodyKey) private var asksForBody = false
 
+    let profile: UserProfile
     let entries: [FoodEntry]
-    let includeActiveCaloriesInMax: Bool
     let dailyActiveCaloriesBurned: Double
     let weeklyActiveCaloriesBurned: Double
-    /// Active calories for each day of this week, Sunday first. Each day is judged against its own bonus.
     let weeklyActiveCaloriesByDay: [Double]
     let activeCaloriesFallbackMessage: String
     let syncPhase: HealthSyncPhase
@@ -34,33 +30,27 @@ struct HomeDashboardView: View {
     let lastSyncError: String?
     let onPersonalizeTarget: () -> Void
     let onAddEntry: () -> Void
-    let savesNewFoodsByDefault: Bool
     let onLog: (AddFoodEntryPayload) -> UUID
     let onUndoLog: (UUID) -> Void
     let onSyncNow: () async -> Void
     let onAllowHealthAccess: () async -> Void
     let waterEntries: [WaterEntry]
-    /// The day whose water is shown.
     let today: Date
     let onLogWater: (Double, Date) -> UUID
     let onUndoWater: (UUID) -> Void
 
     private var units: BodyUnits { BodyUnits.resolve(storedUnits) }
 
-    /// The stand-in is never saved; it only covers the moment before a profile exists.
-    private var profile: UserProfile {
-        ProfileStore.best(in: profiles) ?? UserProfile(
-            dailyCalorieTarget: ProfileStore.startingDailyTarget,
-            weeklyCalorieTarget: ProfileStore.startingWeeklyTarget,
-            useHealthSync: false
-        )
-    }
+    private var includeActiveCaloriesInMax: Bool { profile.includeActiveCaloriesInMax }
 
-    /// Setup was skipped and the placeholder is still in place, so there's nothing personal to show yet.
     private var showsStartingTarget: Bool {
         skippedSetup
-            && ProfileStore.hasDefaultBody(profile)
+            && !ProfileStore.hasBody(profile)
             && profile.dailyCalorieTarget == ProfileStore.startingDailyTarget
+    }
+
+    private var lacksBodyDetails: Bool {
+        showsStartingTarget || (asksForBody && !ProfileStore.hasBody(profile))
     }
 
     private var firstTrackedIndex: Int {
@@ -108,12 +98,10 @@ struct HomeDashboardView: View {
         baseWeeklyTarget + adjustedWeeklyBonus
     }
 
-    /// This week's totals and logged days, with each finished day judged against its own limit.
     private var weekData: (totals: [Double?], todayIndex: Int, loggedDays: Set<Int>) {
         SteamTallyWeekView.dailyTotals(from: entries, now: .now)
     }
 
-    /// The burn bonus earned on each day, Sunday first. Zero when Adjusted max is off.
     private var dayBonuses: [Double] {
         (0..<7).map { index in
             guard includeActiveCaloriesInMax, weeklyActiveCaloriesByDay.indices.contains(index) else { return 0 }
@@ -141,7 +129,6 @@ struct HomeDashboardView: View {
         StreakCalculator.currentDailyLoggingStreak(entries: entries)
     }
 
-    /// Nil while water isn't tracked, which hides the row in Sync details.
     private var healthWaterToday: Int? {
         guard profile.tracksWater else { return nil }
         return WaterTargetCalculator.entries(waterEntries, on: .now).filter { $0.source == FoodEntrySource.healthKit }.count
@@ -257,7 +244,6 @@ struct HomeDashboardView: View {
             }
         }
         .onChange(of: todayCalories) { _, _ in
-            // Off screen, keep the old value so the stroke grows the next time Home appears.
             if isOnScreen { syncDisplayedToday() }
         }
     }
@@ -267,7 +253,7 @@ struct HomeDashboardView: View {
     }
 
     private func logRecent(_ food: FoodSuggestion) {
-        let payload = food.payload(consumedAt: .now, saveToCatalog: savesNewFoodsByDefault)
+        let payload = food.payload(consumedAt: .now, saveToCatalog: profile.autoSaveToCatalog)
         let id = onLog(payload)
         withAnimation {
             lastLogged = LoggedEntryNotice(entryID: id, name: payload.foodName, calories: payload.calories)
@@ -318,7 +304,6 @@ struct HomeDashboardView: View {
         AccessibilityNotification.Announcement("Removed \(notice.name) of water").post()
     }
 
-    /// Moves the bowl's today stroke to today's real total, with the motion `TodayStrokeAnimation` picks.
     private func syncDisplayedToday() {
         let now = Date.now
         let target = todayCalories
@@ -329,8 +314,6 @@ struct HomeDashboardView: View {
             today: now,
             reduceMotion: reduceMotion
         )
-        // The animation is read by `.animation(_:value:)` on the bowl when `displayedTodayTotal` changes,
-        // which also works when this runs inside the tab's first-appearance update.
         switch plan {
         case .none: strokeAnimation = nil
         case .grow: strokeAnimation = .easeOut(duration: 0.5).delay(0.15)
@@ -350,8 +333,6 @@ struct HomeDashboardView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// Today's number is the headline. The bowl and the on-target count sit under it so the day and the
-    /// days of the week read as one thing.
     private func dailyCard(
         week: (totals: [Double?], todayIndex: Int, loggedDays: Set<Int>),
         summary: WeekConsistency
@@ -393,7 +374,6 @@ struct HomeDashboardView: View {
         }
     }
 
-    /// "2 of 3 days on target this week". A zero count reads in gray, since forest means on track.
     @ViewBuilder
     private func onTargetCaption(summary: WeekConsistency, todayIndex: Int) -> some View {
         if summary.hasTargets {
@@ -422,8 +402,6 @@ struct HomeDashboardView: View {
         return days.map { names[$0] }.joined(separator: ", ")
     }
 
-    /// The week stays quiet: a total, what's left, and a concern row only when the week is heading over
-    /// or already above its target. Being under the weekly total mid-week is never flagged.
     @ViewBuilder
     private func weekRows(summary: WeekConsistency, todayIndex: Int) -> some View {
         let weekRange = CalorieSummaryCalculator.weekRange(for: .now)
@@ -488,7 +466,6 @@ struct HomeDashboardView: View {
             firstTrackedIndex: firstTrackedIndex
         )
         if reduceMotion {
-            // A new id swaps the view, so the stroke fades to its new height instead of growing.
             ZStack {
                 view
                     .id(Int(shown.rounded()))
@@ -545,7 +522,7 @@ struct HomeDashboardView: View {
     @ViewBuilder
     private var metabolismRows: some View {
         LabeledContent {
-            Text(showsStartingTarget ? "Not set" : "\(Int(profile.estimatedBMR().rounded()).formatted()) cal/day")
+            Text(lacksBodyDetails ? "Not set" : "\(Int(profile.estimatedBMR().rounded()).formatted()) cal/day")
         } label: {
             Label {
                 Text("Estimated BMR")
@@ -557,7 +534,7 @@ struct HomeDashboardView: View {
         .pasaRowBackground()
 
         LabeledContent {
-            Text(showsStartingTarget ? "Not set" : "\(Int(profile.estimatedTDEE().rounded()).formatted()) cal/day")
+            Text(lacksBodyDetails ? "Not set" : "\(Int(profile.estimatedTDEE().rounded()).formatted()) cal/day")
         } label: {
             Label {
                 Text("Estimated TDEE")

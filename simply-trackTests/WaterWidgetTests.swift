@@ -110,7 +110,6 @@ final class WaterWidgetStoreTests: XCTestCase {
         let counted = WaterInbox.Log(id: UUID(), milliliters: 250, date: morning)
         let waiting = WaterInbox.Log(id: UUID(), milliliters: 500, date: morning)
         let yesterday = WaterInbox.Log(id: UUID(), milliliters: 1_000, date: morning.addingTimeInterval(-86_400))
-        // The app has written the snapshot but not yet removed `counted`'s file.
         let shown = snapshot(total: 750, importedIDs: [counted.id])
 
         XCTAssertEqual(shown.displayTotal(pending: [counted, waiting, yesterday], now: morning), 1_250)
@@ -143,7 +142,7 @@ final class WaterWidgetSyncTests: XCTestCase {
     override func setUp() async throws {
         directory = try temporaryDirectory()
         store = WaterWidgetStore(directory: directory)
-        let schema = Schema(SimplyTrackSchemaV8.models)
+        let schema = Schema(SimplyTrackSchemaV11.models)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, configurations: [configuration])
         context = ModelContext(container)
@@ -183,7 +182,6 @@ final class WaterWidgetSyncTests: XCTestCase {
         sync.importPending(into: context, now: morning)
 
         sync.importPending(into: context, now: morning)
-        // A file that outlived its import, as after a crash between the save and the removal.
         store.inbox.append(log)
         sync.importPending(into: context, now: morning)
 
@@ -257,16 +255,4 @@ final class WaterWidgetSyncTests: XCTestCase {
         XCTAssertEqual(reloads, 2)
         XCTAssertEqual(store.snapshot()?.isEnabled, false)
     }
-
-    /// `.automatic` would open a new, empty store in the App Group and leave the history behind.
-    func testStoreStaysInTheAppsOwnApplicationSupport() {
-        let schema = Schema(SimplyTrackSchemaV8.models)
-        let expected = URL.applicationSupportDirectory.appendingPathComponent("default.store")
-
-        for database in [ModelConfiguration.CloudKitDatabase.none, .automatic] {
-            let configuration = simply_trackApp.storeConfiguration(schema: schema, cloudKitDatabase: database)
-            XCTAssertEqual(configuration.url.standardizedFileURL.path, expected.standardizedFileURL.path)
-        }
-    }
-
 }

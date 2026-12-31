@@ -17,7 +17,6 @@ final class WaterTargetCalculatorTests: XCTestCase {
         WaterTargetCalculator.target(for: profile, activeCaloriesToday: calories, weather: nil)
     }
 
-    /// The kcal the activity level already implies.
     private func usualCalories(_ profile: UserProfile) -> Double {
         profile.estimatedBMR() * (profile.activityMultiplier - 1.1)
     }
@@ -150,7 +149,6 @@ final class WaterVolumeTests: XCTestCase {
     }
 }
 
-/// An existing V7 store has to open as V8 the way the app opens it: same file, no migration plan.
 @MainActor
 final class WaterSchemaMigrationTests: XCTestCase {
     private var directory: URL!
@@ -189,10 +187,10 @@ final class WaterSchemaMigrationTests: XCTestCase {
         try context.save()
     }
 
-    func testV7StoreOpensAsV8WithNothingLost() throws {
+    func testV7StoreOpensAsV11WithNothingLost() throws {
         try writeV7Store()
 
-        let container = try container(SimplyTrackSchemaV8.models)
+        let container = try container(SimplyTrackSchemaV11.models)
         let context = ModelContext(container)
 
         let entry = try XCTUnwrap(context.fetch(FetchDescriptor<FoodEntry>()).first)

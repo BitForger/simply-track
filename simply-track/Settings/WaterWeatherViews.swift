@@ -4,7 +4,6 @@ import WeatherKit
 import UIKit
 #endif
 
-/// Settings › Water › Adjust For › Heat where you are, with what's in its way.
 struct WaterWeatherToggle: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
@@ -52,7 +51,6 @@ struct WaterWeatherToggle: View {
         }
     }
 
-    /// A refusal leaves the setting as it was, so it can't turn another device's switch off.
     private func turnOn() async {
         guard !isAsking else { return }
         isAsking = true
@@ -73,7 +71,6 @@ struct WaterWeatherToggle: View {
     }
 }
 
-/// The Apple Weather mark and legal link, required wherever weather data shows.
 struct WeatherAttributionView: View {
     private static let legalURL = URL(string: "https://weatherkit.apple.com/legal-attribution.html")!
 

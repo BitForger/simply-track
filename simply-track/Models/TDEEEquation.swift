@@ -1,10 +1,3 @@
-//
-//  TDEEEquation.swift
-//  simply-track
-//
-//  Created by Noah on 9/25/26.
-//
-
 import Foundation
 
 enum TDEEEquation: String, CaseIterable, Identifiable {
@@ -22,7 +15,6 @@ enum TDEEEquation: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Short pros/cons summary shown as hint text under the equation picker.
     var summary: String {
         switch self {
         case .mifflinStJeor:

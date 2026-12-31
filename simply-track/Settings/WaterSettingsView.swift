@@ -1,7 +1,6 @@
 import SwiftUI
 import SwiftData
 
-/// Settings › Water: the tracking switch, how today's target adds up and what adjusts it.
 struct WaterSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(SettingsSaveController.self) private var saveController
@@ -24,7 +23,6 @@ struct WaterSettingsView: View {
         WaterTargetCalculator.target(for: profile, activeCaloriesToday: todayActiveCalories, weather: weather)
     }
 
-    /// Nil when the climate preset is in use.
     private var weather: DayWeather? {
         profile.adjustsWaterForWeather ? DayWeather.cached(weatherData, on: .now) : nil
     }
@@ -32,7 +30,12 @@ struct WaterSettingsView: View {
     private var customInputBinding: Binding<String> {
         Binding(
             get: { customInput },
-            set: { customInput = TargetInput.sanitize($0) }
+            set: { text in
+                customInput = TargetInput.sanitize(text)
+                if isCustomTargetEdited(text), let typed = WaterTargetCalculator.typedCustomTarget(text, units: units) {
+                    profile.customWaterTargetMl = typed
+                }
+            }
         )
     }
 
@@ -77,11 +80,7 @@ struct WaterSettingsView: View {
             }
         }
         .onAppear { customInput = formattedCustomTarget }
-        .onDisappear {
-            // Tapping Back with the field still focused skips the focus change, so commit the text here.
-            if hasUncommittedEdit { commitCustomTarget() }
-            saveController.flush(modelContext)
-        }
+        .onDisappear(perform: commitCustomTarget)
         .onChange(of: isCustomFocused) { _, focused in
             if focused {
                 customInput = TargetInput.sanitize(customInput)
@@ -213,7 +212,6 @@ struct WaterSettingsView: View {
             Toggle("Use my own number", isOn: Binding(
                 get: { profile.customWaterTargetMl != nil },
                 set: { isOn in
-                    // With no own number set, the total is the estimate.
                     profile.customWaterTargetMl = isOn
                         ? WaterTargetCalculator.clampedCustomTarget(target.total)
                         : nil
@@ -249,14 +247,13 @@ struct WaterSettingsView: View {
         return WaterVolume.numberText(milliliters: custom, units: units)
     }
 
-    /// Compares digits, so an untouched number is never converted back and nudged in fluid ounces.
-    private var hasUncommittedEdit: Bool {
+    private func isCustomTargetEdited(_ text: String) -> Bool {
         profile.customWaterTargetMl != nil
-            && TargetInput.sanitize(customInput) != TargetInput.sanitize(formattedCustomTarget)
+            && TargetInput.sanitize(text) != TargetInput.sanitize(formattedCustomTarget)
     }
 
     private func commitCustomTarget() {
-        if hasUncommittedEdit, let typed = WaterTargetCalculator.customTarget(fromInput: customInput, units: units) {
+        if isCustomTargetEdited(customInput), let typed = WaterTargetCalculator.customTarget(fromInput: customInput, units: units) {
             profile.customWaterTargetMl = typed
         }
         customInput = formattedCustomTarget

@@ -1,7 +1,6 @@
 import SwiftUI
 import SwiftData
 
-/// Settings › Water › Reminders.
 struct WaterReminderSection: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
@@ -99,7 +98,6 @@ struct WaterReminderSection: View {
         }
     }
 
-    /// Asks for permission if iOS hasn't been asked, and stays off without it.
     private func turnOn() async {
         guard !isTurningOn else { return }
         isTurningOn = true

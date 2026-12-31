@@ -1,10 +1,3 @@
-//
-//  SimplyTrackSchemaV2.swift
-//  simply-track
-//
-//  Created by Noah on 8/27/26.
-//
-
 import Foundation
 import SwiftData
 

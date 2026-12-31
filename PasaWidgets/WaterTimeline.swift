@@ -1,7 +1,6 @@
 import Foundation
 import WidgetKit
 
-/// Today's water as a widget shows it. Volumes are millilitres.
 nonisolated struct WaterProgress {
     var total: Double
     var target: Double
@@ -33,7 +32,6 @@ nonisolated struct WaterTimelineProvider: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (WaterTimelineEntry) -> Void) {
         let entry = entries(at: [.now])[0]
-        // The widget gallery shows a filled glass rather than a message.
         if context.isPreview, case .ready = entry.state {
             completion(entry)
         } else {
@@ -50,8 +48,6 @@ nonisolated struct WaterTimelineProvider: TimelineProvider {
 
     private func entries(at dates: [Date]) -> [WaterTimelineEntry] {
         let store = WaterWidgetStore.shared
-        // The inbox is read first: the app counts a log in the snapshot before removing its file, so this
-        // order can't miss one.
         let pending = store.inbox.pending()
         let snapshot = store.snapshot()
 

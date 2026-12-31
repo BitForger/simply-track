@@ -4,13 +4,20 @@ This document describes the current architecture and major data flows for Pasa.
 
 ## Overview
 
-Pasa is a SwiftUI + SwiftData app with three primary user surfaces:
+Pasa is a SwiftUI + SwiftData app with four primary user surfaces:
 
 - `HomeDashboardView` for the day's progress, water (when tracked), the week's consistency and weekly guardrail.
 - `LogEntriesView` for entry CRUD, with the inline entry form at the top.
-- `SettingsView` for profile, targets, water, sync, reminders, and catalog tools.
+- `KitchenView` for dishes (make, read, log) and Your Foods.
+- `SettingsView` for profile, targets, water, sync and reminders.
 
 `ContentView` orchestrates these surfaces, coordinating persistence and HealthKit-related refresh actions. `RootView` shows first-launch setup on a new install and `ContentView` otherwise.
+
+## Comments and Decisions
+
+- Code here has no comments, including documentation comments, `MARK:` labels and file headers (`docs/adr/0001-no-comments-in-code.md`). Say what code does with names and tests.
+- The reasons behind the code are in `docs/adr/`. **Before changing a file, search that folder for its name** (`grep -l HealthKitService.swift docs/adr/*.md`). Record a new decision there in the same PR, and file an issue for a shortcut.
+- `python3 Scripts/comments.py lint` enforces this on every PR. `Scripts/comments-baseline.json` holds how many comment lines each file may still have; `update` only lowers it. The `/delete-comment` skill (`.claude/skills/delete-comment/`) sorts and removes comments that get in, and a hook in `.claude/settings.json` stops Claude from opening a pull request until that is done.
 
 ## Workspace Structure
 
@@ -23,6 +30,11 @@ pasa/
 ├── SettingsView.swift
 ├── FoodEntrySheet.swift
 ├── AllFoodsSheet.swift
+├── KitchenView.swift
+├── DishDetailView.swift
+├── DishEditorSheet.swift
+├── DishIngredientForm.swift
+├── DishPortionSheet.swift
 ├── LogEntryForm.swift
 ├── EntryFormRows.swift
 ├── QuickLogRow.swift
@@ -38,10 +50,12 @@ pasa/
 │   ├── TargetStepView.swift
 │   ├── PermissionsStepView.swift
 │   ├── RestoreWaitingView.swift
+│   ├── SetupSaveAlert.swift
 │   └── OnboardingChrome.swift
 ├── SyncDetailsView.swift
 ├── TDEEEquationSettingsView.swift
 ├── Settings/
+│   ├── FoodEditorSheet.swift
 │   ├── HealthFoodImportModel.swift
 │   ├── PrivacySyncSettingsView.swift
 │   ├── NotificationPermissionNotice.swift
@@ -54,6 +68,8 @@ pasa/
 ├── Services/
 │   ├── CalorieSummaryCalculator.swift
 │   ├── CatalogSeeder.swift
+│   ├── CloudStorageQuota.swift
+│   ├── DishCalculator.swift
 │   ├── FirstUseDay.swift
 │   ├── FoodEntryDeletionService.swift
 │   ├── FoodEntryHealthQueue.swift
@@ -61,6 +77,8 @@ pasa/
 │   ├── FoodSuggestionService.swift
 │   ├── HealthKitService.swift
 │   ├── HealthKitSyncCoordinator.swift
+│   ├── HealthBodyReader.swift
+│   ├── HealthChanges.swift
 │   ├── ICloudRestoreDetector.swift
 │   ├── OnboardingCompletion.swift
 │   ├── OnboardingFlowModel.swift
@@ -71,6 +89,8 @@ pasa/
 │   ├── ReminderSchedule.swift
 │   ├── SettingsSaveController.swift
 │   ├── SettingsSummary.swift
+│   ├── SettingsSync.swift
+│   ├── StoreLayout.swift
 │   ├── StreakCalculator.swift
 │   ├── SyncStatusFormatter.swift
 │   ├── TargetInput.swift
@@ -83,16 +103,20 @@ pasa/
 │   ├── WaterTargetCalculator.swift
 │   ├── WaterWeather.swift
 │   ├── WaterWidgetSync.swift
-│   └── WeekConsistencyCalculator.swift
+│   ├── WeekConsistencyCalculator.swift
+│   └── YourFoods.swift
 ├── Models/
 │   ├── ActivityLevel.swift
 │   ├── BiologicalSex.swift
+│   ├── DishDraft.swift
+│   ├── DishIngredient.swift
 │   ├── EntryPayloads.swift
 │   ├── FoodCatalogSeed.swift
 │   ├── FoodEntryDraft.swift
 │   ├── FoodEntryFormValidation.swift
 │   ├── NutritionGoal.swift
 │   ├── TDEEEquation.swift
+│   ├── UnnamedHealthMeal.swift
 │   ├── WeightLossPace.swift
 │   ├── WaterClimate.swift
 │   ├── SweatLevel.swift
@@ -105,6 +129,9 @@ pasa/
 │       ├── SimplyTrackSchemaV6.swift
 │       ├── SimplyTrackSchemaV7.swift
 │       ├── SimplyTrackSchemaV8.swift
+│       ├── SimplyTrackSchemaV9.swift
+│       ├── SimplyTrackSchemaV10.swift
+│       ├── SimplyTrackSchemaV11.swift
 │       └── SimplyTrackMigrationPlan.swift
 └── PasaApp.swift
 PasaShared/            (app and widget extension)
@@ -126,6 +153,20 @@ PasaWidgets/           (widget extension)
 └── PasaWidgets.entitlements
 ```
 
+## What is stored where
+
+**Pasa must work fully with iCloud sync off, which is the default, and with Apple Health off.** Everything it shows is read from the two stores on the device.
+
+| Data | On the device | Between devices |
+| --- | --- | --- |
+| Meals, water | `default.store` | Apple Health only |
+| Age, sex, height, weight, lean body mass | `default.store` (`UserProfile`) | Never. Entered on each device, or filled in from Health on request |
+| Targets and settings | `default.store` (`UserProfile`) | iCloud, as a copy (`SyncedSettings`) |
+| Dishes, foods typed in Pasa, Suggested foods | `synced.store` | iCloud |
+| Foods from Apple Health (`OnDeviceFood`) | `default.store` | Never, unless the user saves one in iCloud |
+
+App Review guideline 5.1.3 doesn't allow personal health information in iCloud. **Never put a meal, a drink, or a body detail in a model listed in `SimplyTrackSchemaV11.syncedModels`.** The same goes for food data from Apple Health: it's saved as an `OnDeviceFood`, and only the user moves one to iCloud, with Save in iCloud in Edit Food. One used as a dish ingredient is copied into the dish, which syncs.
+
 ## Core Domain Models
 
 ### FoodEntry
@@ -138,6 +179,19 @@ PasaWidgets/           (widget extension)
 
 - Food template shown in All Foods and inline suggestions. `isUserAdded` = Your Foods.
 - Supports seeded entries and user-added entries (`isUserAdded`).
+
+### OnDeviceFood and `YourFoods` (`Services/YourFoods.swift`)
+
+- One of Your Foods that came from Apple Health, or may have. Views and services take `[any SavedFood]`, which is both kinds together (`ContentView.savedFoods`).
+- The Health import always makes these. `YourFoods.addIfNew` does too when a logged food has the name of another app's meal, so tapping a recent can't send it to iCloud.
+- `YourFoods.update(... savesToICloud:)` is the only way one becomes a `FoodCatalogItem`.
+
+### Dish
+
+- Stored in SwiftData. `name`, `servings` (1–100), `ingredientsData`, `recipeText` (one step per line). One kind covers a pot that makes 6 and a usual breakfast that makes 1.
+- Ingredients (`DishIngredient`: name, free-text amount, calories for that amount, quantity) are versioned JSON inside the dish (`DishIngredients`), not records of their own, so iCloud can't deliver a dish with only some of them.
+- `dish.ingredients` is nil when the data can't be read. **Never treat that as 0 calories, log it, edit it or write over it**; it can only be deleted.
+- Logging one adds a single plain `FoodEntry` (a snapshot, rounded once after multiplying). Editing or deleting a dish never changes logged entries, and a dish never goes into Your Foods: `YourFoods.addIfNew` skips dish names, and so does the Health import.
 
 ### WaterEntry
 
@@ -153,7 +207,14 @@ PasaWidgets/           (widget extension)
 - Water: `tracksWater` (off), `customWaterTargetMl` (nil follows the estimate), `waterClimate`, `sweatLevel`, `adjustsWaterForActivity`, `adjustsWaterForWeather` (off).
 - Water volumes are always stored in mL. `WaterVolume` shows mL or fl oz following `BodyUnits`.
 - Height and weight are always stored in cm and kg. `BodyUnits` (UserDefaults `bodyUnits`, US by default in US-measurement locales) only changes how they're shown.
-- Read it through `ProfileStore.best(in:)`, never `profiles.first`, and handle there being none (a restore that is still arriving).
+- `hasEnteredBody` records that someone gave their body details. Set them through `enterBody(_:_:)`, and ask `ProfileStore.hasBody(_:)`, which also counts a body from before V11 that differs from the defaults. Never compare with the defaults directly.
+- Read it through `ProfileStore.best(in:)`, never `profiles.first`, and handle there being none (before launch has made one).
+
+### SyncedSettings (`Services/SettingsSync.swift`)
+
+- The profile's targets and settings as they travel through iCloud (`SharedSettingsValues`). The app always reads the profile; this is only its copy, written while iCloud sync is on. `useHealthSync` stays out because Health permission belongs to each device. A new profile setting that should sync goes in both, in `merged`, and in the CloudKit schema.
+- `SettingsSync.reconcile` is a three-way merge against what both last agreed on (`settingsSyncBaseline`): a change made here stays, the rest follows iCloud. A joining device takes what iCloud has, unless its own setup is newer than the last change there. Untouched defaults and the 2,000 placeholder are never sent and never win.
+- `.settingsSync(profile:)` on `ContentView` runs it half a second after either side changes, and never with iCloud off.
 
 ### ProfileStore (`Services/ProfileStore.swift`)
 
@@ -193,6 +254,10 @@ Important behavior:
 - `requestPermission()` is only for the Settings switch. The switch shows on only where location is allowed, so on another device a synced-on setting reads off until it's switched on there.
 - Wherever weather values show, show `WeatherAttributionView` (Apple Weather mark and legal link). Both app entitlement files have `com.apple.developer.weatherkit`; the App ID needs the capability.
 
+### DishCalculator (`Services/DishCalculator.swift`)
+
+- Total and per-serving calories (exact), `loggedCalories(perServing:portion:)` (rounded, nil outside 1–10,000), `payload(for:portion:consumedAt:)`, and the wording: `servingsText` ("1½ servings"), `quantityText`, `amountText(for:)` ("2 × 1 cup"), `recipeSteps`.
+
 ### WeekConsistencyCalculator (`Services/WeekConsistencyCalculator.swift`)
 
 `WeekConsistencyCalculator.summarize(dayTotals:loggedDays:todayIndex:dailyTarget:weeklyTarget:dayBonuses:firstTrackedIndex:)` is a pure function that returns a `WeekConsistency`. Home's Today card, Week section and Consistency section all read it.
@@ -211,9 +276,11 @@ Important behavior:
 
 ### FoodSuggestionService (`Services/FoodSuggestionService.swift`)
 
-- `recents(from:now:calendar:days:limit:)`: most often logged name + amount pairs of the last 30 days; values come from the newest entry. Placeholder Health samples ("Health Entry" / "Imported") are left out.
-- `isNewFood(_:catalog:)`: a trimmed, case-insensitive name that isn't in the catalog yet (blank is false). Gates "Save to Your Foods" in the sheet and the Log form.
-- `inlineMatches(query:recents:catalog:amount:calories:limit:)`: name matches for the Add Entry field, recents first, then Your Foods, then Suggested.
+- `recents(from:now:calendar:days:limit:)`: most often logged name + amount pairs of the last 30 days; values come from the newest entry. Health meals without a name are left out.
+- `UnnamedHealthMeal` (`Models/`) is the one place for the name and amount such a meal is stored with ("Health Entry" / "Imported"). Entries already in the store carry those words, so changing them needs a migration.
+- `isNewFood(_:catalog:dishes:)`: a trimmed, case-insensitive name that isn't in the catalog or a dish yet (blank is false). Gates "Save to Your Foods" in the sheet and the Log form.
+- `inlineMatches(query:recents:catalog:dishes:amount:calories:limit:)`: name matches for the Add Entry field, dishes first, then recents, Your Foods and Suggested. A dish hides a recent of the same name and has the origin `.dish(id)`, which opens the portion sheet instead of filling the form.
+- `dishMatches(_:query:)`: the dishes that can be logged, for All Foods.
 - `catalogSections(_:query:)`: the filtered All Foods list.
 
 ### Quick log and undo
@@ -260,8 +327,21 @@ Important behavior:
 
 - Schedules/disables one daily notification per meal that is on in `ReminderSchedule`, through a `ReminderNotificationCenter` that tests replace. `permission()` never prompts.
 - `ReminderSchedule` (`Services/ReminderSchedule.swift`): Breakfast, Lunch, Dinner and Evening, each with a switch and a time. Only Evening (20:00) starts on. It lives in UserDefaults (`reminderSchedule`), so it's per device. Turning reminders on with every meal off turns Evening back on.
-- `enableReminders` is the switch over all of them and is shared between devices; permission belongs to each. Launch, returning to the app and a profile arriving from iCloud schedule it when already allowed, never prompt, and never turn the preference off. Privacy & Sync says when this device can't deliver it (Allow Notifications, or Open Notification Settings).
+- `enableReminders` is the switch over all of them and is shared between devices (`SyncedSettings`); permission belongs to each. Launch, returning to the app and a change arriving from iCloud schedule it when already allowed, never prompt, and never turn the preference off. Privacy & Sync says when this device can't deliver it (Allow Notifications, or Open Notification Settings).
 - Returns explicit status values consumed by `SettingsView` and `ContentView`. Reminder failures are shown in Settings only, not on Home.
+
+### History and deletions (`Services/HealthChanges.swift`)
+
+- Besides the 2-day pull, meals and water each read Health's change feed (`HKAnchoredObjectQuery`). The first look on a device brings back every meal and drink Pasa ever saved to Health; other apps' samples still come only from the 2-day pull.
+- An entry is deleted only when Health reports its sample (`healthKitSampleIdentifier`) deleted and no sample for it is left, since an edit replaces the sample. **A sample that is merely missing never deletes anything.** The first look deletes nothing, and when more than 3 entries and more than half of all matched ones would go at once, it's Health data being erased and Pasa keeps its copy.
+- Changes are applied before every push, so a meal deleted on another device isn't written again. Another app's meal is never written back.
+- A replaced sample is saved before the old one is deleted, so an edited entry is never missing from Health.
+- Anchors are files left out of backups (`HealthAnchorStore`) and are saved only after the store is. IDs deleted in Pasa are remembered between launches (`DeletedEntryIDs`).
+
+### HealthBodyReader (`Services/HealthBodyReader.swift`)
+
+- Reads age, sex, height and the latest weight, only from "Fill In from Apple Health" (`FillFromHealthButton`, in About You and Settings › Profile), with its own Health sheet. Pasa never writes them.
+- `readLeanBodyMassKg()` reads the latest lean body mass, only from "Fetch from Health" in the TDEE Equation page, which asks for that one type. Nil means Health has none or Pasa may not read it; the page says both.
 
 ## Widget (`PasaShared/`, `PasaWidgets/`)
 
@@ -287,11 +367,12 @@ The `PasaWidgets` extension (`dev.bitforger.simplytrack.widgets`) has one "Water
 ## First-launch setup
 
 - `OnboardingGate.evaluate` runs in `PasaApp.init`, before any view can write. Setup shows only on an install with no trace of earlier use: no `onboarding.v1.done`, no finished profile, no profile, catalog item, entry, water entry or earlier-build UserDefaults key. A store that can't be read skips setup. `onboarding.v1.pending` brings back a setup that was cut short.
-- `RootView` stages: setup, restoring, app. `ContentView` isn't mounted during setup, so nothing is created or requested early.
+- `RootView` stages: setup, restoring, finishing the restore, app. `ContentView` isn't mounted during setup, so nothing is created or requested early.
 - Four steps (`Onboarding/`): Welcome, About You, Your Target, Optional (Apple Health, reminder, iCloud). Permissions are only requested from their buttons.
 - `OnboardingFlowModel` holds the answers and writes them only at the end. Skip writes 2,000 / 14,000 and Home says the target is a placeholder, above "Personalize Target", until they change. `OnboardingCompletion` never overwrites a profile that already holds entered data.
+- `OnboardingCompletion.finish…` throws when the answers can't be saved. Nothing counts as finished then: the answers are rolled back, no key is written, setup stays open with "Couldn't Save Setup", and it comes back on the next launch.
 - The same flow runs from Settings (Run Setup Again) and Home (Personalize Target: About You, then Your Target). Cancel writes no answers; Health and reminder buttons take effect when tapped. Targets are written only if the shown number changed.
-- Restore: `ICloudRestoreDetector` looks for the SwiftData CloudKit zone (3 s limit). Restore switches the container in place, waits in `RestoreWaitingView`, and creates no profile and no Suggested foods during that launch.
+- Restore: `ICloudRestoreDetector` looks for the SwiftData CloudKit zone (3 s limit). Restore switches the container in place and waits in `RestoreWaitingView` for `SyncedSettings`. Then the same flow in `.restored` mode asks for what iCloud doesn't carry: About You (Continue works without answers) and Apple Health, which brings the meals back. Going on before anything arrives leaves the 2,000 placeholder, which gives way when the settings come. No Suggested foods are seeded during that launch. Until the body details are entered, Home shows BMR and TDEE as "Not set" (`asksForBodyKey`).
 
 ## Design System (`simply-track/DesignSystem/`)
 
@@ -314,19 +395,21 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Queries only recent water entries (`recentWater`); `currentDay` moves at midnight and on return so Home's water total rolls over. `addWater`/`deleteWater` share the meal's success haptic.
 - Active calories are kept while either Adjusted max or water's Active days needs them. Water never asks for Health permission.
 - Launch order (`runLaunchTasks`): profile, legacy preference migration, entry source repair, Suggested foods (`CatalogSeeder`), reminder (only if enabled, without prompting), Health refresh.
-- Removes duplicate profiles and duplicate Suggested foods (never Your Foods) when iCloud changes their counts.
+- Removes duplicate Suggested foods (never Your Foods) when iCloud changes their count, and redundant profiles that older builds left.
 - Hosts top-level navigation/tabs and shared app-state orchestration.
 - Owns `HealthKitSyncCoordinator` lifecycle.
 - Triggers initial refresh and write-through flows for profile + entries.
 - Plays one `.success` haptic per saved entry: `savedEntryCount` goes up in `addEntry` (Save, one-tap, Log Again) and `updateEntry`, never on delete or Undo. The modifier sits on the root view, so one-tap logging still plays while the Add sheet is up.
+- Logging, editing and deleting a meal or a drink calls `save()` at once. Autosave can take seconds, long enough to lose a meal if the app is closed.
 - Merge sync results into `storedEntries()` (a fresh fetch), never the `@Query` array: after an `await` that array can be stale, and merging into it inserts entries twice.
 
 ### HomeDashboardView
 
+- `ContentView` shows it once there is a profile and passes that in. Until launch has made one, Home says "Your settings are loading.", as Settings does. Don't stand in a made-up profile: it would show a target nobody set.
 - The Sync section is one row, "Apple Health", with a phase icon and short value (`SyncPhaseIcon`, `SyncStatusFormatter.homeValue`). It opens `SyncDetailsView` (status, last synced, error text, Health entries today, active calories, Sync Now / Allow Health Access, iCloud state). `ContentView.syncNow()` is the Sync Now action.
 - The daily target is the headline. Order: Today, Water (only with `tracksWater`), Week, Consistency, Targets, Sync. The Sync section is hidden where HealthKit isn't available.
 - Water (`WaterCard.swift`), after the quick log row and its Undo row: total / target, a `.pasaWater` progress bar, "N left today" or "Target reached", and + 250, + 500, Other (US: + 8, + 16), stacked at accessibility sizes. "Other" opens `WaterAmountSheet` (1–3,000 mL, no future times). A "Logged 250 mL" `LoggedEntryRow` with Undo appears under it, with the same lifetime as the food one.
-- A quick log row sits right under the Today card (`QuickLogRow.swift`, always shown): `RecentFoodChips` with a filled "Log a Meal" chip first (opens the Add Entry sheet), then the recent foods. Tapping a recent logs it at the current time (`FoodSuggestion.payload(consumedAt:saveToCatalog:)`, `savesNewFoodsByDefault`) and a `LoggedEntryRow` with Undo appears under it until the next log, Undo, leaving Home or the entry disappearing. Recents are a snapshot refreshed on appear, when the app becomes active and when entries change while it's empty. There is no floating button, toolbar + or button in the Today card.
+- A quick log row sits right under the Today card (`QuickLogRow.swift`, always shown): `RecentFoodChips` with a filled "Log a Meal" chip first (opens the Add Entry sheet), then the recent foods. Tapping a recent logs it at the current time (`FoodSuggestion.payload(consumedAt:saveToCatalog:)`, the profile's `autoSaveToCatalog`) and a `LoggedEntryRow` with Undo appears under it until the next log, Undo, leaving Home or the entry disappearing. Recents are a snapshot refreshed on appear, when the app becomes active and when entries change while it's empty. There is no floating button, toolbar + or button in the Today card.
 - After a skipped setup the Today card shows "2,000 is a placeholder until you set your own." above "Personalize Target", and BMR/TDEE read "Not set".
   - **Today** card: totals, progress, "N left today" or "N over today", then the steam tally bowl, then "2 of 3 days on target this week" (forest; secondary gray when the count is 0, "First day of the week" on Sunday, "No full days logged yet" with no finished logged day) and "Not logged: Tuesday".
   - **Week** section: a "This week" total row with "N left · Dec 20 – Dec 26". It stays quiet unless the week is `.headingOver` ("Heading over weekly target" + "About 1,880 a day fits the rest of the week.", or "About 1,200 fits today." on Saturday) or `.above` ("Above weekly target" + "1,300 over this week."), both terracotta.
@@ -335,6 +418,14 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - At accessibility Dynamic Type sizes the Week totals row stacks and `SteamTallyWeekView` (now inside the Today card) switches geometry: a wide, shallow bowl (0.90 of the card width) with the day letters in a row under the rim, capped at `accessibility3`. Default sizes are unchanged. `SteamTallyWeekView.Geometry(size:isAccessibilitySize:)` holds the layout math and is unit tested.
 - Judgments come from `WeekConsistencyCalculator.summarize(...)`.
 - The bowl's today stroke moves when the total changes: `TodayStrokeAnimation.plan(...)` picks none, grow (0.5 s ease-out after a 0.15 s delay) or, with Reduce Motion, a 0.2 s cross-fade. Home remembers the last drawn total (`displayedTodayTotal`) and only updates it while on screen, so a meal logged from Log grows the stroke when Home next appears. `SteamTallyWeekView` is `Animatable` on `todayTotal`; its color is chosen per frame, so the stroke turns terracotta as it crosses the dashed line. Totals use `.contentTransition(.numericText)`. The bowl's VoiceOver value uses the real totals.
+
+### KitchenView
+
+- Dishes by name, each with a plus that opens `DishPortionSheet`; the rest of the row opens `DishDetailView`. Then a Your Foods row (`Settings/YourFoodsSettingsView.swift`), hidden until there's a profile. It owns the `HealthFoodImportModel` and its own `SettingsSaveController`.
+- `DishDetailView` runs its own queries by dish ID and closes when the dish is deleted, here or through iCloud.
+- `DishPortionSheet` (½, 1, 1½, 2, Other, and a time) holds a `DishPortionSnapshot`, not the dish. Log and Add Entry open it too when a dish is picked; Edit Entry doesn't offer dishes.
+- `DishEditorSheet` takes a `DishEditorTarget` (the dish's ID and its `DishDraft`), never the dish, and writes to the store only on Save. A dish that can't be read has no target. A half-typed ingredient blocks Save. A dish can't be an ingredient. `DishAddButtonFollower` decides when the form scrolls to keep Add above the keyboard.
+- Dish saves and deletes call `save()` at once and are undone if it fails (`DishDraft.save(to:in:)`, `ModelContext.deleteAndSave(_:)`).
 
 ### LogEntriesView
 
@@ -364,7 +455,7 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 - Detents `.medium` and `.large` with a selection the sheet owns. It opens at medium (large at accessibility Dynamic Type sizes), nothing is focused on open, and focusing any field switches to large. `.scrollDismissesKeyboard(.interactively)`.
 - All Foods is a nested sheet with its own detents, applied on dismiss: a food fills the form; a new food sets the name, clears Amount and Calories and focuses Amount.
 - Takes `todayTotal: Double` and `dailyLimit: Double?` from `ContentView` as plain lets (not state), so they stay live when a recent is logged with its plus button.
-- Edit Entry (the Edit swipe in Log) is the same sheet, made with `init(editing:...)`: the entry's values filled in, no Recent section and no "Save to Your Foods". Its `todayTotal` leaves out the entry being edited, so the footer counts it once.
+- Edit Entry (the Edit swipe in Log) is the same sheet in `Mode.edit`: the entry's values filled in, no Recent section, no dishes and no "Save to Your Foods". What only adding needs (dishes, quick log, Undo, the save default) lives in `Mode.add`, so the edit sheet has none of it. Its `todayTotal` leaves out the entry being edited, so the footer counts it once.
 - `#Preview` states: with recents and catalog, editing, and with neither.
 
 ### Add and Edit Entry validation
@@ -373,16 +464,16 @@ See `BRAND.md` for the full palette, contrast values, type and voice.
 
 ### SettingsView (`SettingsView.swift`, `Settings/`)
 
-The root is a short list: five links with a value each (Profile, Targets, Water, Privacy & Sync, Your Foods). Until a profile exists (a restore still arriving) it says so instead of the five links.
+The root is a short list: four links with a value each (Profile, Targets, Water, Privacy & Sync). Until launch has made the profile it says so instead of the four links.
 
 - `ProfileSettingsView`: Body (units, sex, age, height, weight wheels, activity level; the footer shows the activity multiplier) and Metabolism (TDEE equation link, BMR, TDEE).
-- `TargetsSettingsView`: Your Targets (daily and weekly fields, "Done" while one is focused), Goal, Recommendations, Active Calories. Field text is clamped by `TargetInput` (800–6,000 and 5,600–42,000). Leaving the page with a field focused commits the text before the save is flushed. Field widths scale with Dynamic Type.
+- `TargetsSettingsView`: Your Targets (daily and weekly fields, "Done" while one is focused), Goal, Recommendations, Active Calories. Field text is clamped by `TargetInput` (800–6,000 and 5,600–42,000). Typing stores a number once it reaches the minimum (`TargetInput.typed`), limited to the maximum; one below the minimum is raised to it when the field loses focus or the page closes. The Water page's own number works the same way (`WaterTargetCalculator.typedCustomTarget`). Field widths scale with Dynamic Type.
 - `WaterSettingsView`: Track water; then, only when on, today's total, How It Adds Up (hidden with an own number), Adjust For (Heat where you are, climate, sweat, Active days, which needs Health sync) and Use my own number, with the estimate disclaimer and source link.
 - `WaterReminderSection` (between Adjust For and Use my own number): Remind me when I'm behind, From, Until, At most. Turning it on asks for notification permission and stays off if refused. It shares `NotificationPermissionNotice` with Privacy & Sync.
-- `PrivacySyncSettingsView`: iCloud, Apple Health (the Health toggle with its reason or Allow Health Access row right under it), Reminders (permission-aware message, then a switch and time per meal while reminders are on), Setup (Run Setup Again).
-- `YourFoodsSettingsView`: Saving (auto-save toggle), Apple Health import (reason rows from `ImportBlockReason`), the saved foods with swipe to delete and Edit. The import sheet is presented from this page.
-- `SettingsSaveController` (`@Observable`, owned by the root and passed to each destination with `.environment`; pushed pages don't inherit environment set inside the list) owns the debounced save, the immediate save, the flush on `onDisappear` and the "Couldn't Save Settings" alert state. Every page attaches `.onChange` save hooks for its own fields and its own alert.
-- `HealthFoodImportModel` (`@Observable`, owned by the root) holds the scan state, the 10-minute cache and the status message, so the cache survives leaving Your Foods.
+- `PrivacySyncSettingsView`: iCloud (the switch, with a reason under it when iCloud is full or couldn't be opened), Apple Health (the Health toggle with its reason or Allow Health Access row right under it), Reminders (permission-aware message, then a switch and time per meal while reminders are on), Setup (Run Setup Again).
+- `YourFoodsSettingsView` (opened from Kitchen): Saving (auto-save toggle), Apple Health import (reason rows from `ImportBlockReason`), the saved foods, which open `FoodEditorSheet` on a tap, with swipe to delete and Edit. A food that isn't in iCloud says "On this device", and its editor has Save in iCloud, off by default. The import sheet is presented from this page.
+- `SettingsSaveController` (`@Observable`, owned by the root and passed to each destination with `.environment`; pushed pages don't inherit environment set inside the list) owns the debounced save, the immediate save (also on `onDisappear`) and the "Couldn't Save Settings" alert state. Every page attaches `.onChange` save hooks for its own fields and its own alert.
+- `HealthFoodImportModel` (`@Observable`, owned by `KitchenView`) holds the scan state, the 10-minute cache and the status message, so the cache survives leaving Your Foods.
 - `SettingsSummary` builds the root values ("30 · 175 cm · 75 kg", "2,300 a day", "Off" or "2,900 mL a day", "Health on").
 - Says why a Health action is unavailable directly under its control.
 
@@ -390,21 +481,34 @@ The root is a short list: five links with a value each (Profile, Targets, Water,
 
 ### App entry (`PasaApp.swift`)
 
-- Builds SwiftData container from `SimplyTrackSchemaV8.models`.
-- The store is `default.store` in the app's own Application Support. Every `ModelConfiguration` comes from `storeConfiguration(schema:cloudKitDatabase:)`, which passes `groupContainer: .none`. The default, `.automatic`, resolves into the App Group now that the app has one, and would open an empty store in place of the user's history. Backup and recovery assume this location too.
+- Builds the SwiftData container from `SimplyTrackSchemaV11.models` with two stores in the app's own Application Support (`Services/StoreLayout.swift`): `default.store`, never opened with iCloud, and `synced.store`, which is a plain local file unless iCloud sync is on. Turning iCloud on or off opens the same two files.
+- Every `ModelConfiguration` gives its full URL. The default resolves into the App Group now that the app has one, and would open an empty store in place of the user's history. Backup and recovery assume this location too.
+- SwiftData makes every table in both files but reads and writes each model only in its own. A test reads `synced.store` to check it has no meal, drink or profile rows.
+- **The split.** Earlier builds kept everything in `default.store`. At launch, if it still holds foods or dishes, it is backed up (`pre-split`), they are copied to `synced.store`, checked on disk, and only then removed. Earlier builds didn't mark imported foods, so one of Your Foods goes there only if a meal logged in Pasa has its name and no meal from another app does. The rest become `OnDeviceFood`s. An interrupted split runs again and matches by ID. If it fails, `default.store` is opened whole, on this device only, and the next launch tries again; iCloud can't be turned on until it succeeds. The check and the backup open the file with SQLite directly and wait up to 2 seconds for a lock (`lockWaitMilliseconds`), because iOS 27 can still hold one while it closes the previous container.
 - Supports iCloud-backed mode (`useCloudKitPersistence`) with local fallback.
 - Handles persistence failure recovery:
   - ensures app support directory
   - creates backup snapshots
-  - removes stale SQLite sidecars
+  - removes stale SQLite sidecars, only of a store that doesn't open by itself
   - retries local container creation
 - `AppPersistence` owns the container and `PersistenceStatus`, both passed through the environment. `enableCloudSync()` reopens the same store with iCloud while the app runs and bumps `generation`, which remounts the views. It never runs the recovery above, which must not touch sidecar files while a container is open.
+- Opening the store never contacts iCloud, so a full iCloud account shows up later, as a failed upload. `AppPersistence` listens for those events, and `PersistenceStatus.recordUpload(error:)` keeps `error` set until an upload succeeds. `CloudStorageQuota.isExceeded(_:)` finds the reason in nested errors. If iOS leaves it out, nothing is reported. While iCloud sync is on, `ContentView` passes `error` to Settings as `iCloudError`: a "!" badge on the Settings tab, "iCloud full" with a mark on the Privacy & Sync row, and the reason under the iCloud switch. Nothing covers or moves the app.
 
 ## Schema and Migration
 
 Current active schema:
 
-- `SimplyTrackSchemaV8` (`Schema.Version(8, 0, 0)`): adds `WaterEntry` and the water profile fields. Additive, so it migrates without a plan. The new record type and fields must be deployed to CloudKit Production before release.
+- `SimplyTrackSchemaV11` (`Schema.Version(11, 0, 0)`): V10's models with a new `UserProfile` that adds `hasEnteredBody`, over two stores (`localModels`, `syncedModels`).
+- `SimplyTrackSchemaV10` (`OnDeviceFood`, `SyncedSettings`), `SimplyTrackSchemaV9` (`Dish`) and `SimplyTrackSchemaV8` (meals, Your Foods and water) hold models V11 still uses. V8's `UserProfile` is only there for opening earlier stores.
+
+CloudKit schema:
+
+- `docs/cloudkit-schema.ckdb` is the whole CloudKit schema and matches Development. V10 uses `CD_Dish`, `CD_FoodCatalogItem` and `CD_SyncedSettings`.
+- `CD_FoodEntry`, `CD_WaterEntry` and `CD_UserProfile` are from before V10. They were deployed to Production on December 28, 2026 and can't be removed, so they stay in the file, but **nothing may write to them**. Builds before 2027.2 with iCloud sync on still do.
+- Production still needs `CD_SyncedSettings` before 2027.2 ships (CloudKit Console › CloudKit Database, with **Development** selected next to the container › Deploy Schema Changes at the bottom of the sidebar; it isn't shown for Production).
+- A model change needs its fields added there and imported to Development (`cktool import-schema`), then deployed. Running a debug build isn't enough: it only creates fields that had a value, and it never made `CD_leanBodyMassKg`. String and Data attributes also need a `CD_<name>_ckAsset` field.
+- Production fields and record types can't be deleted.
+- `simply_track_minimal.entitlements` is the file both configurations sign with. Its `aps-environment` lets CloudKit push changes from other devices; distribution signing switches it to production. Reminders are local notifications and don't need it.
 
 Historical versions retained for migration:
 
@@ -434,21 +538,29 @@ Other files:
 - `SteamTallyGeometryTests.swift`: default vs accessibility bowl geometry, stroke spacing and containment, stroke height.
 - `DailyLimitTests.swift`: `burnMultiplier`, `dailyLimit` with and without active calories, `remainingAfterMeal` (left, over, other day, no limit, zero limit, no calories).
 - `WeekConsistencyTests.swift`: the worked examples (Sunday, normal midweek, forgotten day, heavy start, Saturday party, burn bonus, weekly target ≠ 7 × daily), band and boundary cases, zero/negative target guards, and the bowl's VoiceOver text ("Tuesday not logged").
-- `SettingsSummaryTests.swift`: root values, target clamping, debounced/immediate/flush saves.
+- `SettingsSummaryTests.swift`: root values (including an iCloud problem), target clamping, which numbers count while typing, debounced and immediate saves.
 - `TodayStrokeAnimationTests.swift`: none / grow / cross-fade planning.
 - `ReminderManagerTests.swift`: scheduling without prompting, turning off, per-meal times, and the saved schedule.
 - `WaterReminderTests.swift`: schedule defaults and clamping, planner (pace, slack, hour pause, future days, amount cap, DST), manager (meal requests untouched, removal, prompting, overlap) and the notification actions.
-- `HealthSourceTests.swift`: sample-to-payload source mapping, merge keeping `manual`, launch repair, import candidate filtering.
-- `WaterTests.swift`: turnover and target (paper and plan examples, heat, sweat, activity, cap, own number), volume text and conversion, daily total boundaries, and an on-disk V7 store opening as V8.
+- `HealthSourceTests.swift`: sample-to-payload source mapping, unnamed samples staying out of recents and the import, merge keeping `manual`, launch repair, import candidate filtering.
+- `DishTests.swift`: calories, portions, stored and unreadable ingredients, wording, suggestions with dishes, and an on-disk V8 store opening as V9.
+- `DishDraftTests.swift`: editor validation, half-typed ingredients, round trip and saving, a dish deleted while it's edited, and when the form scrolls to the Add button.
+- `DishPortionTests.swift`: the portion sheet's choices, reasons and time, and dishes left out of the Health import.
+- `WaterTests.swift`: turnover and target (paper and plan examples, heat, sweat, activity, cap, own number), volume text and conversion, daily total boundaries, and an on-disk V7 store opening as V11.
 - `WaterWeatherTests.swift`: with fake location and weather, the day cache, once a day, retry delay, denied, no prompt on refresh, what is stored; weather against preset, clamping, cold days, the widget base target and reminders.
 - `WaterWidgetTests.swift`: inbox round trip, two appends and a corrupt file; snapshot round trip; intent logging off and on; no group container; `displayTotal` with a just-imported log and across midnight; import (same ID and time, twice adds nothing, failed save keeps the files, water off); publish only on change; the store staying out of the App Group.
 - `OnboardingGateTests.swift`: who sees setup, including every kind of earlier use.
-- `ProfileStoreTests.swift`: scoring, redundant-only deletion, a finished profile arriving beside a default one.
+- `ProfileStoreTests.swift`: scoring, redundant-only deletion, a finished profile arriving beside a default one, and body details that match the defaults.
 - `OnboardingFoundationTests.swift`: unit conversion, first-use day, catalog seeding and duplicates, restore timeout, units text.
 - `WaterHealthTests.swift`: sample mapping, merge, what needs pushing, deleted water not returning, switches, access and when it's asked for.
-- `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun and Cancel write.
+- `OnboardingFlowTests.swift`: estimate and own number, what finish, skip, rerun, Cancel and a restore write, that a failed save finishes nothing and can be tried again, and that someone who matches the default body counts as having answered.
+- `YourFoodsTests.swift`: imported and re-logged Health foods staying on the device, editing with and without Save in iCloud, deleting.
+- `CloudStorageQuotaTests.swift`: which upload errors mean a full iCloud account, and the reason coming and going with them.
+- `StoreLayoutTests.swift`: on-disk V8, V9 and iCloud-mode stores splitting and V10 stores opening with nothing lost, an interrupted and a failed split, a store that is locked for a moment, iCloud on and off, and what each file holds.
+- `SettingsSyncTests.swift`: two devices, each with its own store: joining, merging, placeholders, clearing a value, sync turned off for a while.
+- `HealthChangesTests.swift`: which deletions are followed, the first look, erased Health data, anchors, remembered deletions, body values.
 
-Most recent run in this workspace context: 259 passed, 0 failed on the iOS 18.6 and 26.5 simulators.
+Most recent run in this workspace context: 354 passed, 0 failed on the iOS 18.6 and 27.2 simulators.
 
 ## Builds and TestFlight
 
@@ -471,8 +583,8 @@ Most recent run in this workspace context: 259 passed, 0 failed on the iOS 18.6 
 
 ---
 
-Last updated: December 23, 2026
-Active schema version: 8.0.0
+Last updated: December 28, 2026
+Active schema version: 11.0.0
 
 ## Recent Behavior Note (Oct 2026)
 

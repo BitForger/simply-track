@@ -1,7 +1,6 @@
 import Foundation
 import UserNotifications
 
-/// What the water reminders are planned from.
 nonisolated struct WaterReminderInput: Sendable {
     var schedule: WaterReminderSchedule
     var now: Date
@@ -11,8 +10,6 @@ nonisolated struct WaterReminderInput: Sendable {
     var calendar: Calendar = .current
 }
 
-/// The "Log 250 mL" buttons on a water reminder. Each carries its millilitres in the identifier, so
-/// changing units later can't log a different amount.
 nonisolated enum WaterReminderAction {
     static let categoryIdentifier = "water-reminder"
     private static let prefix = "water-log:"
@@ -40,20 +37,16 @@ nonisolated enum WaterReminderAction {
     }
 }
 
-/// Keeps the pending water notifications matching the plan. It never touches meal reminders.
 actor WaterReminderManager {
     enum Status {
         case scheduled
         case disabled
         case denied
-        /// iOS hasn't been asked yet, and this call wasn't allowed to ask.
         case notDetermined
-        /// A newer update arrived before this one started.
         case superseded
         case error(Error)
     }
 
-    /// Updates are only ordered within one instance, so the app uses this one.
     static let shared = WaterReminderManager()
 
     private let center: any ReminderNotificationCenter
@@ -64,8 +57,6 @@ actor WaterReminderManager {
         self.center = center
     }
 
-    /// Pass nil when water isn't tracked. Updates run one at a time, and only the newest of those
-    /// waiting is applied. One that may prompt is never skipped.
     @discardableResult
     func update(_ input: WaterReminderInput?, promptIfNeeded: Bool = false) async -> Status {
         newest += 1
